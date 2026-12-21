@@ -160,6 +160,8 @@ function openBackupSheet() {
     '<div class="sheet glass">' +
       '<div class="sheet-note" id="shAutoNote">自动备份：每次结束训练后自动保存，保留最近 ' + AUTO_BACKUP_KEEP + ' 份' +
         (lastAuto ? '<br>上次：' + esc(lastAuto) : '') + '</div>' +
+      '<div class="sheet-item upd-row" id="shUpdate"><span>检查更新</span><span class="sh-ver">当前 v' + esc(currentAppVersion()) + '</span></div>' +
+      '<div class="sheet-divider"></div>' +
       '<div class="sheet-item" id="shExport">' + '导出备份（保存为文件）</div>' +
       '<div class="sheet-divider"></div>' +
       '<div class="sheet-item" id="shImport">导入备份（从文件恢复）</div>' +
@@ -177,6 +179,10 @@ function openBackupSheet() {
   };
   mask.addEventListener("click", close);
   sheet.querySelector("#shCancel").addEventListener("click", () => { haptic("tap"); close(); });
+  sheet.querySelector("#shUpdate").addEventListener("click", () => {
+    close();
+    checkAppUpdate();
+  });
   sheet.querySelector("#shExport").addEventListener("click", () => {
     haptic("save");
     if (window.AndroidBridge && AndroidBridge.saveBackup) {
@@ -1374,6 +1380,80 @@ function closeSheetEl(mask, sheet) {
   mask.classList.remove("show");
   sheet.classList.remove("show");
   setTimeout(() => { mask.remove(); sheet.remove(); }, 380);
+}
+
+// ---------- 检查更新（GitHub Releases；应用内下载安装） ----------
+let updateChecking = false;
+
+function openUpdateSheet(info) {
+  const canInstall = !!(window.AndroidBridge && AndroidBridge.downloadAndInstall);
+  const meta = "v" + info.version + " · " + fmtSizeText(info.apkSize) + (canInstall ? "" : " · 请在手机上更新");
+  const sheet = el(
+    '<div class="sheet glass update-sheet">' +
+      '<div class="up-badge">发现新版本</div>' +
+      '<div class="sheet-title">v' + esc(info.version) + '</div>' +
+      '<div class="up-meta">' + esc(meta) + '</div>' +
+      (info.notes ? '<div class="up-notes">' + esc(info.notes) + '</div>' : '') +
+      '<div class="sheet-actions">' +
+        '<button class="mini-btn" id="upLater">稍后</button>' +
+        '<button class="ok-btn" id="upNow">' + (canInstall && info.apkUrl ? "立即更新" : "打开发布页") + '</button>' +
+      '</div>' +
+    '</div>'
+  );
+  const mask = el('<div class="sheet-mask"></div>');
+  document.body.appendChild(mask);
+  document.body.appendChild(sheet);
+  requestAnimationFrame(() => { mask.classList.add("show"); sheet.classList.add("show"); });
+  const close = () => closeSheetEl(mask, sheet);
+  mask.addEventListener("click", close);
+  sheet.querySelector("#upLater").addEventListener("click", () => { haptic("tap"); close(); });
+  sheet.querySelector("#upNow").addEventListener("click", () => {
+    haptic("select");
+    close();
+    if (canInstall && info.apkUrl) {
+      AndroidBridge.downloadAndInstall(info.apkUrl, info.apkName, info.version);
+      toast("正在下载 v" + info.version + "…");
+    } else {
+      const url = info.htmlUrl || ("https://github.com/" + APP_REPO + "/releases/latest");
+      try { window.open(url, "_blank"); } catch (e) {}
+      toast("请在发布页下载 APK 安装");
+    }
+  });
+}
+
+// 拿到 release JSON 后的统一处理：更新 / 已是最新 / 数据异常
+function handleReleasePayload(rel, cur) {
+  let info = null;
+  try { info = updateInfoFromRelease(rel, cur); } catch (e) {}
+  if (!info) { haptic("error"); toast("检查更新失败：返回数据异常"); return; }
+  if (info.newer) { haptic("save"); openUpdateSheet(info); return; }
+  toast("已是最新版本 v" + cur);
+}
+
+function checkAppUpdate() {
+  if (updateChecking) return;
+  const cur = currentAppVersion();
+  // 安卓端：原生同步 GET（跑在 JavaBridge 线程），避开 WebView 跨域
+  if (window.AndroidBridge && AndroidBridge.latestReleaseJson) {
+    haptic("tap");
+    let rel = null;
+    try {
+      const txt = AndroidBridge.latestReleaseJson(releaseApiUrl());
+      if (txt) rel = JSON.parse(txt);
+    } catch (e) { rel = null; }
+    if (!rel) { haptic("error"); toast("检查更新失败，请检查网络"); return; }
+    handleReleasePayload(rel, cur);
+    return;
+  }
+  // 网页预览：fetch GitHub API（支持 CORS）
+  if (typeof fetch !== "function") { toast("当前环境不支持检查更新"); return; }
+  haptic("tap");
+  toast("正在检查更新…");
+  updateChecking = true;
+  fetch(releaseApiUrl(), { headers: { Accept: "application/vnd.github+json" } })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (rel) { updateChecking = false; handleReleasePayload(rel, cur); })
+    .catch(function () { updateChecking = false; haptic("error"); toast("检查更新失败，请检查网络"); });
 }
 
 function openConfirmSheet(cfg) {

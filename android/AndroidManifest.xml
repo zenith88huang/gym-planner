@@ -3,6 +3,10 @@
     package="com.cjy.gymplanner">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 应用内检查更新：请求 GitHub Releases / 下载 APK -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 应用内更新：拉起系统安装器（安装时仍需用户在系统弹窗点「安装」） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -23,5 +27,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 只把 cache/update/ 下的 APK 以 content:// 只读暴露给系统安装器（替代 androidx FileProvider） -->
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="com.cjy.gymplanner.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

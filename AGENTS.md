@@ -1,0 +1,131 @@
+# AGENTS.md · 工程说明（给新的 AI 会话 / 协作者）
+
+读完这一份就能上手：它记录了这个 App 是什么、哪些约定不能破、怎么改、怎么测、怎么发版。
+更细的设计来龙去脉见 `docs/design-v4-weight-free-log.md`。
+
+## 1. 这是什么 / 铁律
+
+**GymPlanner**：个人自用的 Android 健身记录 App。纯前端（原生 JS + CSS，无框架、无构建步骤、无后端、无 npm 运行时依赖）+ 单 Activity WebView 安卓壳，数据全部存本机。
+
+不可违反的产品约定：
+
+1. **记录优先**：App 只负责把每次训练记清楚。不做计划板，**不做加重建议 / 任何自动决策**。
+2. **重量为自变量、次数浮动**：动作库只存 `{id, part, name, py, order, unit}`，**不存预设重量、不存组数**；每次训练的预填值取该动作上一次的表现。
+3. **训练顺序 = 双击激活候选动作的顺序**（长按拖动重排后的顺序同样有效）；保存成记录后必须保持这个顺序。
+4. **完成判据 = 次数 > 0**（`autoMarkSet`），不是重量（自重动作重量恒 0）。
+5. **单位 `kg / lbs / 片` 切换只换标签、不换算数值**，且全局生效（历史记录、草稿、summary、PR 同步重算）；`片` 不折算 kg，容量记「片次」。
+6. **按天归并**：记录页一卡一天、复制文本一天一段、动作历史一天一块；同一天多次训练的同名动作组成拼接（顺序用 `openedAt`，别用 `startAt`——补录都锚在 12:00 会撞）。
+7. **界面文案简洁、纯事实**：不要加「你应该…」「建议…」；无记录时写「暂无 / 还没有记录」。
+8. **不改用户已认可的交互**（双击激活、左滑退回、长按拖动、5–15 次数预设、行内编辑等）。
+9. 改动必须过测试：`node test.js`（数据层）+ `node test-ui.js`（jsdom 界面）。新功能同时补断言。
+
+## 2. 目录与职责
+
+| 文件 | 职责 |
+|---|---|
+| `data.js` | **版本常量 `APP_VERSION` / `APP_VERSION_CODE`**、`APP_REPO`、`PARTS`、`DAY_PRESETS`、`CUSTOM_DEFAULT_PARTS`、`PRESETS` 词库、`UNITS` 等 |
+| `store.js` | 状态与纯逻辑：`defaultState/normalizeState/loadState/saveState`、草稿与记录、单位、按天归并、统计、PR、自动备份、版本比较 |
+| `screens.js` | 所有界面渲染 + 交互回调：`renderRecords / renderStartPicker / renderSession / renderSummary / renderExDetail / renderCalendar / renderDay / renderStats`，弹层 `openBackupSheet / openConfirmSheet / openUpdateSheet`、`checkAppUpdate` |
+| `interactions.js` | 手势：`attachDragSort`（长按拖动）、`attachSwipeDelete`（左滑）、`attachEdgeStack` |
+| `ui.js` | 图标 `ICONS`、`haptic`、`toast`、`el`、`esc` |
+| `main.js` | 路由 `RENDERERS`、`navigate/back/currentScreen`、安卓桥回调 `__androidBack` / `__importBackupJson` |
+| `styles.css` | 深色玻璃拟态样式（全部手写，CSS 变量在文件顶部） |
+| `test.js` + `test-body.js` | 数据层测试（node 直接 eval `data.js + store.js + test-body.js`） |
+| `test-ui.js` + `test-ui-body.js` | 界面测试（jsdom 加载全部前端脚本，同步断言；同步测试用 stub `window.AndroidBridge`） |
+| `android/java/.../MainActivity.java` | WebView 壳 + `AndroidBridge`（`loadData/saveData/saveBackup/autoBackup/lastAutoBackup/copyText/pickBackup/appVersion/latestReleaseJson/downloadAndInstall`） |
+| `android/java/.../ApkProvider.java` | 只读 ContentProvider，把 `cache/update/*.apk` 以 `content://com.cjy.gymplanner.apk/<name>` 交给系统安装器 |
+| `build-apk.sh` | 无 Gradle 构建：aapt2 → javac → d8 → jar → zipalign → apksigner；**版本号读自 `data.js`** |
+
+## 3. 数据模型（v4）
+
+```js
+state = {
+  version: 4,
+  exercises: [{ id, part, name, py, order, unit }],          // part ∈ 胸 背 肩 肱二 肱三 腿 腹
+  draft: null | { id, date, startedAt, openedAt, parts, entries, activeIds },
+  logs: [{ id, date, startAt, openedAt, endAt, durationMin, durationCapped, parts, entries, summary }],
+  ui: { part }
+}
+entry  = { id, exerciseId, name, part, unit, sets:[{ setNo, weight, reps, rir, done, skipped }] }
+summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
+```
+
+- `draft.entries` = 候选（动作库顺序）；`draft.activeIds` = 已激活（顺序 = 双击顺序 = 训练顺序）。
+- `finalizeDraft(draft)`：**按 `activeIds` 顺序**取 entries（旧草稿没有 `activeIds` 才按库顺序），丢掉未完成的组与没激活的动作；部位自检只保留有记录的部位；时长 = `openedAt → endAt`，封顶 `DURATION_CAP_MIN = 300`。
+- 关键函数：`createDraft(parts, date)`、`activateDraftEntry/deactivateDraftEntry/reorderActiveEntries`、`addSetToEntry/removeSetFromEntry`、`poolItemsOf(draft)`（候选池按上次训练排序，同次训练按记录里的训练顺序）、`groupLogsByDate/mergeDayEntries/dayStats`、`recalcPRs()`（按 `date` 从旧到新整表重算）、`setExerciseUnit`、`autoBackup()`、`buildLogsText()`。
+- 激活/编辑/保存统一走 `saveState()`；结束训练在 `finishSession()`：`finalizeDraft → state.logs.unshift → sort(startAt desc) → recalcPRs → saveState → autoBackup → summary`。
+
+## 4. 检查更新（v4.8.0 起）
+
+**前端**（`store.js` + `screens.js`）：
+
+- 入口：记录页右上角备份按钮 `#rGear` → `openBackupSheet()` 弹层第一行 `#shUpdate`（显示 `当前 v<版本>`）→ `checkAppUpdate()`。
+- `currentAppVersion()`：安卓端读 `AndroidBridge.appVersion()`（安装包 `versionName`）；网页预览回退 `APP_VERSION`。
+- `compareVersions(remote, current)`：取前三段数字比较（`v4.8.0` / `4.7.1-alpha` 都能解析）。
+- `updateInfoFromRelease(rel, current)`：从 `releases/latest` JSON 取 `tag_name`、`body`（说明）、第一个 `*.apk` 资产的 `browser_download_url` / `name` / `size`。
+- 安卓端优先走 `AndroidBridge.latestReleaseJson(url)`（原生同步 GET，避开 WebView 跨域）；没有桥（网页预览）走 `fetch`（GitHub API 支持 CORS），此时只能「打开发布页」。
+- 有新版本 → `openUpdateSheet(info)`：显示版本号 / 包大小 / 说明，按钮「立即更新」→ `AndroidBridge.downloadAndInstall(apkUrl, apkName, version)`；同版本 → toast「已是最新版本 vX」；失败 → toast「检查更新失败，请检查网络」。
+
+**原生**（`MainActivity.java` + `ApkProvider.java` + Manifest）：
+
+- 权限：`INTERNET`、`REQUEST_INSTALL_PACKAGES`。
+- `appVersion()` → `versionName`；`latestReleaseJson(url)` → 同步 GET 返回 body（失败返回空串）。
+- `downloadAndInstall(url, fileName, versionName)`：`canRequestPackageInstalls()` 为 false 时先跳系统「安装未知应用」授权页；否则后台线程下载 APK（跟随重定向，校验大小 > 20000 字节）到 `cacheDir/update/<文件名>`，再 `launchInstaller`：`content://com.cjy.gymplanner.apk/<文件名>` + `ACTION_VIEW` + `FLAG_GRANT_READ_URI_PERMISSION` 拉起系统安装器。**系统安装确认弹窗无法跳过**（未 root），这是安卓的限制，交互上就是「点立即更新 → 系统里点一次安装」。
+- Manifest 里 `<provider android:name=".ApkProvider" android:authorities="com.cjy.gymplanner.apk" android:exported="false" android:grantUriPermissions="true" />`。
+- 发布包必须**同一签名**；新 Release 必须满足：**非 draft、非 prerelease、带 `.apk` 资产**，否则 `releases/latest` 取不到或没有下载地址。
+
+## 5. 命令
+
+```bash
+# 测试（需要 jsdom：npm i -D jsdom，或用 NODE_PATH 指向已装 jsdom 的 node_modules）
+node test.js
+NODE_PATH=<jsdom 所在 node_modules> node test-ui.js
+
+# 构建（需要 JDK 17 + Android SDK build-tools 34.0.0 + platforms/android-34）
+bash build-apk.sh        # 产物 dist/GymPlanner-v<APP_VERSION>.apk
+```
+
+- 工具链路径：`ANDROID_DEV`（默认 `C:/Users/CJY/AndroidDev`）、`JDK_HOME`、`SDK_HOME`、`GYM_KEYSTORE`。
+- `build-apk.sh` 用 `pwd -W` 取仓库的 Windows 路径（Git Bash 下可用），Linux/macOS 自动回退 `pwd`。
+- 改完前端：先 `node --check <file>`，再跑两套测试；改完 Java：`bash build-apk.sh` 必须编译通过，并用 `aapt2 dump badging dist/xxx.apk` 核对 versionCode/versionName/权限、用 `zipfile`/`strings` 核对 dex 里有新类与字符串。
+- jsdom 没有布局：长按拖动、左滑、双击手感、窄屏排版只能真机验。
+
+## 6. 发版流程（每次都要做全）
+
+1. 改 `data.js` 的 `APP_VERSION`（如 `4.9.0`）与 `APP_VERSION_CODE`（**必须递增**，否则手机拒装）。
+2. 跑两套测试，全绿。
+3. `bash build-apk.sh` → `dist/GymPlanner-v<版本>.apk`。
+4. 更新 `README.md` 的版本号 / 功能列表；必要时更新本文件与设计稿。
+5. `git add -A && git commit -m "v<版本>: <一句话>"`，推送 `main`。
+6. 建 Release 并上传 APK（`<TOKEN>` 需要 `repo` 权限的 GitHub token）：
+
+```bash
+VER=4.9.0
+# 1) 建 release（非 prerelease）
+curl -sS -X POST https://api.github.com/repos/zenith88huang/gym-planner/releases \
+  -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+  -d "{\"tag_name\":\"v$VER\",\"name\":\"v$VER · 标题\",\"body\":\"更新说明\",\"prerelease\":false}"
+# 2) 上传 APK 资产（用上一步返回的 upload_url 去掉 {?name,label}）
+curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/releases/<ID>/assets?name=GymPlanner-v$VER.apk" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
+  --data-binary "@dist/GymPlanner-v$VER.apk"
+```
+
+7. 验证：`curl -sS https://api.github.com/repos/zenith88huang/gym-planner/releases/latest` 里 `tag_name` 是新版本且 `assets[].browser_download_url` 可访问。
+8. 旧版 App 用户：首页右上角 →「检查更新」→ 立即更新。
+
+> 网络提示：本开发机（WorkBuddy 沙箱）到 `github.com` 的默认 DNS / 代理不稳。`api.github.com`、`uploads.github.com` 直连可用；`github.com` 需要 `curl --resolve github.com:443:<IP>`（可用 IP：140.82.112.3 / 140.82.121.4 / 20.27.177.113）或走仓库旁的 `gh-sync.sh`。这只影响开发机，不影响手机端。
+
+## 7. 测试约定
+
+- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线：**数据层 202 项 + 界面 210 项**。
+- 界面测试是**同步**执行：测同步路径的功能（如检查更新的原生桥分支）用 `window.AndroidBridge = {...}` stub + 直接 `.click()`；异步路径（`fetch`）在测试末尾只断言请求已发出，完整异步流程用临时探针验证后删除。
+- 新增界面测试如果会往 `state.logs` 里塞记录，**测完要清理**再继续后面的断言（后面的用例按记录条数写死了）。
+- `window.AndroidBridge = undefined` 可以模拟「网页预览 / 没有原生桥」。
+
+## 8. 已知边界 / 待办
+
+- 同一类 bug 要全查同类路径（如排序类问题要检查训练页、`finalizeDraft`、`mergeDayEntries`、`buildLogsText`、候选池、PR 全链路）。
+- 自动更新依赖 GitHub 可达；Release 说明是纯文本展示（`esc` + `pre-line`），不渲染 Markdown。
+- `docs/video` 里的大文件（ffmpeg 工具、成片、截图、node_modules）在 `.gitignore` 中，不随仓库走。
+- 待办：分页/懒渲染（>300 条记录）、单位批量设置、日历/统计/自动备份/更新流程的真机验收。

@@ -1171,3 +1171,54 @@ function recalcPRs() {
 // 计划只是当前档位（重量 + 次数区间），由用户自己判断何时加重。
 // ============================================================
 
+// ---------- 应用更新（检查 GitHub Releases / 应用内安装） ----------
+// 版本比较："v4.8.0" / "4.7.1-alpha" 都取前三段数字比大小
+function parseVersion(v) {
+  return String(v == null ? "" : v).trim().replace(/^v/i, "").split(/[.\-+\s]/).slice(0, 3)
+    .map(function (x) { return parseInt(x, 10) || 0; });
+}
+// 远端比当前新 → 1；相同 → 0；更旧 → -1
+function compareVersions(remote, current) {
+  const x = parseVersion(remote), y = parseVersion(current);
+  for (let i = 0; i < 3; i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+// 当前版本：安卓端读安装包版本（原生桥），网页预览/测试回退到 data.js 常量
+function currentAppVersion() {
+  try {
+    if (typeof AndroidBridge !== "undefined" && AndroidBridge && AndroidBridge.appVersion) {
+      const v = String(AndroidBridge.appVersion() || "").replace(/^v/i, "");
+      if (v) return v;
+    }
+  } catch (e) {}
+  return APP_VERSION;
+}
+// GitHub release JSON → 更新信息；没有 .apk 资源时 apkUrl 为空（只能打开发布页）
+function updateInfoFromRelease(rel, current) {
+  if (!rel || !rel.tag_name) return null;
+  const version = String(rel.tag_name).replace(/^v/i, "");
+  const apks = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name || ""); });
+  const apk = apks[0] || null;
+  return {
+    version: version,
+    current: current,
+    newer: compareVersions(version, current) > 0,
+    notes: String(rel.body || ""),
+    apkUrl: apk ? String(apk.browser_download_url || "") : "",
+    apkName: apk ? String(apk.name || "") : "",
+    apkSize: apk ? (Number(apk.size) || 0) : 0,
+    htmlUrl: String(rel.html_url || "")
+  };
+}
+function releaseApiUrl() {
+  return "https://api.github.com/repos/" + APP_REPO + "/releases/latest";
+}
+function fmtSizeText(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+  return Math.max(1, Math.round(n / 1024)) + " KB";
+}
+

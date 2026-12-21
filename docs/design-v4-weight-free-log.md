@@ -1,6 +1,6 @@
 # 健身计划 App · v4 设计：重量完全自由 + 记录优先（已实现）
 
-> 状态：**已实现并出包** `dist/GymPlanner-v4.7.1-alpha.apk`（versionCode 16，2026-12-21）
+> 状态：**已实现并出包** `dist/GymPlanner-v4.8.0.apk`（versionCode 17，2026-12-21）
 > 取代 `design-v3-weight-driven.md`（v3 的「档位：预设重量 + 次数区间」已废弃）
 
 ---
@@ -261,6 +261,7 @@ RIR    [不记][0][1][2][3][4][5]
 - 测试：数据层 45 项 + 界面 76 项，全绿
 
 **v4.2-alpha 新增**
+- **v4.8.0**：应用内**检查更新 + 安装**——记录页右上角备份弹层顶部加「检查更新（当前 vX）」；`currentAppVersion/compareVersions/updateInfoFromRelease/releaseApiUrl`；`checkAppUpdate()` 安卓端走原生 `latestReleaseJson`（同步 GET `releases/latest`），网页预览走 fetch；有新版本弹 `openUpdateSheet`，点「立即更新」调原生 `downloadAndInstall` 下载到 `cache/update/`，经 `ApkProvider`（content://）+ ACTION_VIEW 拉起系统安装器，首次先引导「安装未知应用」权限；Manifest 加 INTERNET / REQUEST_INSTALL_PACKAGES；版本号单一来源改为 `data.js`（`APP_VERSION/APP_VERSION_CODE`，build-apk.sh 读取）；测试：数据层 202 项 + 界面 210 项，全绿
 - **v4.7.1**：修复记录动作顺序不是双击顺序——`finalizeDraft()` 改为按 `draft.activeIds` 顺序生成 `entries`（拖拽重排后的顺序同样保留）；`poolItemsOf()` 同一训练日按记录内训练顺序 tie-break。测试：数据层 183 项 + 界面 198 项，全绿
 - **v4.7**：自动备份（结束训练 / 导入后静默写 `Download/GymPlanner备份/`，保留最近 7 份，备份弹层显示上次时间）；PR 改整表重算 `recalcPRs()`（删除 / 改单位 / 导入后自动重算，补录按训练日期参与排序）
 - **v4.6**：记录页加日历按钮（年/月/周/日视图 + 日期详情）；计划页移除首字母排序、左上角改为统计入口（累计 / 部位分布 / 近 8 周柱状 / 近 6 月天数 / 常练动作 / 纪录）；候选池按上次训练排序；训练页顶部加本次汇总；趋势图每个点标重量。顺手修复：新进训练页时残留上次展开的组

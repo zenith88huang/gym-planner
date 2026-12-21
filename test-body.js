@@ -545,5 +545,43 @@ ok(raw.version === 4, "持久化版本错误");
   ok(lastAutoBackupText() === "", "无原生桥时时间应为空");
 }
 
+// 23. 应用更新：版本比较 / release 解析 / 当前版本读取
+{
+  ok(APP_VERSION === "4.8.0" && APP_VERSION_CODE === 17, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+  ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
+  ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
+  ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");
+  ok(compareVersions("4.8.0", "4.7.1") === 1, "4.8.0 应比 4.7.1 新");
+  ok(compareVersions("v4.8.0", "4.8.0") === 0, "同版本应为 0");
+  ok(compareVersions("4.7.1", "4.8.0") === -1, "旧版本应为 -1");
+  ok(compareVersions("4.7.10", "4.7.9") === 1, "应按数字比而不是字符串");
+  ok(compareVersions("5.0", "4.9.9") === 1, "缺段按 0 补");
+
+  const rel = {
+    tag_name: "v4.8.0", body: "更新说明\n第二行", html_url: "https://github.com/zenith88huang/gym-planner/releases/tag/v4.8.0",
+    assets: [{ name: "GymPlanner-v4.8.0.apk", size: 73400320, browser_download_url: "https://github.com/x/releases/download/v4.8.0/GymPlanner-v4.8.0.apk" }]
+  };
+  const info = updateInfoFromRelease(rel, "4.7.1");
+  ok(info && info.version === "4.8.0" && info.newer === true, "应识别到更新");
+  ok(info.apkUrl.indexOf("GymPlanner-v4.8.0.apk") > 0 && info.apkName === "GymPlanner-v4.8.0.apk", "应取出 APK 地址");
+  ok(info.apkSize === 73400320 && info.notes.length > 0, "应带大小与说明");
+  const same = updateInfoFromRelease(rel, "4.8.0");
+  ok(same.newer === false, "同版本不应算更新");
+  const noApk = updateInfoFromRelease({ tag_name: "v4.9.0", assets: [] }, "4.8.0");
+  ok(noApk.newer === true && noApk.apkUrl === "", "没有 APK 资源时 apkUrl 应为空");
+  ok(updateInfoFromRelease(null, "4.8.0") === null && updateInfoFromRelease({}, "4.8.0") === null, "空数据应返回 null");
+  ok(releaseApiUrl() === "https://api.github.com/repos/zenith88huang/gym-planner/releases/latest", "API 地址错误: " + releaseApiUrl());
+  ok(fmtSizeText(73400320) === "70.0 MB" && fmtSizeText(70000) === "68 KB", "大小格式化错误: " + fmtSizeText(73400320) + "/" + fmtSizeText(70000));
+
+  // 当前版本：无原生桥回退 data.js；有桥读安装包版本
+  ok(currentAppVersion() === APP_VERSION, "无桥时应回退 APP_VERSION");
+  const bridge = { appVersion: function () { return "4.7.1-alpha"; } };
+  global.window = { AndroidBridge: bridge };
+  global.AndroidBridge = bridge;
+  ok(currentAppVersion() === "4.7.1-alpha", "有桥时应读原生版本: " + currentAppVersion());
+  delete global.window;
+  delete global.AndroidBridge;
+}
+
 console.log("\n结果: " + pass + " 通过, " + fail + " 失败");
 if (fail) throw new Error("tests failed");

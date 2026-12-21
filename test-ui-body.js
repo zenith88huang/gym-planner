@@ -499,5 +499,61 @@ ok(/自动备份/.test(sheetTxt) && /2026-12-18 14:35/.test(sheetTxt), "备份�
 lastEl(".sheet-mask").click();
 window.AndroidBridge = undefined;
 
+// 29. 检查更新：备份弹层入口 → 更新弹层 → 点「立即更新」调用原生下载安装
+const upCalls = [];
+window.AndroidBridge = {
+  appVersion: function () { return "4.7.1"; },
+  latestReleaseJson: function (url) {
+    upCalls.push({ type: "check", url: url });
+    return JSON.stringify({
+      tag_name: "v4.8.0", body: "新功能：应用内检查更新", html_url: "https://github.com/zenith88huang/gym-planner/releases/tag/v4.8.0",
+      assets: [{ name: "GymPlanner-v4.8.0.apk", size: 73000000, browser_download_url: "https://github.com/zenith88huang/gym-planner/releases/download/v4.8.0/GymPlanner-v4.8.0.apk" }]
+    });
+  },
+  downloadAndInstall: function (url, name, ver) { upCalls.push({ type: "install", url: url, name: name, ver: ver }); }
+};
+cur("#rGear").click();
+const gearSheet = lastEl(".sheet");
+ok(/检查更新/.test(gearSheet.textContent) && /当前 v4\.7\.1/.test(gearSheet.textContent), "备份弹层应有检查更新入口与当前版本: " + gearSheet.textContent.slice(0, 80));
+gearSheet.querySelector("#shUpdate").click();
+const upSheet = lastEl(".sheet");
+ok(!!upSheet && upSheet.classList.contains("update-sheet"), "有新版本时应弹出更新弹层");
+ok(/v4\.8\.0/.test(upSheet.textContent) && /新功能：应用内检查更新/.test(upSheet.textContent), "更新弹层应显示版本号与说明: " + upSheet.textContent);
+ok(/69\.6 MB/.test(upSheet.textContent), "更新弹层应显示安装包大小: " + upSheet.textContent);
+const checkCall = upCalls.find(c => c.type === "check");
+ok(!!checkCall && checkCall.url === "https://api.github.com/repos/zenith88huang/gym-planner/releases/latest", "应请求 latest release API: " + (checkCall && checkCall.url));
+const upNow = upSheet.querySelector("#upNow");
+ok(!!upNow && upNow.textContent === "立即更新", "有新 APK 时按钮应为立即更新: " + (upNow && upNow.textContent));
+upNow.click();
+const instCall = upCalls.find(c => c.type === "install");
+ok(!!instCall && instCall.url === "https://github.com/zenith88huang/gym-planner/releases/download/v4.8.0/GymPlanner-v4.8.0.apk" && instCall.name === "GymPlanner-v4.8.0.apk" && instCall.ver === "4.8.0",
+  "应调用原生下载安装: " + JSON.stringify(instCall));
+
+// 已是最新 → toast
+window.AndroidBridge.latestReleaseJson = function () { return JSON.stringify({ tag_name: "v4.7.1-alpha", assets: [] }); };
+cur("#rGear").click();
+lastEl(".sheet").querySelector("#shUpdate").click();
+ok(/已是最新版本 v4\.7\.1/.test(document.getElementById("toast").textContent), "同版本应提示已是最新: " + document.getElementById("toast").textContent);
+
+// 检查失败 → toast
+window.AndroidBridge.latestReleaseJson = function () { return ""; };
+cur("#rGear").click();
+lastEl(".sheet").querySelector("#shUpdate").click();
+ok(/检查更新失败/.test(document.getElementById("toast").textContent), "检查失败应提示: " + document.getElementById("toast").textContent);
+
+// 网页预览：无原生桥时按钮为「打开发布页」；fetch 分支会发起请求
+window.AndroidBridge = undefined;
+openUpdateSheet({ version: "9.9.9", apkUrl: "", apkName: "", apkSize: 204800, notes: "web", htmlUrl: "https://example.com/r" });
+const webSheet = lastEl(".sheet");
+ok(webSheet.querySelector("#upNow").textContent === "打开发布页", "无原生桥时按钮应为打开发布页: " + webSheet.querySelector("#upNow").textContent);
+webSheet.querySelector("#upLater").click();
+let webFetchUrl = "";
+window.fetch = function (u) { webFetchUrl = u; return new Promise(function () {}); };
+checkAppUpdate();
+ok(webFetchUrl === releaseApiUrl(), "网页预览应走 fetch 请求 latest release: " + webFetchUrl);
+ok(updateChecking === true, "fetch 检查中应置忙，避免重复请求");
+updateChecking = false;
+window.fetch = undefined;
+
 console.log("\nUI 测试结果: " + pass + " 通过, " + fail + " 失败");
 if (fail) throw new Error("ui tests failed");

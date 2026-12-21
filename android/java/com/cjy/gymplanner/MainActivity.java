@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
@@ -26,11 +27,14 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -188,6 +192,148 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        // ---- 应用内更新：版本 / 查最新 Release / 下载并拉起安装器 ----
+        @JavascriptInterface
+        public String appVersion() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        // 同步 GET（跑在 WebView 的 JavaBridge 线程，不在 UI 线程）：返回响应体，失败返回空串
+        @JavascriptInterface
+        public String latestReleaseJson(String url) {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(url).openConnection();
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(8000);
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                conn.setRequestProperty("User-Agent", "GymPlanner-Android");
+                if (conn.getResponseCode() != 200) return "";
+                InputStream in = conn.getInputStream();
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0 && bos.size() < 512 * 1024) bos.write(buf, 0, n);
+                in.close();
+                return bos.toString("UTF-8");
+            } catch (Exception e) {
+                return "";
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+
+        // 下载新版 APK 并拉起系统安装器（首次需允许「安装未知应用」；安装弹窗由系统确认）
+        @JavascriptInterface
+        public void downloadAndInstall(final String url, final String fileName, final String versionName) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (url == null || !url.startsWith("https://")) {
+                        Toast.makeText(MainActivity.this, "更新地址无效", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                        Toast.makeText(MainActivity.this, "请先允许「安装未知应用」，允许后再点一次更新", Toast.LENGTH_LONG).show();
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (Exception e) { }
+                        return;
+                    }
+                    Toast.makeText(MainActivity.this, "开始下载新版本…", Toast.LENGTH_SHORT).show();
+                    new Thread(new Runnable() {
+                        public void run() {
+                            doDownloadApk(url, fileName);
+                        }
+                    }).start();
+                }
+            });
+        }
+    }
+
+    // ---- 应用内更新实现：下载到 cache/update/ → ApkProvider → 系统安装器 ----
+    private void doDownloadApk(String url, String fileName) {
+        HttpURLConnection conn = null;
+        try {
+            File dir = ApkProvider.dir(this);
+            File tmp = new File(dir, "update.tmp");
+            if (tmp.exists()) tmp.delete();
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            conn.setRequestProperty("User-Agent", "GymPlanner-Android");
+            int code = conn.getResponseCode();
+            if (code != 200) throw new Exception("HTTP " + code);
+            InputStream in = conn.getInputStream();
+            FileOutputStream fos = new FileOutputStream(tmp);
+            byte[] buf = new byte[16384];
+            int n;
+            long total = 0;
+            while ((n = in.read(buf)) > 0) {
+                fos.write(buf, 0, n);
+                total += n;
+            }
+            fos.flush();
+            fos.close();
+            in.close();
+            if (total < 20000) throw new Exception("安装包不完整");
+            String safe = safeApkName(fileName);
+            File apk = new File(dir, safe);
+            // 只保留最新的一个安装包，旧包清掉
+            File[] olds = dir.listFiles();
+            if (olds != null) {
+                for (int i = 0; i < olds.length; i++) {
+                    File f = olds[i];
+                    if (!f.equals(tmp) && !f.equals(apk)) f.delete();
+                }
+            }
+            if (apk.exists()) apk.delete();
+            if (!tmp.renameTo(apk)) throw new Exception("保存安装包失败");
+            launchInstaller(apk);
+        } catch (final Exception e) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    Toast.makeText(MainActivity.this, "更新下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static String safeApkName(String name) {
+        String s = (name == null || name.length() == 0) ? "GymPlanner-update.apk" : name;
+        s = s.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (!s.toLowerCase().endsWith(".apk")) s = s + ".apk";
+        return s;
+    }
+
+    private void launchInstaller(File apk) {
+        final Uri uri = new Uri.Builder().scheme("content")
+                .authority(getPackageName() + ".apk")
+                .appendPath(apk.getName()).build();
+        runOnUiThread(new Runnable() {
+            public void run() {
+                // 常见安装器包名都单独授权一遍；Intent 上的 FLAG_GRANT_READ_URI_PERMISSION 也会生效
+                try { grantUriPermission("com.android.packageinstaller", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception e) { }
+                try { grantUriPermission("com.google.android.packageinstaller", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception e) { }
+                try {
+                    Intent it = new Intent(Intent.ACTION_VIEW);
+                    it.setDataAndType(uri, "application/vnd.android.package-archive");
+                    it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(it);
+                    Toast.makeText(MainActivity.this, "请在系统弹窗中点「安装」", Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "无法启动安装器：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            }
+        });
     }
 
     // ---- 自动备份实现 ----

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 无需 Gradle 的 Android APK 构建脚本
-# 工具链位置可通过环境变量覆盖：ANDROID_DEV / JAVA_HOME / ANDROID_HOME
+# 工具链位置可通过环境变量覆盖：ANDROID_DEV / JDK_HOME / SDK_HOME / GYM_KEYSTORE
 set -e
 
 DEV="${ANDROID_DEV:-C:/Users/CJY/AndroidDev}"
@@ -15,6 +15,16 @@ APP="$ROOT/android"
 OUT="$ROOT/build"
 DIST="$ROOT/dist"
 export PATH="$JDK/bin:$PATH"
+
+# 版本号唯一来源：data.js 里的 APP_VERSION / APP_VERSION_CODE
+VERSION="$(grep -o 'APP_VERSION[[:space:]]*=[[:space:]]*"[^"]*"' "$ROOT/data.js" | head -1 | sed 's/.*"\(.*\)"/\1/')"
+VCODE="$(grep -o 'APP_VERSION_CODE[[:space:]]*=[[:space:]]*[0-9]*' "$ROOT/data.js" | head -1 | sed 's/.*=[[:space:]]*//')"
+if [ -z "$VERSION" ] || [ -z "$VCODE" ]; then
+  echo "读不到 APP_VERSION / APP_VERSION_CODE（应在 data.js 顶部）" >&2
+  exit 1
+fi
+APK_NAME="GymPlanner-v${VERSION}.apk"
+echo "版本：v${VERSION}（versionCode ${VCODE}）→ dist/${APK_NAME}"
 
 mkdir -p "$OUT/assets" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$DIST"
 cp "$ROOT/index.html" "$ROOT/styles.css" "$ROOT/data.js" "$ROOT/store.js" \
@@ -32,14 +42,19 @@ echo "[2/6] 链接资源并打包 assets"
   -A "$OUT/assets" \
   --min-sdk-version 26 \
   --target-sdk-version 34 \
-  --version-code 16 \
-  --version-name "4.7.1-alpha"
+  --version-code "$VCODE" \
+  --version-name "$VERSION"
 
 echo "[3/6] 编译 Java"
 find "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
-echo "$APP/java/com/cjy/gymplanner/MainActivity.java" >> "$OUT/sources.txt"
-"$JDK/bin/javac" -encoding UTF-8 -source 17 -target 17 \
-  -classpath "$PLATFORM" -d "$OUT/classes" @"$OUT/sources.txt" 2>&1 | grep -v "bootstrap class path" || true
+find "$APP/java" -name "*.java" >> "$OUT/sources.txt"
+if ! "$JDK/bin/javac" -encoding UTF-8 -source 17 -target 17 \
+  -classpath "$PLATFORM" -d "$OUT/classes" @"$OUT/sources.txt" > "$OUT/javac.log" 2>&1; then
+  grep -a -v "bootstrap class path" "$OUT/javac.log" || true
+  echo "Java 编译失败" >&2
+  exit 1
+fi
+grep -a -v "bootstrap class path" "$OUT/javac.log" || true
 
 echo "[4/6] 转换为 dex"
 classes=$(find "$OUT/classes" -name "*.class" | tr '\n' ' ')
@@ -61,8 +76,8 @@ if [ ! -f "$KS" ]; then
 fi
 "$JDK/bin/java" -jar "$BT/lib/apksigner.jar" sign \
   --ks "$KS" --ks-pass pass:gymplanner --key-pass pass:gymplanner \
-  --out "$DIST/GymPlanner-v4.7.1-alpha.apk" "$OUT/app-aligned.apk"
+  --out "$DIST/$APK_NAME" "$OUT/app-aligned.apk"
 
-"$JDK/bin/java" -jar "$BT/lib/apksigner.jar" verify --print-certs "$DIST/GymPlanner-v4.7.1-alpha.apk" | head -4
+"$JDK/bin/java" -jar "$BT/lib/apksigner.jar" verify --print-certs "$DIST/$APK_NAME" | head -4
 echo "--- 产物 ---"
-ls -lh "$DIST"
+ls -lh "$DIST/$APK_NAME"
