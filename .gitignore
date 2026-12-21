@@ -1,0 +1,21 @@
+# 构建产物（APK 由本地 build-apk.sh 生成）
+build/
+dist/
+
+# 依赖 / 工具缓存（体积大，不随仓库走）
+node_modules/
+docs/video/tools/
+docs/video/node_modules/
+docs/video/qa/
+docs/video/shots/
+docs/video/bgm.wav
+docs/video/GymPlanner-demo.mp4
+docs/guide/qa/
+
+# 个人数据导出（含训练备份 JSON，不入库）
+export/
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+*.log

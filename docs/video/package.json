@@ -1,0 +1,1 @@
+{"name":"gymplanner-demo-video","private":true,"version":"1.0.0","description":"GymPlanner real-UI demo video pipeline","dependencies":{"playwright-core":"^1.66.1"}}

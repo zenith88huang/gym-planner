@@ -1,0 +1,549 @@
+// 测试主体（与 data.js / store.js 拼接在同一作用域中 eval）
+
+let pass = 0, fail = 0;
+function ok(cond, msg){ if(cond){pass++} else {fail++; console.log("FAIL:", msg)} }
+
+// 测试用：生成草稿并把全部动作激活（真实流程里是逐个双击）
+function draftActivated(parts, date) {
+  const d = createDraft(parts, date);
+  d.entries.forEach(e => activateDraftEntry(d, e.id));
+  return d;
+}
+
+// 1. 部位与预设词库
+ok(PARTS.length === 7, "部位数量应为 7: " + PARTS.length);
+ok(PARTS.join(",") === "胸,背,肩,肱二,肱三,腿,腹", "部位顺序/命名错误: " + PARTS.join(","));
+let total = 0;
+for (const p of PARTS) {
+  ok(Array.isArray(PRESETS[p]) && PRESETS[p].length >= 12, p + " 预设数量不足: " + (PRESETS[p]||[]).length);
+  total += PRESETS[p].length;
+}
+ok(total >= 230, "预设总数不足: " + total);
+console.log("预设总数:", total);
+
+// 2. 拼音首字母长度校验（剔除消歧数字后应与名称等长）
+let pyBad = [];
+for (const p of PARTS) for (const [n, py] of PRESETS[p]) {
+  const clean = py.replace(/[^a-z]/g,"");
+  if (clean.length !== n.length) pyBad.push(n + "=" + py);
+}
+ok(pyBad.length === 0, "拼音长度不匹配: " + pyBad.slice(0,5).join(","));
+
+// 3. 训练日预设
+ok(DAY_PRESETS.length === 3, "训练日预设数量错误");
+ok(DAY_PRESETS[0].parts.join(",") === "胸,肩,肱三,腹", "推日部位错误: " + DAY_PRESETS[0].parts.join(","));
+ok(DAY_PRESETS[1].parts.join(",") === "背,肱二,腹", "拉日部位错误");
+ok(DAY_PRESETS[2].parts.join(",") === "腿,腹", "腿日部位错误");
+ok(CUSTOM_DEFAULT_PARTS.join(",") === "肩,肱二,肱三,腹", "自定义默认勾选错误");
+
+// 4. 新增/删除动作
+let r = addExercise("胸", "哑铃上斜卧推");
+ok(!r.err, "添加预设动作失败");
+ok(addExercise("胸", "哑铃上斜卧推").err === "该动作已存在", "重复添加未拦截");
+ok(addExercise("胸", "  ").err === "名称不能为空", "空名称未拦截");
+ok(r.ex.patterns === undefined, "动作不应再有 patterns 字段");
+
+// 5. 旧数据迁移：臂 → 肱二/肱三、核心 → 腹、patterns 丢弃
+const migrated = normalizeState({
+  exercises: [
+    { id: "a", part: "臂", name: "杠铃弯举", patterns: [{ id: "p", sets: [{ reps: 10, weight: 20 }] }] },
+    { id: "b", part: "臂", name: "绳索下压" },
+    { id: "c", part: "核心", name: "卷腹" }
+  ],
+  logs: []
+});
+ok(migrated.version === 4, "版本号未升到 4: " + migrated.version);
+ok(migrated.exercises[0].part === "肱二", "弯举应归肱二: " + migrated.exercises[0].part);
+ok(migrated.exercises[1].part === "肱三", "下压应归肱三: " + migrated.exercises[1].part);
+ok(migrated.exercises[2].part === "腹", "核心应改名腹: " + migrated.exercises[2].part);
+ok(migrated.exercises[0].patterns === undefined, "旧 patterns 未清除");
+
+// 6. 排序：首字母排序已移除，只按添加（自定义）顺序
+addExercise("胸", "杠铃卧推");
+addExercise("胸", "俯卧撑");
+ok(state.sortMode === undefined, "sortMode 应已移除: " + state.sortMode);
+ok(exercisesOfPart("胸")[0].name === "哑铃上斜卧推", "应按添加顺序: " + exercisesOfPart("胸").map(e=>e.name).join(","));
+
+// 7. 中文组名与日期格式
+ok(groupName(0)==="组一" && groupName(2)==="组三" && groupName(9)==="组十", "组名错误");
+ok(fmtDateShort("2026-11-05") === "11月5日", "日期格式错误: " + fmtDateShort("2026-11-05"));
+
+// 8. 空历史生成草稿：3 组空白
+const d1 = createDraft(["胸"], "2026-11-20");
+ok(d1.date === "2026-11-20", "草稿日期未采用传入值");
+ok(d1.entries.length === 3, "草稿条目数应等于该部位动作数: " + d1.entries.length);
+ok(d1.entries[0].sets.length === 3, "无历史时应生成 3 组");
+ok(d1.entries[0].sets[0].reps === 0 && d1.entries[0].sets[0].weight === 0, "无历史时应为空白组");
+
+// 9. 有历史时按上次预填
+const lg = {
+  id: "lg1", date: "2026-11-20", startAt: new Date("2026-11-20T12:00:00").getTime(),
+  parts: ["胸"],
+  entries: [{ exerciseId: d1.entries[0].exerciseId, name: d1.entries[0].name, part: "胸", unit: "kg",
+    sets: [
+      { setNo: 1, weight: 40, reps: 12, rir: 2, done: true },
+      { setNo: 2, weight: 40, reps: 11, rir: null, done: true }
+    ] }]
+};
+lg.summary = { sets: 2, exercises: 1, volumeKg: Math.round(40 * 23), pr: 0 };
+state.logs = [lg];
+const d2 = createDraft(["胸"], "2026-11-25");
+const e2 = d2.entries.find(en => en.exerciseId === d1.entries[0].exerciseId);
+ok(e2.sets.length === 2, "应沿用上次组数: " + e2.sets.length);
+ok(e2.sets[0].reps === 12 && e2.sets[0].weight === 40, "应沿用上次次数与重量");
+ok(e2.sets[0].rir === 2 && e2.sets[1].rir === null, "RIR 未沿用");
+
+// 9.1 组数可现场增删（上次 2 组，这次练 4 组）
+const addA = addSetToEntry(e2);
+ok(e2.sets.length === 3 && addA.setNo === 3, "加一组后组数应为 3: " + e2.sets.length);
+ok(addA.weight === 40, "新增组应沿用上一组重量: " + addA.weight);
+ok(addA.reps === 11, "超出历史组数时，次数应沿用最后一组: " + addA.reps);
+ok(addA.done === false && addA.skipped === false, "新增组应为未完成状态");
+e2.sets[2].reps = 9; e2.sets[2].done = true;
+const addB = addSetToEntry(e2);
+ok(addB.reps === 9 && addB.weight === 40, "再加一组应沿用本次最后一组");
+ok(e2.sets.length === 4, "应能加到 4 组: " + e2.sets.length);
+
+// 9.2 删组后组号重排，且至少保留一组
+ok(removeSetFromEntry(e2, 1) === true, "删除第 2 组失败");
+ok(e2.sets.length === 3, "删组后应剩 3 组: " + e2.sets.length);
+ok(e2.sets.map(s => s.setNo).join(",") === "1,2,3", "组号未重排: " + e2.sets.map(s => s.setNo).join(","));
+ok(e2.sets[1].reps === 9, "删组后剩余数据错位");
+ok(removeSetFromEntry(e2, 0) && removeSetFromEntry(e2, 0), "连续删组失败");
+ok(removeSetFromEntry(e2, 0) === false, "只剩一组时不应允许删除");
+ok(e2.sets.length === 1, "至少保留一组");
+
+// 10. 历史最大容量 + 趋势序列
+const best = exerciseMaxVolume(e2.exerciseId, e2.name);
+ok(best && best.volumeKg === 920, "最大容量计算错误: " + (best && best.volumeKg));
+ok(best.date === "2026-11-20", "最大容量日期错误");
+ok(/40kg×12/.test(best.setsText), "组数分配文本错误: " + best.setsText);
+const series = exerciseVolumeSeries(e2.exerciseId, e2.name, 8);
+ok(series.length === 1 && series[0].volumeKg === 920, "趋势序列错误");
+
+// 11. 复制文本
+const txt = buildLogsText([lg]);
+ok(/动作/.test(txt) && /组数/.test(txt) && /重量/.test(txt) && /次数/.test(txt), "复制文本缺列头:\n" + txt);
+ok(/哑铃上斜卧推|杠铃卧推/.test(txt), "复制文本缺动作名:\n" + txt);
+ok(/40 kg/.test(txt) && /12 \/ 11/.test(txt), "复制文本重量/次数错误:\n" + txt);
+ok(buildLogsText([]) === "", "空记录应返回空文本");
+
+// 12. 持久化
+saveState();
+const raw = JSON.parse(localStorage.getItem("gymPlanner.v1"));
+ok(raw.exercises.length === 3, "持久化数量错误: " + raw.exercises.length);
+ok(raw.version === 4, "持久化版本错误");
+
+// 13. 训练时长：首次激活才开始计时，异常跨天要封顶
+{
+  const fresh = createDraft(["胸"], "2026-11-25");
+  ok(fresh.openedAt === null, "新草稿不应提前开始计时: " + fresh.openedAt);
+  ok(Array.isArray(fresh.activeIds) && fresh.activeIds.length === 0, "新草稿不应有已激活动作");
+  const en0 = fresh.entries[0];
+  en0.sets[0].weight = 40; en0.sets[0].reps = 10; en0.sets[0].done = true;
+  ok(finalizeDraft(fresh) === null, "没激活的动作不应进记录");
+}
+{
+  const dTrip = draftActivated(["胸"], "2026-11-25");
+  const en = dTrip.entries[0];
+  en.sets[0].weight = 40; en.sets[0].reps = 10; en.sets[0].done = true;
+  ok(typeof dTrip.openedAt === "number" && dTrip.openedAt > 0, "首次激活后应设置 openedAt");
+  ok(dTrip.openedAt !== dTrip.startedAt, "openedAt 应是真实开始时间，与训练日期分开");
+  const lgTrip = finalizeDraft(dTrip);
+  ok(lgTrip.durationMin >= 1 && lgTrip.durationMin <= 2, "刚开就结束的时长应约 1 分钟: " + lgTrip.durationMin);
+  ok(typeof lgTrip.endAt === "number", "记录缺少 endAt");
+}
+{
+  const dOld = draftActivated(["胸"], "2026-11-24");
+  dOld.openedAt = Date.now() - 47 * 3600 * 1000;     // 47 小时前开的草稿
+  const en = dOld.entries[0];
+  en.sets[0].weight = 40; en.sets[0].reps = 8; en.sets[0].done = true;
+  const lgOld = finalizeDraft(dOld);
+  ok(lgOld.durationMin === 300, "跨天长草稿的时长应封顶 300: " + lgOld.durationMin);
+  ok(lgOld.durationCapped === true, "应标记为已封顶");
+}
+
+// 14. 激活 / 取消激活 / 排序（顺序 = 双击顺序）
+{
+  const d = createDraft(["胸", "肱二"], "2026-11-25");
+  const n0 = d.entries.length;
+  ok(n0 >= 2, "两个部位至少应有两条动作: " + n0);
+  const ids = d.entries.map(e => e.id);
+  ok(ids.every(Boolean) && new Set(ids).size === ids.length, "动作条目 id 不稳定或重复");
+
+  // 激活顺序决定训练顺序
+  ok(activateDraftEntry(d, ids[1]) === true, "激活失败");
+  ok(d.activeIds.join(",") === ids[1], "激活后顺序错误");
+  ok(activateDraftEntry(d, ids[0]) === true, "再激活一个失败");
+  ok(d.activeIds.join(",") === ids[1] + "," + ids[0], "激活顺序应为双击顺序: " + d.activeIds.join(","));
+  ok(activateDraftEntry(d, ids[1]) === false, "重复激活应返回 false");
+  ok(typeof d.openedAt === "number", "首次激活应开始计时");
+
+  // 拖动重排只动 activeIds
+  ok(reorderActiveEntries(d, [ids[0], ids[1]]) === true, "重排返回失败");
+  ok(d.activeIds.join(",") === ids[0] + "," + ids[1], "重排结果错误");
+  ok(d.entries.map(e => e.id).join(",") === ids.join(","), "重排不应改动候选池顺序");
+
+  // 取消激活：退回候选池，entry 仍在
+  ok(deactivateDraftEntry(d, ids[0]) === true, "取消激活失败");
+  ok(d.activeIds.join(",") === ids[1], "取消后 activeIds 错误");
+  ok(d.entries.length === n0, "取消激活不应删掉条目");
+  ok(deactivateDraftEntry(d, "不存在") === false, "取消不存在的动作应返回 false");
+
+  // 未激活的动作不进记录
+  d.entries.forEach(e => { e.sets[0].weight = 30; e.sets[0].reps = 10; e.sets[0].done = true; });
+  const lgA = finalizeDraft(d);
+  ok(lgA && lgA.entries.length === 1 && lgA.entries[0].id === ids[1], "只应记录已激活的动作");
+}
+
+// 15. 片单位：容量按片次，不与 kg 相加
+{
+  const exP = addExercise("胸", "器械侧平举").ex;
+  exP.unit = "片";
+  const d = draftActivated(["胸"], "2026-11-25");
+  const en = d.entries.find(e => e.exerciseId === exP.id);
+  ok(en && en.unit === "片", "草稿条目应沿用动作单位");
+  en.sets = [
+    { setNo: 1, weight: 4, reps: 15, rir: null, done: true },
+    { setNo: 2, weight: 4, reps: 13, rir: null, done: true }
+  ];
+  const lgP = finalizeDraft(d);
+  const eP = lgP.entries.find(e => e.exerciseId === exP.id);
+  ok(entryVolumeRaw(eP) === 112, "片数×次数应为 112: " + entryVolumeRaw(eP));
+  ok(entryVolumeKg(eP) === 0, "片单位不应折算成 kg");
+  ok(/片次/.test(entryVolumeDisplay(eP).text), "片单位容量文本应为片次");
+  ok(lgP.summary.plateVolume === 112 && lgP.summary.plateSets === 2, "总结未单独统计片");
+  ok(unitLabel("片") === "片" && unitLabel("lbs") === "lbs" && unitLabel("kg") === "kg", "单位标签错误");
+}
+
+// 16. 改单位全局生效：动作库 + 历史记录 + summary 容量重算
+{
+  state.logs = [];
+  const ex = state.exercises[0];
+  ex.unit = "kg";
+  const d = draftActivated(["胸"], "2026-11-25");
+  const en = d.entries.find(e => e.exerciseId === ex.id);
+  en.sets = [{ setNo: 1, weight: 40, reps: 10, rir: 1, done: true }];
+  const lgU = finalizeDraft(d);
+  state.logs.unshift(lgU);
+  ok(lgU.summary.volumeKg === 400, "改单位前容量应为 400: " + lgU.summary.volumeKg);
+  ok(setExerciseUnit(ex.id, "片") === 1, "改单位应同步 1 条历史");
+  ok(ex.unit === "片", "动作单位未改");
+  ok(state.logs[0].entries.find(e => e.exerciseId === ex.id).unit === "片", "历史记录单位未同步");
+  ok(state.logs[0].summary.volumeKg === 0, "改片后不应再有 kg 容量: " + state.logs[0].summary.volumeKg);
+  ok(state.logs[0].summary.plateVolume === 400, "改片后容量应转为片次: " + state.logs[0].summary.plateVolume);
+  ok(setExerciseUnit(ex.id, "kg") === 1, "改回 kg 失败");
+  ok(state.logs[0].summary.volumeKg === 400 && state.logs[0].summary.plateVolume === 0, "改回 kg 后容量未还原");
+}
+
+// 17. 复制文本：RIR 列 + 本次时长
+{
+  const lg2 = {
+    id: "lg2", date: "2026-11-26", startAt: Date.now(), durationMin: 62,
+    parts: ["胸"],
+    entries: [{ id: "e1", exerciseId: "x", name: "杠铃卧推", part: "胸", unit: "kg",
+      sets: [
+        { setNo: 1, weight: 40, reps: 12, rir: 2, done: true },
+        { setNo: 2, weight: 40, reps: 11, rir: null, done: true }
+      ] }]
+  };
+  const t2 = buildLogsText([lg2]);
+  ok(/RIR/.test(t2), "复制文本缺 RIR 列:\n" + t2);
+  ok(/1h02m/.test(t2), "复制文本缺时长（1h02m）:\n" + t2);
+  ok(/2 \/ -/.test(t2), "RIR 未记录的那组应写 -:\n" + t2);
+  const t3 = buildLogsText([{ id: "lg3", date: "2026-11-26", startAt: Date.now(), parts: ["胸"],
+    entries: [{ id: "e2", exerciseId: "y", name: "深蹲", part: "腿", unit: "kg",
+      sets: [{ setNo: 1, weight: 60, reps: 5, rir: null, done: true }] }] }]);
+  ok(!/min|h\d\d/.test(t3), "没有时长时不应硬塞时间");
+  ok(/\n深蹲\s+1\s+60 kg\s+5\s*$/.test(t3), "无 RIR 时行尾不应留空列:\n" + t3);
+}
+
+// 18. 部位自检：标题只保留实际有记录的部位
+{
+  const base = { startAt: Date.now(), openedAt: Date.now() - 40 * 60000 };
+  const d1m = Object.assign({ id: "dm1", date: "2026-11-27", parts: ["胸", "腹", "肱二"], entries: [
+    { id: "em1", exerciseId: "q", name: "杠铃卧推", part: "胸", unit: "kg",
+      sets: [{ setNo: 1, weight: 40, reps: 10, rir: null, done: true }] }
+  ] }, base);
+  const lgM = finalizeDraft(d1m);
+  ok(lgM.parts.join(",") === "胸", "没练的部位应从标题移除: " + lgM.parts.join(","));
+
+  // 反向：草稿里的部位列表漏了实际练的部位 → 补上，别丢信息
+  const d2m = Object.assign({ id: "dm2", date: "2026-11-27", parts: ["腹"], entries: [
+    { id: "em2", exerciseId: "q", name: "杠铃卧推", part: "胸", unit: "kg",
+      sets: [{ setNo: 1, weight: 40, reps: 10, rir: null, done: true }] }
+  ] }, base);
+  const lgM2 = finalizeDraft(d2m);
+  ok(lgM2.parts.join(",") === "胸", "实际练的部位应被补进标题: " + lgM2.parts.join(","));
+
+  // 顺序保持原选中顺序
+  const d3m = Object.assign({ id: "dm3", date: "2026-11-27", parts: ["背", "胸"], entries: [
+    { id: "em3", exerciseId: "q1", name: "杠铃卧推", part: "胸", unit: "kg", sets: [{ setNo: 1, weight: 40, reps: 10, rir: null, done: true }] },
+    { id: "em4", exerciseId: "q2", name: "引体向上", part: "背", unit: "kg", sets: [{ setNo: 1, weight: 0, reps: 8, rir: null, done: true }] }
+  ] }, base);
+  const lgM3 = finalizeDraft(d3m);
+  ok(lgM3.parts.join(",") === "背,胸", "部位顺序应按选中的顺序: " + lgM3.parts.join(","));
+}
+
+// 19. 自重动作：重量 0 也要能记，容量显示「自重」，趋势退回次数
+{
+  const exB = addExercise("腹", "悬垂举腿").ex;
+  const dB = draftActivated(["腹"], "2026-11-27");
+  const enB = dB.entries.find(e => e.exerciseId === exB.id);
+  ok(!!enB, "草稿里没有新建的腹动作");
+  enB.sets = [
+    { setNo: 1, weight: 0, reps: 15, rir: null, done: true },
+    { setNo: 2, weight: 0, reps: 12, rir: null, done: true }
+  ];
+  const lgB = finalizeDraft(dB);
+  ok(lgB.summary.sets === 2, "自重动作的组数应照算: " + lgB.summary.sets);
+  ok(entryVolumeDisplay(enB).text === "自重", "自重动作容量应显示「自重」: " + entryVolumeDisplay(enB).text);
+  state.logs.unshift(lgB);
+  const bestB = exerciseMaxVolume(exB.id, exB.name);
+  ok(!!bestB && bestB.isBodyweight === true, "自重动作应退化成「最近一次」");
+  ok(bestB.volumeText === "自重", "自重动作最大容量文本错误: " + bestB.volumeText);
+  ok(bestB.setsText === "15 / 12", "自重动作应只列次数: " + bestB.setsText);
+  const serB = exerciseVolumeSeries(exB.id, exB.name, 8);
+  ok(serB.length === 1 && serB[0].volumeText === "27 次", "自重趋势应用总次数: " + (serB[0] && serB[0].volumeText));
+}
+
+// 20. 同日期归并（记录页一卡一天）
+{
+  state.logs = [];
+  const mk = (date, entries, dur, openedAgoH) => ({
+    id: "L" + date + entries.length, date: date, startAt: new Date(date + "T12:00:00").getTime(),
+    openedAt: Date.now() - openedAgoH * 3600 * 1000,
+    durationMin: dur, parts: entries.map(e => e.part),
+    entries: entries.map((e, i) => ({
+      id: "en" + date + i, exerciseId: "q", name: "杠铃卧推", part: e.part, unit: "kg",
+      sets: e.reps.map((r, k) => ({ setNo: k + 1, weight: r[0], reps: r[1], rir: null, done: true }))
+    }))
+  });
+  state.logs = [
+    mk("2026-11-28", [{ part: "胸", reps: [[45, 9], [45, 8]] }], 30, 2),          // 当天第 2 次（更新）
+    mk("2026-11-28", [{ part: "胸", reps: [[40, 12], [40, 11], [40, 9]] }], 50, 10),// 当天第 1 次
+    mk("2026-11-26", [{ part: "背", reps: [[60, 10]] }], 40, 48)
+  ].sort((a, b) => b.startAt - a.startAt);
+
+  const days = groupLogsByDate(state.logs);
+  ok(days.length === 2, "同一天应归并成一组: " + days.length);
+  ok(days[0].date === "2026-11-28" && days[1].date === "2026-11-26", "归并后日期应新→旧: " + days.map(d => d.date).join(","));
+  ok(days[0].logs.length === 2, "11-28 应有两条记录");
+
+  const merged = mergeDayEntries(days[0].logs);
+  ok(merged.length === 1, "同名动作应合并成一个条目: " + merged.length);
+  ok(merged[0].sets.length === 5, "合并后组数应为 5: " + merged[0].sets.length);
+  ok(merged[0].sets[0].reps === 12 && merged[0].sets[4].reps === 8, "组顺序应按训练先后（先做的在前）");
+  ok(entryVolumeDisplay(merged[0]).value === 40 * 32 + 45 * 17, "合并容量错误: " + entryVolumeDisplay(merged[0]).value);
+
+  const st = dayStats(days[0].logs);
+  ok(st.times === 2, "当天次数错误: " + st.times);
+  ok(st.sets === 5, "当天组数错误: " + st.sets);
+  ok(st.exercises === 1, "当天动作数应去重: " + st.exercises);
+  ok(st.durationMin === 80, "当天时长应相加: " + st.durationMin);
+  ok(dayParts(days[0].logs).join(",") === "胸", "当天部位应去重");
+
+  const txt = buildLogsText(state.logs);
+  ok((txt.match(/2026-11-28/g) || []).length === 1, "同一天在复制文本里只应出现一次日期:\n" + txt);
+  ok(/杠铃卧推\s+5\s/.test(txt), "复制文本应合并成 5 组:\n" + txt);
+
+  // 动作历史：按天倒序，一天一块
+  const hist = exerciseHistoryDays("q", "杠铃卧推");
+  ok(hist.length === 2, "动作历史应有 2 天: " + hist.length);
+  ok(hist[0].date === "2026-11-28" && hist[0].entry.sets.length === 5, "动作历史应新的在上且当天合并");
+  ok(hist[1].entry.sets.length === 1, "11-26 那次应为 1 组: " + hist[1].entry.sets.length);
+
+  // 按天删除
+  ok(deleteLogsByDate("2026-11-28") === 2, "按天删除应删掉当天两条");
+  ok(state.logs.length === 1 && state.logs[0].date === "2026-11-26", "删除后剩下的记录不对");
+}
+
+// 21. 候选池排序：上一次练过的动作排前面
+{
+  state = defaultState();
+  const a = addExercise("胸", "杠铃卧推").ex;
+  const b = addExercise("胸", "器械夹胸").ex;
+  const c = addExercise("胸", "哑铃飞鸟").ex;
+  const mkLog = (id, date, exs, ago) => ({
+    id: id, date: date, startAt: new Date(date + "T12:00:00").getTime(),
+    openedAt: Date.now() - ago * 3600 * 1000, parts: ["胸"],
+    entries: exs.map(e => ({
+      id: "e" + id + e.id, exerciseId: e.id, name: e.name, part: "胸", unit: "kg",
+      sets: [{ setNo: 1, weight: 40, reps: 10, rir: null, done: true }]
+    }))
+  });
+  state.logs = [
+    mkLog("L1", "2026-11-20", [a], 100),
+    mkLog("L2", "2026-11-28", [c], 2)
+  ];
+  const d = createDraft(["胸"], "2026-11-30");
+  const items = poolItemsOf(d);
+  ok(items.length === 3, "候选池应有 3 个: " + items.length);
+  ok(items[0].entry.exerciseId === c.id, "最近练过的应排第一: " + items[0].entry.name);
+  ok(items[1].entry.exerciseId === a.id, "次近的排第二: " + items[1].entry.name);
+  ok(items[2].entry.exerciseId === b.id && items[2].trained === false, "没练过的排最后: " + items[2].entry.name);
+
+  // 同一次训练里的动作按当时的训练顺序（记录里靠前的在前）
+  state.logs = [mkLog("L3", "2026-11-29", [b, a], 1)];
+  const d2 = createDraft(["胸"], "2026-11-30");
+  const it2 = poolItemsOf(d2);
+  ok(it2[0].entry.exerciseId === b.id && it2[1].entry.exerciseId === a.id, "同一次训练应按训练顺序: " + it2.map(x => x.entry.name).join(","));
+  ok(it2[2].entry.exerciseId === c.id, "没练过的还是排最后");
+  ok(d2.entries.map(e => e.exerciseId).join(",") === [a, b, c].map(x => x.id).join(","), "候选池排序不应改动草稿 entries 顺序");
+
+  d2.entries.forEach(e => activateDraftEntry(d2, e.id));
+  ok(poolItemsOf(d2).length === 0, "全部激活后候选池应为空");
+}
+
+// 21.1 记录里的动作顺序 = 激活顺序（双击顺序 / 拖拽重排），不是动作库顺序
+{
+  state = defaultState();
+  const a = addExercise("胸", "杠铃卧推").ex;
+  const b = addExercise("胸", "器械夹胸").ex;
+  const c = addExercise("胸", "哑铃飞鸟").ex;
+  const d = createDraft(["胸"], "2026-12-01");
+  const idOf = ex => d.entries.find(e => e.exerciseId === ex.id).id;
+  const fill = id => {
+    const en = d.entries.find(e => e.id === id);
+    en.sets[0].weight = 20; en.sets[0].reps = 10; en.sets[0].done = true;
+  };
+  [c, a, b].forEach(ex => { activateDraftEntry(d, idOf(ex)); fill(idOf(ex)); });
+  const lg = finalizeDraft(d);
+  ok(lg.entries.map(e => e.exerciseId).join(",") === [c, a, b].map(x => x.id).join(","),
+    "记录动作顺序应等于双击顺序: " + lg.entries.map(e => e.name).join(","));
+  // 拖拽重排（reorderActiveEntries）后的顺序也要保留
+  reorderActiveEntries(d, [idOf(b), idOf(c), idOf(a)]);
+  const lg2 = finalizeDraft(d);
+  ok(lg2.entries.map(e => e.exerciseId).join(",") === [b, c, a].map(x => x.id).join(","),
+    "重排后的顺序应保留到记录: " + lg2.entries.map(e => e.name).join(","));
+  // 同日合并 / 复制文本沿用记录里的顺序
+  const mg = mergeDayEntries([lg2]);
+  ok(mg.map(e => e.exerciseId).join(",") === [b, c, a].map(x => x.id).join(","),
+    "同日合并后顺序应保持: " + mg.map(e => e.name).join(","));
+  const tx = buildLogsText([lg2]);
+  ok(tx.indexOf(b.name) < tx.indexOf(c.name) && tx.indexOf(c.name) < tx.indexOf(a.name),
+    "复制文本顺序应等于训练顺序");
+}
+
+// 22. 训练中的本次汇总（只算已激活的动作）
+{
+  state = defaultState();
+  addExercise("胸", "杠铃卧推");
+  addExercise("胸", "器械夹胸");
+  const d = createDraft(["胸"], "2026-11-30");
+  ok(draftSummaryText(d) === "", "还没记录时不应有汇总文字");
+  activateDraftEntry(d, d.entries[0].id);
+  d.entries[0].sets = [
+    { setNo: 1, weight: 40, reps: 12, rir: null, done: true },
+    { setNo: 2, weight: 40, reps: 10, rir: null, done: true }
+  ];
+  ok(draftTotals(d).sets === 2, "已记组数错误: " + draftTotals(d).sets);
+  ok(draftTotals(d).volumeKg === 880, "已记容量错误: " + draftTotals(d).volumeKg);
+  ok(draftSummaryText(d) === "已记 2 组 · 880 kg", "汇总文字错误: " + draftSummaryText(d));
+  d.entries[1].sets = [{ setNo: 1, weight: 20, reps: 10, rir: null, done: true }];
+  ok(draftTotals(d).sets === 2, "未激活的动作不应计入汇总");
+}
+
+// 23. 日历网格与统计总览（日期相对今天构造，不依赖运行日期）
+{
+  const cells = monthCells(2026, 12);
+  ok(cells.length % 7 === 0, "月网格长度应是 7 的倍数");
+  ok(cells.indexOf("2026-12-01") === 2, "2026-12-01 是周二，前面应有 2 个占位: " + cells.indexOf("2026-12-01"));
+  ok(cells.filter(Boolean).length === 31, "12 月应有 31 天");
+  ok(dateStrOf(parseDateStr("2026-12-18")) === "2026-12-18", "日期解析往返错误");
+  ok(dayGap("2026-12-17", "2026-12-18") === 1 && dayGap("2026-12-18", "2026-12-18") === 0, "dayGap 错误");
+  ok(dateStrOf(weekMondayOf(new Date(2026, 11, 18, 12))) === "2026-12-14", "2026-12-18 所在周的周一应为 12-14");
+
+  state = defaultState();
+  const a = addExercise("胸", "杠铃卧推").ex;
+  addExercise("背", "引体向上");
+  const t0 = new Date();
+  const dd = back => dateStrOf(new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - back, 12));
+  const mk = (id, date, rows) => ({
+    id: id, date: date, startAt: new Date(date + "T12:00:00").getTime(), openedAt: Date.now(),
+    durationMin: 40, parts: ["胸"],
+    entries: [{
+      id: "e" + id, exerciseId: a.id, name: a.name, part: "胸", unit: "kg",
+      sets: rows.map(([w, r], k) => ({ setNo: k + 1, weight: w, reps: r, rir: null, done: true }))
+    }]
+  });
+  state.logs = [
+    mk("s1", dd(2), [[40, 10]]),
+    mk("s2", dd(1), [[45, 8]]),
+    mk("s3", dd(0), [[45, 10], [45, 8]])
+  ];
+  const ov = statsOverview();
+  ok(ov.days === 3 && ov.sessions === 3, "统计天数/次数错误: " + ov.days + "/" + ov.sessions);
+  ok(ov.totalSets === 4, "统计组数错误: " + ov.totalSets);
+  ok(Math.round(ov.volumeKg) === 400 + 360 + 810, "统计容量错误: " + ov.volumeKg);
+  ok(ov.byPart[0].part === "胸" && ov.byPart[0].sets === 4, "部位分布错误: " + JSON.stringify(ov.byPart));
+  ok(ov.topExercises[0].name === "杠铃卧推" && ov.topExercises[0].days === 3, "常练动作错误");
+  ok(ov.bestDay && ov.bestDay.date === dd(0) && Math.round(ov.bestDay.volumeKg) === 810, "单日最高容量错误: " + JSON.stringify(ov.bestDay));
+  ok(ov.bestStreak === 3, "最长连续天数错误: " + ov.bestStreak);
+  ok(ov.streak === 3, "当前连续天数错误: " + ov.streak);
+  ok(ov.weekly.length === 8 && ov.weekly[7].isThis === true, "近 8 周结构错误");
+  ok(ov.weekly.reduce((n, w) => n + w.count, 0) === 3, "近 8 周内应合计 3 次: " + ov.weekly.map(w => w.count).join(","));
+  ok(ov.monthly.length === 6 && ov.monthly[5].ym === dd(0).slice(0, 7), "近 6 个月结构错误");
+  ok(ov.monthly.reduce((n, m) => n + m.days, 0) === 3, "近 6 个月应合计 3 天");
+}
+
+// 24. PR 整表重算：删除记录后不能残留旧徽章
+{
+  state = defaultState();
+  const a = addExercise("胸", "杠铃卧推").ex;
+  const mk = (id, date, w, r) => ({
+    id: id, date: date, startAt: new Date(date + "T12:00:00").getTime(), openedAt: new Date(date + "T12:00:00").getTime(),
+    parts: ["胸"],
+    entries: [{ id: "e" + id, exerciseId: a.id, name: a.name, part: "胸", unit: "kg",
+      sets: [{ setNo: 1, weight: w, reps: r, rir: null, done: true }] }],
+    summary: { sets: 1, exercises: 1, volumeKg: w * r }
+  });
+  // 40×10（基线）→ 45×8（重量 PR）→ 42.5×8（都不是）
+  state.logs = [mk("p3", "2026-12-15", 42.5, 8), mk("p2", "2026-12-10", 45, 8), mk("p1", "2026-12-01", 40, 10)];
+  recalcPRs();
+  const byId = id => state.logs.find(l => l.id === id);
+  ok(byId("p1").summary.pr === 0 && byId("p1").entries[0].sets[0].pr === false, "首次记录只做基线，不应算 PR");
+  ok(byId("p2").summary.pr === 1 && byId("p2").entries[0].sets[0].prWeight === true, "超过历史重量应算 PR");
+  ok(byId("p3").summary.pr === 0, "低于历史最佳不应算 PR: " + byId("p3").summary.pr);
+
+  // 删掉中间那条 PR 记录 → 后面的 42.5×8 相对更早的 40×10 应变成 PR
+  ok(deleteLogsByDate("2026-12-10") === 1, "删除失败");
+  ok(byId("p3").summary.pr === 1 && byId("p3").entries[0].sets[0].pr === true, "删除后应重算并标出新的 PR: " + byId("p3").summary.pr);
+  // 再删最早一条 → p3 变成基线，徽章清掉
+  ok(deleteLogsByDate("2026-12-01") === 1, "删除失败");
+  ok(byId("p3").summary.pr === 0 && byId("p3").entries[0].sets[0].pr === false, "只剩基线时应清掉 PR 标记: " + byId("p3").summary.pr);
+
+  // 补录：q1 是后补录的旧日期，q2 先录入；按训练日期排 q1 基线、q2 是 PR
+  state.logs = [mk("q2", "2026-12-10", 45, 8), mk("q1", "2026-12-01", 40, 10)];
+  state.logs[0].openedAt = Date.now() - 3600000;
+  state.logs[1].openedAt = Date.now();
+  recalcPRs();
+  ok(byId("q1").summary.pr === 0 && byId("q2").summary.pr === 1, "补录记录应按训练日期排序而非录入时间: " + byId("q1").summary.pr + "/" + byId("q2").summary.pr);
+}
+
+// 25. 自动备份（JS 侧调用与参数；原生写入见 MainActivity.autoBackup）
+{
+  const calls = [];
+  const bridge = {
+    autoBackup: function (json, name, keep) { calls.push({ json: json, name: name, keep: keep }); },
+    lastAutoBackup: function () { return "2026-12-18 14:35"; }
+  };
+  global.window = { AndroidBridge: bridge };
+  global.AndroidBridge = bridge;
+  state = defaultState();
+  addExercise("胸", "杠铃卧推");
+  ok(autoBackup() === true, "有原生桥时 autoBackup 应返回 true");
+  ok(calls.length === 1, "应调用一次原生 autoBackup");
+  ok(calls[0].keep === 7, "自动备份应保留 7 份: " + calls[0].keep);
+  ok(/^健身计划自动备份_\d{8}_\d{6}\.json$/.test(calls[0].name), "自动备份文件名格式错误: " + calls[0].name);
+  const parsed = JSON.parse(calls[0].json);
+  ok(parsed.exercises.length === 1 && parsed.version === 4, "自动备份内容应为当前完整数据");
+  ok(lastAutoBackupText() === "2026-12-18 14:35", "上次自动备份时间读取错误");
+  delete global.window;
+  delete global.AndroidBridge;
+  ok(autoBackup() === false, "无原生桥时应静默返回 false");
+  ok(lastAutoBackupText() === "", "无原生桥时时间应为空");
+}
+
+console.log("\n结果: " + pass + " 通过, " + fail + " 失败");
+if (fail) throw new Error("tests failed");
