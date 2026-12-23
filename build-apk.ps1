@@ -35,7 +35,7 @@ try {
     $java = Join-Path $jdk 'bin/java.exe'
     $aapt2 = Join-Path $buildTools 'aapt2.exe'
     $out = 'build/form-atlas-' + [guid]::NewGuid().ToString('N')
-    $assetRoot = "$out/web"
+    $assetRoot = "$out/assets"
     New-Item -ItemType Directory -Force -Path $assetRoot, "$out/gen", "$out/classes", "$out/dex", 'dist' | Out-Null
     $webFiles = @('index.html', 'styles.css', 'data.js', 'store.js', 'ui.js', 'interactions.js', 'screens.js',
         'settings.js', 'settings.css', 'review.js', 'review.css', 'main.js')
@@ -44,7 +44,7 @@ try {
 
     Invoke-BuildTool $aapt2 @('compile', '--dir', 'android/res', '-o', "$out/res.zip")
     Invoke-BuildTool $aapt2 @('link', '-o', "$out/base.apk", '-I', $platform, '--manifest', 'android/AndroidManifest.xml',
-        "$out/res.zip", '--java', "$out/gen", '-A', $assetRoot, '--min-sdk-version', '26', '--target-sdk-version', '34',
+        "$out/res.zip", '--java', "$out/gen", '--min-sdk-version', '26', '--target-sdk-version', '34',
         '--version-code', $versionCode, '--version-name', $version)
     $sources = @(Get-ChildItem -LiteralPath "$out/gen", 'android/java' -Filter '*.java' -Recurse |
         ForEach-Object { Resolve-Path -Relative -LiteralPath $_.FullName })
@@ -54,7 +54,8 @@ try {
         ForEach-Object { Resolve-Path -Relative -LiteralPath $_.FullName })
     Invoke-BuildTool $java (@('-cp', (Join-Path $buildTools 'lib/d8.jar'), 'com.android.tools.r8.D8',
         '--release', '--min-api', '26', '--lib', $platform, '--output', "$out/dex") + $classes)
-    Invoke-BuildTool (Join-Path $jdk 'bin/jar.exe') @('uf', "$out/base.apk", '-C', "$out/dex", 'classes.dex')
+    # Windows aapt2 writes backslashes in nested asset names. jar uses APK-compatible slashes.
+    Invoke-BuildTool (Join-Path $jdk 'bin/jar.exe') @('uf', "$out/base.apk", '-C', "$out/dex", 'classes.dex', '-C', $out, 'assets')
     Invoke-BuildTool (Join-Path $buildTools 'zipalign.exe') @('-f', '4', "$out/base.apk", "$out/aligned.apk")
 
     $apk = "dist/FormAtlas-v$version.apk"

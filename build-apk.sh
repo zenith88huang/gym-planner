@@ -35,13 +35,12 @@ cp -R "$ROOT/assets" "$OUT/assets/"
 echo "[1/6] 编译资源"
 "$BT/aapt2.exe" compile --dir "$APP/res" -o "$OUT/res.zip"
 
-echo "[2/6] 链接资源并打包 assets"
+echo "[2/6] 链接资源"
 "$BT/aapt2.exe" link -o "$OUT/base.apk" \
   -I "$PLATFORM" \
   --manifest "$APP/AndroidManifest.xml" \
   "$OUT/res.zip" \
   --java "$OUT/gen" \
-  -A "$OUT/assets" \
   --min-sdk-version 26 \
   --target-sdk-version 34 \
   --version-code "$VCODE" \
@@ -65,7 +64,8 @@ classes=$(find "$OUT/classes" -name "*.class" | tr '\n' ' ')
 
 echo "[5/6] 组装 APK"
 cp "$OUT/base.apk" "$OUT/app-unsigned.apk"
-"$JDK/bin/jar" uf "$OUT/app-unsigned.apk" -C "$OUT/dex" classes.dex
+# Windows aapt2 会用反斜杠写入嵌套资源路径，由 jar 统一生成 APK 路径。
+"$JDK/bin/jar" uf "$OUT/app-unsigned.apk" -C "$OUT/dex" classes.dex -C "$OUT" assets
 
 echo "[6/6] 对齐与签名"
 "$BT/zipalign.exe" -f 4 "$OUT/app-unsigned.apk" "$OUT/app-aligned.apk"
