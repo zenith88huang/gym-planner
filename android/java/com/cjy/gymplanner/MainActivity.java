@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+        private boolean downloadingUpdate;
 
         // ---- 数据存储（WebView 的 file:// localStorage 不可靠，改用原生 SharedPreferences）----
         @JavascriptInterface
@@ -102,8 +103,23 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void saveData(String json) {
-            prefs.edit().putString("state", json).apply();
+        public boolean saveData(String json) {
+            String previous = loadData();
+            if (prefs.edit().putString("state", json).commit()) return true;
+            prefs.edit().putString("state", previous).commit();
+            return false;
+        }
+
+        @JavascriptInterface
+        public boolean replaceData(String json, String original) {
+            if (!original.isEmpty() &&
+                !prefs.edit().putString("stateBeforeRestore", original).commit()) return false;
+            return saveData(json);
+        }
+
+        @JavascriptInterface
+        public String loadRestorePoint() {
+            return prefs.getString("stateBeforeRestore", "");
         }
 
         @JavascriptInterface
@@ -275,10 +291,16 @@ public class MainActivity extends Activity {
                         } catch (Exception e) { }
                         return;
                     }
+                    if (downloadingUpdate) return;
+                    downloadingUpdate = true;
                     Toast.makeText(MainActivity.this, "开始下载新版本…", Toast.LENGTH_SHORT).show();
                     new Thread(new Runnable() {
                         public void run() {
-                            doDownloadApk(url, fileName);
+                            try {
+                                doDownloadApk(url, fileName);
+                            } finally {
+                                runOnUiThread(() -> downloadingUpdate = false);
+                            }
                         }
                     }).start();
                 }
@@ -384,8 +406,8 @@ public class MainActivity extends Activity {
         os.close();
 
         String[] proj = { MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME };
-        String sel = MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
-        String[] args = { AUTO_PREFIX + "%" };
+        String sel = MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " = ?";
+        String[] args = { AUTO_PREFIX + "%", AUTO_DIR };
         Cursor c = getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                 proj, sel, args, MediaStore.MediaColumns.DISPLAY_NAME + " DESC");
         if (c != null) {

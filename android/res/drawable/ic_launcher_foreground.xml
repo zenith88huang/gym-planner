@@ -5,22 +5,10 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- 杠铃：横杆 -->
-    <path
-        android:fillColor="#5EB2FF"
-        android:pathData="M32,52 h44 v4 h-44 z" />
-    <!-- 内侧大杠铃片 -->
-    <path
-        android:fillColor="#8EC9FF"
-        android:pathData="M38,36 h7 v36 h-7 z" />
-    <path
-        android:fillColor="#8EC9FF"
-        android:pathData="M63,36 h7 v36 h-7 z" />
-    <!-- 外侧小杠铃片 -->
-    <path
-        android:fillColor="#3D8BD6"
-        android:pathData="M27,44 h6 v20 h-6 z" />
-    <path
-        android:fillColor="#3D8BD6"
-        android:pathData="M75,44 h6 v20 h-6 z" />
+    <path android:strokeColor="#FFFAF0" android:strokeWidth="3.5"
+        android:strokeLineJoin="miter"
+        android:pathData="M32,30 H70 L78,38 V78 H30 V32 Z" />
+    <path android:strokeColor="#FFFAF0" android:strokeWidth="3.5"
+        android:strokeLineCap="square" android:strokeLineJoin="bevel"
+        android:pathData="M45,41 L36,54 M40,49 V69 M50,47 V67 M62,41 L55,51 M59,45 H71 M68,46 L56,57 M58,49 L71,55 M66,56 L59,61 M70,59 L59,66 M72,63 L60,71" />
 </vector>

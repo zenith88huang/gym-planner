@@ -5,6 +5,11 @@
 .review-switch { padding: 3px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--glass); }
 .review-switch button { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--text-dim); }
 .review-switch button[aria-pressed="true"] { color: var(--text); background: var(--accent-soft); }
+.goal-management-row { display: flex; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--glass-border); }
+.goal-management-row [data-edit] { flex: 1; text-align: left; }
+#reviewAddGoal { display: grid; gap: 8px; margin-top: 12px; }
+#reviewAddGoal label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#reviewAddGoal input, #reviewAddGoal select { width: 60%; min-height: 40px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--glass-border); border-radius: 4px; padding: 6px; }
 .review-muscle-tabs { flex-wrap: wrap; }
 .review-muscle-tabs button { flex: 1 1 42%; padding: 0 4px; font-size: 13px; }
 .review-week { margin: 12px 0; }
@@ -18,7 +23,8 @@
 .review-region { fill: var(--glass-strong); stroke: var(--bg-2); stroke-width: 1px; cursor: pointer; }
 .review-region.on, .review-region:hover, .review-region:focus-visible { fill: var(--accent); }
 .review-region:focus-visible { outline: none; stroke: var(--text); stroke-width: 2px; }
-.review-section { margin: 12px 0; padding: 12px 14px; }
+.review-section { margin: 12px 0; padding: 12px 0; border-bottom: 1px solid var(--glass-border); }
+.review-section.glass { background: transparent; border: 0; border-bottom: 1px solid var(--glass-border); border-radius: 0; }
 .review-section h2 { margin-bottom: 6px; font-size: 15px; line-height: 1.4; }
 .review-row { display: grid; grid-template-columns: minmax(72px, 1fr) minmax(0, 1.2fr) auto; gap: 6px 8px; align-items: center; width: 100%; min-height: 48px; padding: 8px 0; text-align: left; background: transparent; border: 0; }
 .review-row + .review-row, .review-trend-row + .review-trend-row { border-top: 1px solid var(--glass-border); }

@@ -9,11 +9,12 @@ const RENDERERS = {
   add:         (root, params) => renderAdd(root),
   exDetail:    (root, params) => renderExDetail(root, params),
   records:     (root, params) => renderRecords(root),
-  startPicker: (root, params) => renderStartPicker(root),
+  startPicker: (root, params) => renderStartPicker(root, params),
   session:     (root, params) => renderSession(root, params),
   summary:     (root, params) => renderSummary(root, params),
   day:         (root, params) => renderDay(root, params),
   review:      (root, params) => renderReview(root, params),
+  reviewGoals: (root, params) => renderReviewGoals(root, params),
   muscle:      (root, params) => renderMuscle(root, params),
   muscleMapping: (root, params) => renderMuscleMapping(root, params),
   settings:    (root, params) => renderSettings(root, params),
@@ -27,9 +28,13 @@ function currentScreen() {
 
 function navigate(name, params, opts) {
   opts = opts || {};
+  params = params || {};
   stopScreenTimer();
   const old = currentScreen();
-  const scr = RENDERERS[name](appRoot, params || {});
+  const stack = appRoot.__stack || [];
+  const previous = stack[stack.length - 1];
+  if (previous && old) previous.scroll = old.querySelector(".card-list")?.scrollTop || 0;
+  const scr = RENDERERS[name](appRoot, params);
   if (!scr) return;
   if (old) {
     if (opts.replace) {
@@ -39,11 +44,11 @@ function navigate(name, params, opts) {
       setTimeout(() => old.remove(), 320);
     }
   }
-  scr.classList.add("enter");
+  scr.classList.add(opts.tab ? "tab-enter" : "enter");
   appRoot.__stack = appRoot.__stack || [];
   if (opts.resetStack) appRoot.__stack = [];
   else if (opts.replace) appRoot.__stack.pop();
-  appRoot.__stack.push({ name, params: params || {} });
+  appRoot.__stack.push({ name, params });
 }
 
 function back() {
@@ -57,7 +62,11 @@ function back() {
     setTimeout(() => old.remove(), 320);
   }
   const scr = RENDERERS[prev.name](appRoot, prev.params || {});
-  if (scr) scr.classList.add("back-enter");
+  if (scr) {
+    scr.classList.add("back-enter");
+    const list = scr.querySelector(".card-list");
+    if (list && prev.scroll) list.scrollTop = prev.scroll;
+  }
 }
 
 // 禁用长按弹出的系统菜单（安卓 WebView / 移动端浏览器）
@@ -66,6 +75,8 @@ document.addEventListener("contextmenu", e => e.preventDefault());
 // ---------- 安卓原生桥接回调 ----------
 // 系统返回键：能返回上一界面就返回，否则由原生退出
 window.__androidBack = function () {
+  const confirm = document.querySelector('.sheet.show #cfCancel');
+  if (confirm) { confirm.click(); return true; }
   const update = document.querySelector('.update-sheet[data-update-open="true"] #upLater');
   if (update) { update.click(); return true; }
   const stack = appRoot.__stack || [];
@@ -75,19 +86,42 @@ window.__androidBack = function () {
 
 // 从文件导入备份（原生读文件后回传 JSON 文本）
 window.__importBackupJson = function (text) {
-  const ok = applyImportedJSON(text);
-  if (ok) {
-    applyAppTheme();
-    journalDate = null;
-    haptic("save");
-    toast("导入成功");
-    navigate("records", null, { replace: true, resetStack: true });
-  } else {
+  let imported;
+  try {
+    imported = readBackup(text);
+  } catch (e) {
     haptic("error");
     toast("文件格式不正确");
+    return;
   }
+  openConfirmSheet({
+    title: "恢复这份备份？",
+    desc: "将用备份中的 " + imported.logs.length + " 场训练和 " + imported.exercises.length +
+      " 个动作替换当前数据与草稿。" + (imported.draft ? " 备份内有一份草稿。" : " 备份内没有草稿。"),
+    okText: "恢复备份",
+    onOk: () => {
+      if (!applyImportedJSON(text)) {
+        haptic("error");
+        toast("恢复失败，保留原存档");
+        return;
+      }
+      applyAppTheme();
+      journalDate = null;
+      haptic("save");
+      toast("导入成功");
+      navigate("records", null, { replace: true, resetStack: true });
+    }
+  });
 };
 
 // 启动：记录页是首页
 applyAppTheme();
 navigate("records", null, { resetStack: true });
+if (stateReadFailed) {
+  openConfirmSheet({
+    title: "原存档无法读取",
+    desc: "原存档已保留。请从设置选择备份恢复，再继续记录。",
+    okText: "前往设置",
+    onOk: () => navigate("settings")
+  });
+}

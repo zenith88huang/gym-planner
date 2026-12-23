@@ -3,12 +3,6 @@ function cur(sel) { const s = currentScreen(); return s && s.querySelector(sel);
 function curAll(sel) { const s = currentScreen(); return s ? Array.from(s.querySelectorAll(sel)) : []; }
 function lastEl(sel) { const l = document.querySelectorAll(sel); return l.length ? l[l.length - 1] : null; }
 function tapTab(name) {
-  if (name === "plan") {
-    switchTab("records");
-    cur("#rGear").click();
-    cur("#settingsLibrary").click();
-    return;
-  }
   const t = curAll(".tab-item").find(x => x.dataset.tab === name);
   if (!t) {
     const s = currentScreen();
@@ -103,15 +97,15 @@ ok(state.draft.activeIds.length === 0, "刚生成清单不应有已激活动作"
 ok(curAll(".pool-row").length === 1, "应只显示候选行: " + curAll(".pool-row").length);
 ok(curAll(".sess-wrap").length === 0, "未激活不应出现记录卡");
 ok(cur("#sClock").textContent === "00:00", "未激活时计时不应开始: " + cur("#sClock").textContent);
-ok(/双击/.test(cur("#sClockLb").textContent), "未激活时应提示双击开始");
+ok(/加入首个动作/.test(cur("#sClockLb").textContent), "未加入时应提示计时条件");
 
-// 10.1 单击只给反馈不激活，双击才激活
+// 10.1 单击追加，连续点按同一行不会重复加入
 const poolRow0 = curAll(".pool-row")[0];
 poolRow0.click();
-ok(state.draft.activeIds.length === 0, "单击不应激活");
-ok(poolRow0.classList.contains("tap"), "单击应有按压反馈");
+ok(state.draft.activeIds.length === 1, "单击应加入");
+ok(!cur("#trainingPool").open, "加入后收起候选区");
 poolRow0.click();
-ok(state.draft.activeIds.length === 1, "双击未激活: " + state.draft.activeIds.length);
+ok(state.draft.activeIds.length === 1, "连点不应重复加入");
 ok(curAll(".sess-wrap").length === 1, "激活后应出现记录卡");
 ok(curAll(".pool-row").length === 0, "激活后候选行应消失");
 ok(typeof state.draft.openedAt === "number", "首次激活应开始计时");
@@ -159,6 +153,13 @@ ok(state.draft.entries[0].sets.length === 3, "删除该组未生效");
 ok(state.draft.entries[0].sets.map(s => s.setNo).join(",") === "1,2,3", "删组后组号未重排");
 
 // 12. 结束 → 汇总（含本次时长）
+ok(finalizeDraft(state.draft).durationMin === null, "未填写的补录时长不能按录入耗时计算");
+change(cur("#sDuration"), "37");
+const existingDraft = state.draft;
+window.AndroidBridge = { loadData: () => "", saveData: () => false };
+cur("#sFinish").click();
+ok(state.draft === existingDraft && state.logs.length === 0 && !!cur("#sessList"), "主存写失败后应保留草稿并允许重试");
+delete window.AndroidBridge;
 cur("#sFinish").click();
 ok(!!cur("#sumDone"), "未进入汇总页");
 ok(state.logs.length === 1, "记录未保存");
@@ -166,14 +167,13 @@ ok(state.logs[0].date === "2026-11-20", "记录日期错误");
 ok(state.logs[0].summary.sets === 1, "组数错误");
 ok(state.logs[0].summary.volumeKg === 480, "容量错误: " + state.logs[0].summary.volumeKg);
 ok(state.logs[0].parts.join(",") === "胸", "标题应只保留实际练过的部位: " + state.logs[0].parts.join(","));
-ok(typeof state.logs[0].durationMin === "number" && state.logs[0].durationMin >= 1, "未记录训练时长: " + state.logs[0].durationMin);
-ok(state.logs[0].durationMin <= 300, "时长未封顶: " + state.logs[0].durationMin);
+ok(state.logs[0].durationMin === 37, "补录应保存明确填写的时长");
 
 // 13. 记录摘要展开一步即可看表格明细
 cur("#sumDone").click();
 ok(!!cur("#recList"), "未返回记录页");
 const quickCard = curAll(".log-card")[0];
-ok(!quickCard.querySelector(".la-tbl") && /杠铃卧推.*1 组/.test(quickCard.textContent), "记录首页应压缩成组数摘要");
+ok(!quickCard.querySelector(".la-tbl") && quickCard.querySelector(".journal-set-count strong")?.textContent === "1", "记录首页应压缩成组数摘要");
 quickCard.querySelector(".lc-open").click();
 const card0 = cur(".day-view");
 ok(!!card0.querySelector(".la-tbl"), "当天详情未显示完整组表");
@@ -189,6 +189,19 @@ ok(/RIR/.test(tblRows[3] ? tblRows[3].textContent : ""), "记录过 RIR 应显�
 ok(card0.querySelector(".la-tbl td").textContent === "40", "重量数值错误");
 ok(card0.querySelector(".lc-rows") === null, "旧的一行四列布局应已移除");
 back();
+{
+  const row = cur(".log-wrap");
+  const action = row.querySelector(".ex-delete");
+  ok(action.getAttribute("aria-hidden") === "true" && action.tabIndex === -1, "收起时删除操作应退出焦点顺序");
+  row.querySelector(".log-card").dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 220 }));
+  window.dispatchEvent(new MouseEvent("pointermove", { clientX: 130 }));
+  window.dispatchEvent(new MouseEvent("pointerup", { clientX: 130 }));
+  ok(row.classList.contains("swipe-revealed") && action.getAttribute("aria-hidden") === "false" &&
+    action.textContent.trim() === "删除", "左滑只应露出唤起确认的删除按钮");
+  cur("#recordEntries").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  cur("#recordEntries").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  ok(!row.classList.contains("swipe-revealed") && state.logs.length === 1, "收起左滑操作应保留记录");
+}
 
 // 14. 勾选 + 复制（文本要带 RIR 与本次时长）
 curAll(".lc-check")[0].click();
@@ -309,8 +322,7 @@ ok(!!log172 && log172.entries.map(e => e.name).join(",") === "杠铃弯举,杠�
 cur("#sumDone").click();
 const card172 = cur('.log-wrap[data-id="2026-11-21"]');
 ok(!!card172, "找不到 11月21日 的记录卡");
-const order172 = card172.querySelector(".journal-session span").textContent;
-ok(order172.indexOf("杠铃弯举") >= 0 && order172.indexOf("杠铃弯举") < order172.indexOf("杠铃卧推"), "摘要动作顺序应等于双击顺序");
+ok(!card172.textContent.includes("杠铃弯举") && /2 动作/.test(card172.textContent), "首页摘要只保留动作数");
 card172.querySelector(".lc-open").click();
 ok(curAll(".day-action .la-name").map(n => n.textContent).join(",") === "杠铃弯举,杠铃卧推", "详情动作应保持顺序");
 const rails172 = curAll(".day-rail");
@@ -358,9 +370,9 @@ cur("#sumDone").click();
 ok(curAll(".log-card").length === 2, "同一天应合并成一张卡片: " + curAll(".log-card").length);
 const todayWrap = curAll(".log-wrap").find(w => w.dataset.id === TODAY);
 ok(!!todayWrap, "缺少今天的卡片");
-ok(/2 次/.test(todayWrap.textContent), "同日两次应标注「2 次」");
-ok(/2 个动作/.test(todayWrap.textContent), "两个动作应合并在同一张卡片里: " + todayWrap.textContent.replace(/\s+/g, " "));
-ok(/杠铃卧推/.test(todayWrap.textContent) && /杠铃弯举/.test(todayWrap.textContent), "合并卡应同时含两个动作");
+ok(/2 场/.test(todayWrap.textContent), "同日两次应标注「2 场」");
+ok(/2 动作/.test(todayWrap.textContent), "两个动作应合并在同一张日条目里: " + todayWrap.textContent.replace(/\s+/g, " "));
+ok(!/杠铃卧推|杠铃弯举/.test(todayWrap.textContent), "摘要不应重复逐动作数据");
 ok(todayWrap.dataset.id === TODAY, "卡片的 data-id 应为日期");
 
 // 20. 草稿暂存与恢复
@@ -400,16 +412,17 @@ ok(typeof window.__importBackupJson === "function", "缺少导入回调");
 navigate("records", null, { replace: true, resetStack: true });
 tapTab("plan");
 ok(!cur("#sortBtn"), "首字母排序按钮应已移除");
-ok(!!cur("#statBtn"), "计划页缺少统计入口");
-cur("#statBtn").click();
-ok(/训练统计/.test(currentScreen().textContent), "未进入统计页");
+ok(!cur("#statBtn"), "动作库不应重复提供统计入口");
+tapTab("review");
+cur('[data-review-mode="stats"]').click();
+ok(!!cur("#statsBody"), "未进入复盘统计");
 ok(/还没有训练记录/.test(currentScreen().textContent), "空数据时应给出提示");
-back();
-ok(!!cur("#mainList"), "从统计页返回失败");
+tapTab("plan");
+ok(!!cur("#mainList"), "从统计切换到动作库失败");
 
 // 24. 首页日历年/月/周与当天记录联动
 tapTab("records");
-ok(!!cur("#rCal") && !!cur("#calTabs"), "记录首页应直接提供日历");
+ok(!!cur("#calTabs") && !cur("#rCal"), "记录首页应直接提供日历，未筛选时无清除按钮");
 ok(curAll(".ct").map(t => t.textContent).join("") === "年月周", "日历视图切换应含 年/月/周");
 ok(curAll(".cal-day").length >= 28, "月视图日期格数量不足: " + curAll(".cal-day").length);
 ok(curAll(".cal-day.has").length === 0, "空数据不应有标记");
@@ -430,7 +443,7 @@ ok(curAll(".yr-mini i.on").length === 1, "年视图应标出 1 个训练日: " +
 curAll(".ct").find(t => t.dataset.v === "month").click();
 ok(curAll(".cal-day.has").length === 1, "月视图应标出 1 天: " + curAll(".cal-day.has").length);
 curAll(".cal-day.has")[0].click();
-ok(!!cur("#recList") && /哑铃弯举/.test(cur("#recordEntries").textContent), "点日期应更新首页摘要");
+ok(!!cur("#rCal") && /肱二/.test(cur("#recordEntries").textContent), "点日期应更新首页摘要并可清除筛选");
 cur(".lc-open").click();
 ok(!!cur(".day-view") && /RIR/.test(currentScreen().textContent), "展开日期应有完整明细");
 back();
@@ -445,8 +458,8 @@ cur("#rCal").click();
 ok(!!cur("#recList") && journalDate === null, "日历快捷按钮应回到最近记录");
 
 // 25. 统计视图（有数据）
-tapTab("plan");
-cur("#statBtn").click();
+tapTab("review");
+cur('[data-review-mode="stats"]').click();
 ok(!/还没有训练记录/.test(currentScreen().textContent), "有数据时不应显示空提示");
 ok(curAll(".st-cell").length === 4, "总览应有 4 个数字卡: " + curAll(".st-cell").length);
 const stTxt = currentScreen().textContent;
@@ -455,8 +468,8 @@ ok(curAll(".st-week-chart rect").length === 8, "近 8 周柱状图应有 8 根�
 ok(curAll(".st-part").length === 1 && /肱二/.test(curAll(".st-part")[0].textContent), "部位分布错误: " + curAll(".st-part").map(p => p.textContent).join("|"));
 ok(/哑铃弯举/.test(stTxt), "常练动作里应有 哑铃弯举");
 ok(/200 kg/.test(stTxt), "单日最高容量应显示 200 kg");
-back();
-ok(!!cur("#mainList"), "从统计页返回失败");
+tapTab("plan");
+ok(!!cur("#mainList"), "从统计切换到动作库失败");
 
 // 26. 候选池排序（上次练过的排前面）+ 训练页本次汇总
 state.draft = createDraft(["肱二", "肱三", "腹"], TODAY);

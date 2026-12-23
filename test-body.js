@@ -547,7 +547,7 @@ ok(raw.version === 4, "持久化版本错误");
 
 // 23. 应用更新：版本比较 / release 解析 / 当前版本读取
 {
-  ok(APP_VERSION === "5.0.0" && APP_VERSION_CODE === 18, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+  ok(APP_VERSION === "5.1.0" && APP_VERSION_CODE === 19, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
   ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
   ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
   ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");
@@ -612,6 +612,31 @@ ok(raw.version === 4, "持久化版本错误");
   ok(normalizeState(JSON.parse(JSON.stringify(state))).logs[1].entries[0].equipmentId === equipmentId, "备份往返应保留器械绑定");
   ok(setRecordedEquipment("legacy-session", legacy.id, null) && !equipmentHistory(exercise, equipmentId).length, "清除关联后退出同机历史");
   state = original;
+}
+
+{
+  const original = state;
+  const raw = localStorage.getItem(LS_KEY);
+  const legacy = JSON.stringify({ exercises: [{ id: "old-curl", part: "手臂", name: "弯举" }], logs: [] });
+  localStorage.setItem(LS_KEY, legacy);
+  ok(loadState().exercises[0].part === "肱二" && !stateReadFailed, "冷启动应迁移旧臂部数据");
+  const broken = '{"exercises":[],"logs":"坏档"}';
+  localStorage.setItem(LS_KEY, broken);
+  ok(loadState().logs.length === 0 && stateReadFailed && !saveState(), "损坏存档应阻止默认库回写");
+  ok(localStorage.getItem(LS_KEY) === broken && !applyImportedJSON(broken) && state === original, "拒绝坏备份并保留原状态");
+  const setItem = localStorage.setItem;
+  localStorage.setItem = function (key, text) {
+    if (key === LS_KEY) throw new Error("模拟主存写入失败");
+    setItem.call(this, key, text);
+  };
+  ok(!applyImportedJSON(legacy) && localStorage.getItem(LS_KEY) === broken && state === original,
+    "恢复失败不切换内存和主存");
+  localStorage.setItem = setItem;
+  ok(applyImportedJSON(legacy) && !stateReadFailed && state.exercises[0].part === "肱二" &&
+    localStorage.getItem(RESTORE_POINT_KEY) === broken, "成功恢复时保留原始存档作为恢复点");
+  state = original;
+  if (raw === null) localStorage.removeItem(LS_KEY);
+  else localStorage.setItem(LS_KEY, raw);
 }
 
 console.log("\n结果: " + pass + " 通过, " + fail + " 失败");

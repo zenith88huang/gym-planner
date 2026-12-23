@@ -11,12 +11,12 @@
 
 1. **记录优先**：App 只负责把每次训练记清楚。不做计划板，**不做加重建议 / 任何自动决策**。
 2. **重量为自变量、次数浮动**：动作库只存 `{id, part, name, py, order, unit}`，**不存预设重量、不存组数**；每次训练的预填值取该动作上一次的表现。
-3. **训练顺序 = 双击激活候选动作的顺序**（长按拖动重排后的顺序同样有效）；保存成记录后必须保持这个顺序。
+3. **训练顺序 = 单击加入候选动作的顺序**。长按拖动可纠正顺序，保存后仍保持顺序。
 4. **完成判据 = 次数 > 0**（`autoMarkSet`），不是重量（自重动作重量恒 0）。
 5. **单位 `kg / lbs / 片` 切换只换标签、不换算数值**，且全局生效（历史记录、草稿、summary、PR 同步重算）；`片` 不折算 kg，容量记「片次」。
 6. **按天归并**：记录页一卡一天、复制文本一天一段、动作历史一天一块；同一天多次训练的同名动作组成拼接（顺序用 `openedAt`，别用 `startAt`——补录都锚在 12:00 会撞）。
 7. **界面文案简洁、纯事实**：不要加「你应该…」「建议…」；无记录时写「暂无 / 还没有记录」。
-8. **不改用户已认可的交互**（双击激活、左滑退回、长按拖动、5–15 次数预设、行内编辑等）。
+8. **保护用户已认可的交互价值**。保留独立候选区、左滑退回、长按纠序、5–15 次数预设和行内编辑。v5.1 的方案以 `docs/v5.1/README.md` 及链接设计锚点为准。
 9. 改动必须过测试：`node test.js`（数据层）+ `node test-ui.js`（jsdom 界面）。新功能同时补断言。
 
 ## 2. 目录与职责
@@ -52,7 +52,7 @@ entry  = { id, exerciseId, name, part, unit, equipmentId?, sets:[{ setNo, weight
 summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
 ```
 
-- `draft.entries` = 候选（动作库顺序）；`draft.activeIds` = 已激活（顺序 = 双击顺序 = 训练顺序）。
+- `draft.entries` 包含候选和已加入的动作。按 `draft.activeIds` 确定录入区及保存顺序。
 - `finalizeDraft(draft)`：**按 `activeIds` 顺序**取 entries（旧草稿没有 `activeIds` 才按库顺序），丢掉未完成的组与没激活的动作；部位自检只保留有记录的部位；时长 = `openedAt → endAt`，封顶 `DURATION_CAP_MIN = 300`。
 - 关键函数：`createDraft(parts, date)`、`activateDraftEntry/deactivateDraftEntry/reorderActiveEntries`、`addSetToEntry/removeSetFromEntry`、`poolItemsOf(draft)`（候选池按上次训练排序，同次训练按记录里的训练顺序）、`groupLogsByDate/mergeDayEntries/dayStats`、`recalcPRs()`（按 `date` 从旧到新整表重算）、`setExerciseUnit`、`autoBackup()`、`buildLogsText()`。
 - 激活/编辑/保存统一走 `saveState()`；结束训练在 `finishSession()`：`finalizeDraft → state.logs.unshift → sort(startAt desc) → recalcPRs → saveState → autoBackup → summary`。
@@ -90,7 +90,7 @@ bash build-apk.sh        # 产物 dist/FormAtlas-v<APP_VERSION>.apk
 - 工具链路径：`ANDROID_DEV`（默认 `C:/Users/CJY/AndroidDev`）、`JDK_HOME`、`SDK_HOME`、`GYM_KEYSTORE`。
 - Windows PowerShell 可用 `./build-apk.ps1`。覆盖安装必须使用原签名。
 - 改完前端：先 `node --check <file>`，再跑两套测试；改完 Java：`bash build-apk.sh` 必须编译通过，并用 `aapt2 dump badging dist/xxx.apk` 核对 versionCode/versionName/权限、用 `zipfile`/`strings` 核对 dex 里有新类与字符串。
-- jsdom 没有布局：长按拖动、左滑、双击手感、窄屏排版只能真机验。
+- jsdom 没有布局。还需在浏览器验窄屏渲染，在 Android 真机验长按拖动、左滑、软键盘和振动。
 
 ## 6. 发版流程（每次都要做全）
 

@@ -16,10 +16,9 @@ function unlockGesture(container, who) {
 
 // 吞掉下一次点击（拖拽/滑动结束后浏览器会补发 click）
 function swallowNextClick(el) {
-  let done = false;
-  const blocker = ev => { ev.stopPropagation(); ev.preventDefault(); done = true; };
-  el.addEventListener("click", blocker, { capture: true });
-  setTimeout(() => { if (!done) el.removeEventListener("click", blocker, { capture: true }); }, 160);
+  const blocker = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  el.addEventListener("click", blocker, { capture: true, once: true });
+  setTimeout(() => el.removeEventListener("click", blocker, { capture: true }), 160);
 }
 
 // ============================================================
@@ -29,7 +28,23 @@ function attachSwipeDelete(container, opts) {
   container.__swipeOpts = opts;
   if (container.__swipeAttached) return;
   container.__swipeAttached = true;
-  const OPEN_X = -84;
+  const OPEN_X = -72;
+
+  function reveal(wrap, shown, interactive) {
+    wrap.classList.toggle("swipe-revealed", shown);
+    const button = wrap.querySelector(".ex-delete");
+    if (!button) return;
+    button.tabIndex = interactive ? 0 : -1;
+    button.setAttribute("aria-hidden", String(!interactive));
+  }
+
+  function closeWrap(wrap) {
+    wrap.__open = false;
+    reveal(wrap, false, false);
+    const content = wrap.querySelector(container.__swipeOpts.contentSelector);
+    content.style.transition = "margin-inline-end .22s var(--ease-out)";
+    content.style.removeProperty("--swipe-space");
+  }
 
   container.addEventListener("pointerdown", e => {
     if (e.pointerType === "touch" || Date.now() - lastTouchAt < 800) return;
@@ -69,26 +84,23 @@ function attachSwipeDelete(container, opts) {
       moved = true;
       wrap.__moved = true;
       curX = Math.max(OPEN_X, Math.min(0, baseX + dx));
-      content.style.transform = "translateX(" + curX + "px)";
+      reveal(wrap, curX < -6, false);
+      content.style.setProperty("--swipe-space", -curX + "px");
     }
 
     function end() {
       cleanup();
       if (!decided) return;
-      content.style.transition = "transform .35s var(--spring)";
+      content.style.transition = "margin-inline-end .22s var(--ease-out)";
       const open = curX < OPEN_X / 2;
       wrap.__open = open;
-      content.style.transform = "translateX(" + (open ? OPEN_X : 0) + "px)";
+      reveal(wrap, open, open);
+      content.style.setProperty("--swipe-space", (open ? -OPEN_X : 0) + "px");
       if (open) {
         haptic("toggle");
         swallowNextClick(container);
         container.querySelectorAll(o.wrapSelector).forEach(w => {
-          if (w !== wrap && w.__open) {
-            w.__open = false;
-            const c = w.querySelector(o.contentSelector);
-            c.style.transition = "transform .35s var(--spring)";
-            c.style.transform = "translateX(0)";
-          }
+          if (w !== wrap && w.__open) closeWrap(w);
         });
       }
       if (moved) setTimeout(() => { wrap.__moved = false; }, 80);
@@ -121,19 +133,17 @@ function attachSwipeDelete(container, opts) {
     const btn = e.target.closest(".ex-delete");
     if (!btn) return;
     const wrap = btn.closest(container.__swipeOpts.wrapSelector);
-    if (wrap) container.__swipeOpts.onDelete(wrap.dataset.id);
+    if (wrap?.__open) {
+      closeWrap(wrap);
+      container.__swipeOpts.onDelete(wrap.dataset.id);
+    }
   });
 
   // 点击空白收起
   container.addEventListener("click", e => {
     if (e.target.closest(container.__swipeOpts.wrapSelector)) return;
     container.querySelectorAll(container.__swipeOpts.wrapSelector).forEach(w => {
-      if (w.__open) {
-        w.__open = false;
-        const c = w.querySelector(container.__swipeOpts.contentSelector);
-        c.style.transition = "transform .35s var(--spring)";
-        c.style.transform = "translateX(0)";
-      }
+      if (w.__open) closeWrap(w);
     });
   });
 }

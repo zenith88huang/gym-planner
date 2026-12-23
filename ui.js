@@ -4,7 +4,16 @@
 
 const SVG_HEAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
 
+const SEAL_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M0 0h20l4 4v20H0z"/>' +
+  '<path fill="none" stroke="var(--on-accent)" stroke-width="1.6" stroke-linecap="square" d="M8 5 4 11m2-2v10m4-12v11m4-12-2 4m2-2h6m-6 2 5 2m-1 1-4 2m5 0-6 4m7-2-5 3"/></svg>';
+
 const ICONS = {
+  journal: SVG_HEAD + '<path d="M5 3h12l4 4v14H5z"/><path class="nav-filled" d="M5 3v18M9 10h8m-8 5h6"/></svg>',
+  review: SVG_HEAD + '<path d="M2 20h20M4 19V11h3v8m3 0V4h4v15m3 0V8h3v11M2 14h7m7-3h6"/><path class="nav-filled" d="M12 7v10"/></svg>',
+  train: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M0 8h2v8H0zm3-3h2v14H3zm16 0h2v14h-2zm3 3h2v8h-2zM8 6h6l3 3v9H7V7z"/>' +
+    '<path fill="none" stroke="var(--on-accent)" stroke-width="1.7" d="M12 9v6m-3-3h6"/></svg>',
+  library: SVG_HEAD + '<path d="M5 8V4h6l2 3h6v3M3 10h18v10H3z"/><path class="nav-filled" d="M9 15h6"/></svg>',
+  sliders: SVG_HEAD + '<path d="M2 7h11m5 0h4M2 17h4m5 0h11"/><path class="nav-filled" d="M13 5h5v4h-5zM6 15h5v4H6z"/></svg>',
   plus:      SVG_HEAD + '<path d="M12 5v14M5 12h14"/></svg>',
   pencil:    SVG_HEAD + '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
   trash:     SVG_HEAD + '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
@@ -24,6 +33,11 @@ const ICONS = {
   calendar:  SVG_HEAD + '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg>',
   clock:     SVG_HEAD + '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
 };
+
+function swipeActionHTML(label, icon, danger = false) {
+  return '<button type="button" class="ex-delete' + (danger ? ' danger' : '') +
+    '" aria-hidden="true" tabindex="-1">' + icon + '<span>' + label + '</span></button>';
+}
 
 // ---------- 屏幕级计时器（切界面时自动清理） ----------
 let screenTimer = null;

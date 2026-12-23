@@ -16,7 +16,7 @@ body::before, .screen { background: var(--bg); }
 
 .atlas-settings-spacer { width: 38px; flex: none; }
 .atlas-settings-list { display: grid; align-content: start; gap: 12px; padding-bottom: 30px; }
-.atlas-settings-card { background: var(--surface, var(--bg-2)); border: 1px solid var(--glass-border); border-radius: 12px; padding: 13px; }
+.atlas-settings-card { padding: 13px 0; border-bottom: 1px solid var(--glass-border); }
 .atlas-settings-card h2 { font-size: 15px; line-height: 1.4; margin: 0 0 8px; }
 .atlas-settings-card p { color: var(--text-dim); font-size: 12px; line-height: 1.6; margin: 2px 0 5px; }
 .atlas-settings button, .atlas-update-notice button { cursor: pointer; font: inherit; }

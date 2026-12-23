@@ -27,16 +27,23 @@ const REVIEW_PRESET_MAPPING = {
   "肩/器械侧平举（抓手版）": "deltoid-side",
   "肩/单臂龙门架Y举": "deltoid-side",
   "肩/单臂龙门架 Y 举": "deltoid-side",
+  "肩/单臂绳索侧平举": "deltoid-side",
+  "肩/器械坐姿推举": "deltoid-front",
   "肩/Y举": "deltoid-side",
   "肩/器械反向飞鸟": "deltoid-rear",
   "肩/反向飞鸟": "deltoid-rear",
   "肩/绳索面拉": "deltoid-rear",
   "肩/面拉": "deltoid-rear",
+  "背/开肘器械划船": "deltoid-rear",
+  "肱二/蜘蛛弯举": "biceps-short",
+  "肱三/绳索下压": "triceps-lateral",
   "腹/器械卷腹": "abs",
   "腹/绳索卷腹": "abs",
   "腹/反向卷腹": "abs",
+  "腹/悬垂举腿": "abs",
   "腿/颈前深蹲": "quads",
   "腿/腿举": "quads",
+  "腿/器械腿举": "quads",
   "腿/单腿硬拉": "hamstrings",
   "腿/罗马尼亚硬拉": "hamstrings",
   "腿/站姿提踵": "calves",
@@ -46,8 +53,24 @@ const REVIEW_BROAD_MAPPING = {
   胸: "chest", 背: "back", 肩: "deltoid", 肱二: "biceps", 肱三: "triceps", 腹: "core", 腿: "legs"
 };
 
+function reviewMuscle(id) {
+  if (Object.prototype.hasOwnProperty.call(REVIEW_MUSCLES, id)) return REVIEW_MUSCLES[id];
+  const name = (state.ui.reviewCustomMuscles || {})[id];
+  return typeof name === "string" && name ? { name } : null;
+}
+
+function reviewMuscleKeys() {
+  return [...new Set([...Object.keys(REVIEW_MUSCLES), ...Object.keys(state.ui.reviewCustomMuscles || {})])]
+    .filter(reviewHasMuscle);
+}
+
 function reviewHasMuscle(id) {
-  return Object.prototype.hasOwnProperty.call(REVIEW_MUSCLES, id);
+  return !!reviewMuscle(id);
+}
+
+function reviewGoalIds() {
+  const order = Array.isArray(state.ui.reviewGoalOrder) ? state.ui.reviewGoalOrder : [];
+  return [...new Set([...order, ...reviewMuscleKeys()])].filter(reviewGoal);
 }
 
 function reviewMuscleIds(ids) {
@@ -70,7 +93,7 @@ function reviewExerciseMapping(entry) {
 function reviewWithParents(ids) {
   const all = new Set();
   ids.forEach(id => {
-    for (let current = id; current; current = REVIEW_MUSCLES[current].parent) all.add(current);
+    for (let current = id; current; current = reviewMuscle(current).parent) all.add(current);
   });
   return all;
 }
@@ -84,15 +107,17 @@ function reviewWeekDate(value, offset = 0) {
 function reviewGoal(id) {
   if (!reviewHasMuscle(id)) return null;
   const custom = (state.ui.reviewGoals || {})[id];
+  if (custom === null) return null;
   return Array.isArray(custom) && custom.length === 2 && custom.every(n => Number.isInteger(n) && n > 0 && n <= 999) && custom[0] <= custom[1]
-    ? custom : REVIEW_MUSCLES[id].goal || null;
+    ? custom : reviewMuscle(id).goal || null;
 }
 
 function reviewWeekStats(value) {
   const start = reviewWeekDate(value);
   const end = reviewWeekDate(start, 6);
-  const muscles = Object.fromEntries(Object.keys(REVIEW_MUSCLES).map(id => [id, { direct: 0, assisted: 0, sources: [] }]));
+  const muscles = Object.fromEntries(reviewMuscleKeys().map(id => [id, { direct: 0, assisted: 0, sources: [] }]));
   let unattributed = 0;
+  let noGoal = 0;
   for (const log of state.logs || []) {
     const date = logDate(log);
     if (date < start || date > end) continue;
@@ -103,6 +128,7 @@ function reviewWeekStats(value) {
       const main = reviewWithParents(mapping.primary);
       const support = reviewWithParents(mapping.secondary);
       if (!main.size) unattributed += sets;
+      else if (![...main].some(reviewGoal)) noGoal += sets;
       for (const id of main) {
         muscles[id].direct += sets;
         muscles[id].sources.push({ logId: log.id, exerciseId: entry.exerciseId, date, name: entry.name, sets, assisted: false, origin: mapping.source });
@@ -114,7 +140,7 @@ function reviewWeekStats(value) {
       }
     }
   }
-  return { start, end, muscles, unattributed };
+  return { start, end, muscles, unattributed, noGoal };
 }
 
 const REVIEW_FRONT_AREAS = [
@@ -138,12 +164,19 @@ function reviewBodyMap(view, selection, action = "muscle") {
   return '<figure class="review-figure"><svg viewBox="0 0 100 190" aria-label="' + view + '肌群位置示意">' +
     '<path class="review-silhouette" d="M40 13l4-7h12l4 7-2 9 15 7 10 9 9 35-6 12-7-2-8-19-4 16 8 31-4 31 2 26-3 18h-9l-4-21-6-47-6 47-4 21h-9l-3-18 2-26-4-31 8-31-4-16-8 19-7 2-6-12 9-35 10-9 15-7z"/>' +
     areas.map(([id, shape]) => '<path d="' + shape + '" class="review-region' + (selection.has(id) ? ' on' : '') +
-      '" data-review-' + action + '="' + id + '" role="button" tabindex="0" aria-label="' +
-      reviewMuscleLabel(id) + '"/>').join("") + '</svg><figcaption>' + view + '</figcaption></figure>';
+      '"' + (action ? ' data-review-' + action + '="' + id + '" role="button" tabindex="0" aria-label="' +
+        reviewMuscleLabel(id) + '"' : '') + '/>').join("") + '</svg><figcaption>' + view + '</figcaption></figure>';
+}
+
+function reviewWeekCoverage(summary) {
+  const active = new Set(Object.keys(summary.muscles).filter(id => summary.muscles[id].direct));
+  if (!active.size) return '<p class="review-note">本周暂无肌群记录</p>';
+  return '<section class="review-plate" aria-label="本周训练覆盖">' +
+    reviewBodyMap("正面", active, null) + reviewBodyMap("背面", active, null) + '</section>';
 }
 
 function reviewMuscleLabel(id) {
-  return esc(REVIEW_MUSCLES[id].name);
+  return esc(reviewMuscle(id).name);
 }
 
 function reviewProgress(id, counts) {
@@ -157,40 +190,55 @@ function reviewProgress(id, counts) {
 }
 
 function reviewBodyDataHTML(summary) {
-  const goalIds = Object.keys(REVIEW_MUSCLES).filter(reviewGoal);
-  const otherIds = Object.keys(REVIEW_MUSCLES).filter(id => !reviewGoal(id) && !REVIEW_MUSCLES[id].parent);
+  const goalIds = reviewGoalIds();
+  const otherIds = reviewMuscleKeys().filter(id => !reviewGoal(id) && summary.muscles[id].direct);
   const stages = [
     ["训练目标", goalIds],
     ["其他肌群", otherIds]
   ];
-  const active = new Set(Object.keys(summary.muscles).filter(id => summary.muscles[id].direct));
-  return '<section class="review-plate" aria-label="肌群总览">' + reviewBodyMap("正面", active) + reviewBodyMap("背面", active) +
-    '</section>' + stages.map(([heading, ids]) => '<section class="glass review-section"><h2>' + heading + '</h2>' +
+  return stages.map(([heading, ids]) => '<section class="glass review-section"><h2>' + heading + '</h2>' +
+      (heading === "训练目标" ? '<button type="button" class="mini-btn" id="manageReviewGoals">管理目标</button>' : '') +
       ids.map(id => '<button type="button" class="review-row" data-review-muscle="' + id + '"><strong>' +
         reviewMuscleLabel(id) + '</strong><span>' + reviewProgress(id, summary.muscles[id]) + '</span><span aria-hidden="true">›</span></button>').join("") +
-      '</section>').join("") + (summary.unattributed ? '<p class="review-note">本周有 ' + summary.unattributed + ' 组尚未指定主目标。</p>' : '');
+      '</section>').join("") +
+      (summary.unattributed ? '<p class="review-note">' + summary.unattributed + ' 组未指定主练肌群</p>' : '') +
+      (summary.noGoal ? '<p class="review-note">' + summary.noGoal + ' 组的主练肌群未设周目标</p>' : '');
 }
 
 function renderReview(root, params = {}) {
   const scr = el('<div class="screen review-screen"></div>');
   scr.innerHTML = '<div class="topbar"><span class="review-bar-side"></span><div class="title">复盘</div>' +
-    '<button type="button" class="mini-btn" id="reviewStats">统计</button></div>' +
+    '<span class="review-bar-side"></span></div>' +
     '<div class="card-list review-body"><div class="review-switch" role="group" aria-label="复盘视图">' +
     '<button type="button" data-review-mode="week">周目标</button><button type="button" data-review-mode="trends">动作趋势</button>' +
+    '<button type="button" data-review-mode="stats">统计</button>' +
     '</div><div id="reviewPanel"></div></div>' + tabBarHTML("review");
   const panel = scr.querySelector("#reviewPanel");
   let week = reviewWeekDate(params.week);
-  let mode = params.mode === "trends" ? "trends" : "week";
+  let mode = params.mode || "week";
   function paint() {
     params.week = week;
     params.mode = mode;
     scr.querySelectorAll("[data-review-mode]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.reviewMode === mode)));
+    if (mode === "stats") {
+      panel.innerHTML = '<section id="statsBody" aria-label="训练统计">' + statsBodyHTML() + '</section>';
+      return;
+    }
     if (mode === "trends") {
-      const exercises = (state.exercises || []).slice().sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
-      panel.innerHTML = '<section class="glass review-section"><h2>动作</h2>' + (exercises.length ? exercises.map(ex =>
-        '<div class="review-trend-row"><button type="button" data-review-exercise="' + esc(ex.id) + '">' + esc(ex.name) +
-        ' <span aria-hidden="true">›</span></button><button type="button" class="mini-btn" data-review-mapping="' + esc(ex.id) +
-        '" aria-label="归属设置，' + esc(ex.name) + '">归属</button></div>').join("") : '<p class="review-note">暂无动作</p>') + '</section>';
+      const recorded = new Map();
+      state.logs.forEach(log => log.entries.forEach(entry => {
+        if (entry.exerciseId && entry.sets.some(setDone) && !recorded.has(entry.exerciseId)) {
+          recorded.set(entry.exerciseId, findExercise(entry.exerciseId) || { ...entry, id: entry.exerciseId });
+        }
+      }));
+      panel.innerHTML = PARTS.map(part => {
+        const entries = [...recorded.values()].filter(ex => ex.part === part)
+          .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+        if (!entries.length) return "";
+        return '<section class="review-section"><h2>' + part + '</h2>' + entries.map(ex =>
+          '<div class="review-trend-row"><button type="button" data-review-exercise="' + esc(ex.id) + '">' +
+          esc(ex.name) + ' <span aria-hidden="true">›</span></button></div>').join("") + '</section>';
+      }).join("") || '<p class="review-note">暂无训练趋势</p>';
       return;
     }
     const summary = reviewWeekStats(week);
@@ -199,8 +247,8 @@ function renderReview(root, params = {}) {
       '<button type="button" class="mini-btn" data-review-week="7" aria-label="下一周"' + (week >= reviewWeekDate() ? ' disabled' : '') + '>›</button></div>' +
       reviewBodyDataHTML(summary);
   }
-  scr.querySelector("#reviewStats").addEventListener("click", () => navigate("stats"));
   scr.addEventListener("click", event => {
+    if (event.target.closest("#manageReviewGoals")) { navigate("reviewGoals", { week }); return; }
     const button = event.target.closest("[data-review-mode], [data-review-week], [data-review-muscle], [data-review-exercise], [data-review-mapping]");
     if (!button) return;
     if (button.dataset.reviewMode) { mode = button.dataset.reviewMode; paint(); }
@@ -235,12 +283,12 @@ function reviewDetailImage(id) {
 
 function renderMuscle(root, params = {}) {
   const id = reviewHasMuscle(params.id) ? params.id : "deltoid";
-  const muscle = REVIEW_MUSCLES[id];
+  const muscle = reviewMuscle(id);
   const summary = reviewWeekStats(params.week);
   const counts = summary.muscles[id];
   const goal = reviewGoal(id);
   const family = muscle.parent || id;
-  const siblings = Object.keys(REVIEW_MUSCLES).filter(key => REVIEW_MUSCLES[key].parent === family);
+  const siblings = reviewMuscleKeys().filter(key => reviewMuscle(key).parent === family);
   const scr = el('<div class="screen review-screen"></div>');
   const sources = counts.sources.slice().sort((a, b) => b.date.localeCompare(a.date));
   scr.innerHTML = '<div class="topbar"><button type="button" class="icon-btn" id="reviewBack" aria-label="返回">' + ICONS.back + '</button>' +
@@ -251,6 +299,7 @@ function renderMuscle(root, params = {}) {
     reviewDetailImage(id) + '<section class="glass review-section"><h2>本周组数</h2>' + reviewProgress(id, counts) +
     '<p class="review-note">协同 ' + counts.assisted + ' 组，单独统计。</p>' +
     '<details class="review-goal-edit"><summary>' + (goal ? '调整目标' : '设置目标') + '</summary><form id="reviewGoalForm">' +
+    '<p class="review-note">目标区间适用于各周，已记录的组数保持原值。</p>' +
     '<label>最少组数<input name="lower" type="number" inputmode="numeric" required min="1" max="999" value="' + (goal ? goal[0] : "") + '"></label>' +
     '<label>最多组数<input name="upper" type="number" inputmode="numeric" required min="1" max="999" value="' + (goal ? goal[1] : "") + '"></label>' +
     '<button type="submit" class="mini-btn">保存</button><output id="reviewGoalError" role="status"></output></form></details></section>' +
@@ -282,6 +331,77 @@ function renderMuscle(root, params = {}) {
   return scr;
 }
 
+function renderReviewGoals(root, params = {}) {
+  const ids = reviewGoalIds();
+  const remaining = reviewMuscleKeys().filter(id => !reviewGoal(id));
+  const scr = el('<div class="screen review-screen"><div class="topbar"><button type="button" class="icon-btn" id="reviewBack" aria-label="返回">' +
+    ICONS.back + '</button><div class="title">管理周目标</div></div><div class="card-list review-body">' +
+    ids.map((id, index) => '<div class="goal-management-row" data-goal="' + esc(id) + '">' +
+      '<button type="button" class="mini-btn" data-edit>' + reviewMuscleLabel(id) + '　' + reviewGoal(id).join("–") + ' 组</button>' +
+      '<button type="button" class="mini-btn" data-move="-1" aria-label="上移"' + (index ? '' : ' disabled') + '>↑</button>' +
+      '<button type="button" class="mini-btn" data-move="1" aria-label="下移"' + (index < ids.length - 1 ? '' : ' disabled') + '>↓</button>' +
+      '<button type="button" class="mini-btn" data-remove>停止追踪</button></div>').join("") +
+    '<form id="reviewAddGoal" class="review-section"><h2>添加目标</h2>' +
+      '<label>肌群<select name="muscle"><option value="">自定义肌群</option>' + remaining.map(id =>
+        '<option value="' + esc(id) + '">' + reviewMuscleLabel(id) + '</option>').join("") + '</select></label>' +
+      '<label>自定义名称<input name="name" maxlength="24"></label>' +
+      '<label>最少组数<input name="lower" type="number" min="1" max="999" required></label>' +
+      '<label>最多组数<input name="upper" type="number" min="1" max="999" required></label>' +
+      '<button type="submit" class="mini-btn">添加</button><output role="status"></output></form>' +
+    '<button type="button" class="mini-btn" id="resetGoalList">恢复预设目标</button></div></div>');
+  const repaint = () => {
+    saveState();
+    navigate("reviewGoals", params, { replace: true });
+  };
+  scr.querySelector("#reviewBack").addEventListener("click", back);
+  scr.querySelectorAll("[data-goal]").forEach(row => {
+    const id = row.dataset.goal;
+    row.querySelector("[data-edit]").addEventListener("click", () => navigate("muscle", { id, week: params.week }));
+    row.querySelector("[data-remove]").addEventListener("click", () => {
+      state.ui.reviewGoals = { ...state.ui.reviewGoals, [id]: null };
+      repaint();
+    });
+    row.querySelectorAll("[data-move]").forEach(button => button.addEventListener("click", () => {
+      const index = ids.indexOf(id);
+      const position = index + Number(button.dataset.move);
+      [ids[index], ids[position]] = [ids[position], ids[index]];
+      state.ui.reviewGoalOrder = ids;
+      repaint();
+    }));
+  });
+  scr.querySelector("#reviewAddGoal").addEventListener("submit", event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const name = form.elements.name.value.trim();
+    const lower = Number(form.elements.lower.value);
+    const upper = Number(form.elements.upper.value);
+    let id = form.elements.muscle.value;
+    if (lower > upper || (!id && (!name || reviewMuscleKeys().some(key => reviewMuscle(key).name === name)))) {
+      form.querySelector("output").textContent = "请填写有效的组数区间和不重复的肌群名称。";
+      return;
+    }
+    if (!id) {
+      id = "custom-" + uid();
+      state.ui.reviewCustomMuscles = { ...state.ui.reviewCustomMuscles, [id]: name };
+    }
+    state.ui.reviewGoals = { ...state.ui.reviewGoals, [id]: [lower, upper] };
+    state.ui.reviewGoalOrder = [...ids, id];
+    repaint();
+  });
+  scr.querySelector("#resetGoalList").addEventListener("click", () => openConfirmSheet({
+    title: "恢复预设周目标",
+    desc: "将恢复预设目标的区间与顺序。自定义肌群和历史归属继续保留。",
+    okText: "恢复预设",
+    onOk: () => {
+      state.ui.reviewGoals = {};
+      state.ui.reviewGoalOrder = [];
+      repaint();
+    }
+  }));
+  root.appendChild(scr);
+  return scr;
+}
+
 function renderMuscleMapping(root, params = {}) {
   const ex = findExercise(params.id);
   const scr = el('<div class="screen review-screen"></div>');
@@ -305,7 +425,7 @@ function renderMuscleMapping(root, params = {}) {
     const selected = new Set([...assignments.keys()]);
     panel.innerHTML = '<p class="review-note">点选部位，在主目标、协同和未设置之间切换。保存后用于统计这个动作的训练记录。</p>' +
       '<section class="review-plate">' + reviewBodyMap("正面", selected, "assignment") + reviewBodyMap("背面", selected, "assignment") + '</section>' +
-      '<section class="glass review-section"><h2>部位归属</h2>' + Object.keys(REVIEW_MUSCLES).map(id =>
+      '<section class="glass review-section"><h2>部位归属</h2>' + reviewMuscleKeys().map(id =>
         '<button type="button" class="review-row" data-review-assignment="' + id + '"><strong>' + reviewMuscleLabel(id) +
         '</strong><span>' + (({ primary: "主目标", secondary: "协同" })[assignments.get(id)] || "未设置") + '</span></button>').join("") +
       '</section><div class="review-map-actions"><button type="button" class="mini-btn" id="reviewMappingReset">恢复预设</button>' +

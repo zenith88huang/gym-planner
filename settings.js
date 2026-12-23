@@ -1,7 +1,7 @@
 // 外观、备份和更新偏好。主题通过 CSS 色彩角色应用于当前界面与插画。
 const ATLAS_PALETTES = {
   graphite: { name: "石墨", light: ["#f4f2ee", "#fcfaf6", "#404d59"], dark: ["#141a22", "#1c2530", "#abc0d2"] },
-  teal:     { name: "孔雀绿", light: ["#eaf1ee", "#f5faf7", "#176158"], dark: ["#101f25", "#182c32", "#79cfbf"] },
+  teal:     { name: "孔雀绿", light: ["#faf8f4", "#fffcf7", "#075548"], dark: ["#151e1b", "#202b27", "#8ed0ba"] },
   indigo:   { name: "靛蓝", light: ["#eeeff7", "#f9f9fd", "#414c8e"], dark: ["#141a2d", "#202a42", "#b1bdf6"] },
   clay:     { name: "赤陶", light: ["#f3eae2", "#fcf7f1", "#934835"], dark: ["#231a1a", "#322421", "#edb09a"] },
   olive:    { name: "橄榄绿", light: ["#edf0e3", "#f8f9ef", "#4c612c"], dark: ["#1a2118", "#252e21", "#c0d59c"] },
@@ -82,14 +82,10 @@ function restoreSettingsBackup() {
   input.onchange = () => {
     const file = input.files[0];
     if (!file) return;
-    importData(file, ok => {
-      if (!ok) { haptic("error"); toast("文件格式不正确"); return; }
-      applyAppTheme();
-      journalDate = null;
-      haptic("save");
-      toast("导入成功");
-      navigate("records", null, { replace: true, resetStack: true });
-    });
+    const reader = new FileReader();
+    reader.onload = () => window.__importBackupJson(reader.result);
+    reader.onerror = () => toast("无法读取备份文件");
+    reader.readAsText(file);
   };
   input.click();
 }
@@ -98,6 +94,20 @@ let atlasLatestRelease = null;
 let atlasCheckedForRelease = false;
 let atlasReleaseTimer = null;
 let atlasUpdateContainer = null;
+let atlasReleasePending = false;
+let atlasReleaseCallback = null;
+
+function requestAtlasRelease(callback) {
+  if (callback) atlasReleaseCallback = callback;
+  if (atlasReleasePending) return;
+  atlasReleasePending = true;
+  try { AndroidBridge.requestLatestReleaseJson(); }
+  catch (error) {
+    atlasReleasePending = false;
+    atlasReleaseCallback = null;
+    throw error;
+  }
+}
 
 function dismissHomeUpdateNotice(version) {
   if (typeof version !== "string" || !version) return;
@@ -127,10 +137,18 @@ function paintHomeUpdateNotice() {
 }
 
 window.__atlasLatestReleaseJson = function (json) {
+  atlasReleasePending = false;
+  const callback = atlasReleaseCallback;
+  atlasReleaseCallback = null;
+  let release = null;
   let info = null;
-  try { info = updateInfoFromRelease(JSON.parse(json), currentAppVersion()); } catch (e) {}
+  try {
+    release = JSON.parse(json);
+    info = updateInfoFromRelease(release, currentAppVersion());
+  } catch (e) {}
   atlasLatestRelease = info && info.newer && info.apkUrl ? info : null;
   paintHomeUpdateNotice();
+  if (callback) callback(release);
 };
 
 function mountHomeUpdateNotice(container) {
@@ -144,13 +162,14 @@ function mountHomeUpdateNotice(container) {
     atlasReleaseTimer = null;
     if (!atlasUpdateContainer || !atlasUpdateContainer.isConnected || !atlasSettings().updateNotices) return;
     atlasCheckedForRelease = true;
-    try { bridge.requestLatestReleaseJson(); } catch (e) {}
+    try { requestAtlasRelease(); } catch (e) {}
   }, 700);
 }
 
 function renderSettings(root) {
   const scr = el('<div class="screen atlas-settings"></div>');
   const lastAuto = lastAutoBackupText();
+  const restorePoint = readRestorePoint();
   const modes = Object.entries(ATLAS_THEME_MODES).map(([id, name]) =>
     '<button type="button" data-mode="' + id + '" aria-pressed="false">' + name + '</button>').join("");
   const palettes = Object.entries(ATLAS_PALETTES).map(([id, palette]) =>
@@ -161,12 +180,11 @@ function renderSettings(root) {
       '<section class="atlas-settings-card"><h2>外观</h2><div class="atlas-theme-modes" aria-label="颜色模式">' + modes + '</div>' +
       '<div class="atlas-theme-palettes" aria-label="主题配色">' + palettes + '</div></section>' +
       '<section class="atlas-settings-card"><h2>训练</h2>' +
-      '<button type="button" class="atlas-settings-row" id="settingsLibrary">动作库 <span aria-hidden="true">›</span></button>' +
-      '<button type="button" class="atlas-settings-row" id="settingsReview">周目标 <span aria-hidden="true">›</span></button>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>动作定位振动</span><input id="settingsRailHaptic" type="checkbox"></label></section>' +
       '<section class="atlas-settings-card"><h2>备份与恢复</h2><p>训练结束后自动备份，保留最近 ' + AUTO_BACKUP_KEEP + ' 份' +
       (lastAuto ? '，上次为 ' + esc(lastAuto) : '') + '。</p>' +
       '<button type="button" class="atlas-settings-row" id="settingsBackup">立即备份 <span aria-hidden="true">›</span></button>' +
+      (restorePoint ? '<button type="button" class="atlas-settings-row" id="settingsRestorePoint">导出恢复前存档 <span aria-hidden="true">›</span></button>' : '') +
       '<button type="button" class="atlas-settings-row" id="settingsRestore">从备份恢复 <span aria-hidden="true">›</span></button></section>' +
       '<section class="atlas-settings-card"><h2>应用更新</h2>' +
       '<button type="button" class="atlas-settings-row" id="settingsCheckUpdate">检查更新 <span>v' + esc(currentAppVersion()) + '</span></button>' +
@@ -191,9 +209,12 @@ function renderSettings(root) {
   };
 
   scr.querySelector("#settingsBack").addEventListener("click", back);
-  scr.querySelector("#settingsLibrary").addEventListener("click", () => navigate("main"));
-  scr.querySelector("#settingsReview").addEventListener("click", () => navigate("review"));
   scr.querySelector("#settingsBackup").addEventListener("click", exportSettingsBackup);
+  scr.querySelector("#settingsRestorePoint")?.addEventListener("click", () => {
+    const name = "恢复前_" + backupFileName();
+    if (typeof window.AndroidBridge?.saveBackup === "function") AndroidBridge.saveBackup(restorePoint, name);
+    else exportData(restorePoint, name);
+  });
   scr.querySelector("#settingsRestore").addEventListener("click", restoreSettingsBackup);
   scr.querySelector("#settingsCheckUpdate").addEventListener("click", checkAppUpdate);
   scr.querySelector("#settingsUpdateNotice").addEventListener("change", event => {
@@ -207,6 +228,8 @@ function renderSettings(root) {
   setAppearance("mode");
   setAppearance("palette");
   refreshSelected();
+  scr.insertAdjacentHTML("beforeend", tabBarHTML("settings"));
+  bindTabBar(scr);
   root.appendChild(scr);
   return scr;
 }
