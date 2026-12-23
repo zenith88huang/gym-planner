@@ -112,6 +112,19 @@ ok(e2.sets[1].reps === 9, "删组后剩余数据错位");
 ok(removeSetFromEntry(e2, 0) && removeSetFromEntry(e2, 0), "连续删组失败");
 ok(removeSetFromEntry(e2, 0) === false, "只剩一组时不应允许删除");
 ok(e2.sets.length === 1, "至少保留一组");
+// 9.3 D-12 撤销：按原索引插回、组号重排、值/完成态保留、越界夹到末尾
+const undoEntry = { sets: [
+  { setNo: 1, weight: 40, reps: 12, rir: 2, done: true },
+  { setNo: 2, weight: 40, reps: 11, rir: null, done: true }
+] };
+removeSetFromEntry(undoEntry, 0);
+ok(restoreSetToEntry(undoEntry, 0, { setNo: 1, weight: 40, reps: 12, rir: 2, done: true }) === true,
+  "撤销应能把删除的组插回");
+ok(undoEntry.sets.length === 2 && undoEntry.sets[0].reps === 12 && undoEntry.sets[0].done === true,
+  "撤销后应保留原组的次数/完成态: " + JSON.stringify(undoEntry.sets));
+ok(undoEntry.sets.map(s => s.setNo).join(",") === "1,2", "撤销后组号应重排");
+ok(restoreSetToEntry(undoEntry, 99, { setNo: 0, weight: 0, reps: 5, rir: null, done: false }) === true &&
+  undoEntry.sets[undoEntry.sets.length - 1].setNo === 3, "越界索引应夹到末尾并重排");
 
 // 10. 历史最大容量 + 趋势序列
 const best = exerciseMaxVolume(e2.exerciseId, e2.name);
@@ -547,7 +560,7 @@ ok(raw.version === 4, "持久化版本错误");
 
 // 23. 应用更新：版本比较 / release 解析 / 当前版本读取
 {
-ok(APP_VERSION === "5.2.5" && APP_VERSION_CODE === 25, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+ok(APP_VERSION === "5.2.6" && APP_VERSION_CODE === 26, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
   ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
   ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
   ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");

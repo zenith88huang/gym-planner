@@ -711,9 +711,13 @@ let sessOpen = null;                      // 当前展开在行内的那一组 {
 
 let sessReturn = null;                    // 从动作详情返回时要恢复的滚动位置/展开状态
 let sessPaintClock = null;                // 当前训练页的时钟刷新函数（激活后立即刷新用）
+let sessSetUndo = null;                   // 最近一次删除已确认组的撤销快照（内存，仅本次训练页）
+let sessUndoTimer = null;                 // 撤销条 12 秒自动消失
 
 function renderSession(root) {
   if (!state.draft) { navigate("records", null, { replace: true, resetStack: true }); return null; }
+  sessSetUndo = null;
+  if (sessUndoTimer) { clearTimeout(sessUndoTimer); sessUndoTimer = null; }
   const d = state.draft;
   const scr = el('<div class="screen"></div>');
   scr.innerHTML =
@@ -1124,10 +1128,24 @@ function renderSessionBody(scr) {
       ev.stopPropagation();
       if (entry.sets.length <= 1) { haptic("error"); toast("至少保留一组"); return; }
       const remove = () => {
+        const wasDone = setDone(set);
+        const removedIndex = si;
+        const removedSet = JSON.parse(JSON.stringify(set));
+        sessSetUndo = null;
+        if (sessUndoTimer) { clearTimeout(sessUndoTimer); sessUndoTimer = null; }
         if (!removeSetFromEntry(entry, si)) { haptic("error"); return; }
         haptic("del");
         sessOpen = null;
         if (!saveDraft()) return;
+        if (wasDone) {
+          const undo = { draftId: draft.id, entryId: entry.id, index: removedIndex, set: removedSet, ts: Date.now() };
+          sessSetUndo = undo;
+          sessUndoTimer = setTimeout(() => {
+            if (sessSetUndo === undo) sessSetUndo = null;
+            const bar = scr.querySelector(".sess-undo");
+            if (bar) bar.remove();
+          }, 12000);
+        }
         renderSessionBody(scr);
       };
       // TR-08：已确认组不是误触可直接消失的；先确认，再删。
@@ -1155,6 +1173,10 @@ function renderSessionBody(scr) {
         okText: "退回",
         danger: false,
         onOk: () => {
+          if (sessSetUndo && sessSetUndo.entryId === id) {
+            sessSetUndo = null;
+            if (sessUndoTimer) { clearTimeout(sessUndoTimer); sessUndoTimer = null; }
+          }
           deactivateDraftEntry(draft, id);
           sessOpen = null;
           if (!saveDraft()) return;
@@ -1177,6 +1199,41 @@ function renderSessionBody(scr) {
       if (reorderActiveEntries(draft, ids) && saveDraft()) renderSessionBody(scr);
     }
   });
+  paintSessionUndo(scr, draft, saveDraft);
+}
+
+// D-12：已确认组删除成功后的一次性撤销条（不把删除变成无确认；确认后仍有退路）。
+function paintSessionUndo(scr, draft, saveDraft) {
+  scr.querySelectorAll(".sess-undo").forEach(node => node.remove());
+  const undo = sessSetUndo;
+  if (!undo || !draft || undo.draftId !== draft.id) return;
+  if (Date.now() - undo.ts >= 12000) { sessSetUndo = null; return; }
+  const bar = el('<div class="sess-undo" role="region" aria-label="撤销删除"><span role="status">已删除第 ' +
+    (undo.index + 1) + ' 组</span><button type="button" class="sess-undo-btn">撤销</button></div>');
+  bar.querySelector(".sess-undo-btn").addEventListener("click", event => {
+    event.stopPropagation();
+    const cur = sessSetUndo;
+    if (!cur || !state.draft || cur.draftId !== state.draft.id) return;
+    const target = state.draft.entries.find(item => item.id === cur.entryId);
+    const active = (state.draft.activeIds || []).indexOf(cur.entryId) >= 0;
+    if (!target || !active) {
+      haptic("error");
+      toast("动作已退回，无法撤销");
+      sessSetUndo = null;
+      if (sessUndoTimer) { clearTimeout(sessUndoTimer); sessUndoTimer = null; }
+      renderSessionBody(scr);
+      return;
+    }
+    sessSetUndo = null;
+    if (sessUndoTimer) { clearTimeout(sessUndoTimer); sessUndoTimer = null; }
+    if (!restoreSetToEntry(target, cur.index, cur.set)) { haptic("error"); return; }
+    sessOpen = null;
+    if (!saveDraft()) { sessSetUndo = cur; renderSessionBody(scr); return; }
+    haptic("select");
+    toast("已恢复第 " + (cur.index + 1) + " 组");
+    renderSessionBody(scr);
+  });
+  scr.appendChild(bar);
 }
 
 function finishSession(scr) {

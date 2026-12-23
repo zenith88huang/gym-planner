@@ -155,6 +155,26 @@ cur("#stDel").click();
 ok(state.draft.entries[0].sets.length === 3, "删除该组未生效");
 ok(state.draft.entries[0].sets.map(s => s.setNo).join(",") === "1,2,3", "删组后组号未重排");
 
+// 11.4 D-12 已确认组：删除前必确认，确认成功后提供一键撤销
+curAll(".set-row")[0].click();
+ok(!!cur(".set-edit"), "已确认组应可展开以删除");
+const beforeDel = JSON.parse(JSON.stringify(state.draft.entries[0].sets[0]));
+cur("#stDel").click();
+ok(!!document.querySelector("#cfOk"), "删除已确认组必须先确认");
+const realSetTimeout = window.setTimeout;
+window.setTimeout = (fn, ms) => (ms <= 500 ? (fn(), 0) : realSetTimeout(fn, ms));
+document.querySelector("#cfOk").click();
+window.setTimeout = realSetTimeout;
+ok(state.draft.entries[0].sets.length === 2, "确认后应删除已确认组");
+ok(!!cur(".sess-undo") && /已删除第 1 组/.test(cur(".sess-undo").textContent), "删除已确认组后应提供一键撤销");
+cur(".sess-undo-btn").click();
+ok(state.draft.entries[0].sets.length === 3, "撤销应把删除的组放回");
+ok(state.draft.entries[0].sets.map(s => s.setNo).join(",") === "1,2,3", "撤销后组号应重排");
+const restoredSet = state.draft.entries[0].sets[0];
+ok(restoredSet.reps === beforeDel.reps && restoredSet.weight === beforeDel.weight &&
+  restoredSet.rir === beforeDel.rir && restoredSet.done === true, "撤销应保留原组次数/重量/RIR/完成态");
+ok(!cur(".sess-undo"), "撤销后撤销条应消失");
+
 // 12. 结束 → 汇总（含本次时长）
 ok(finalizeDraft(state.draft).durationMin === null, "未填写的补录时长不能按录入耗时计算");
 change(cur("#sDuration"), "37");

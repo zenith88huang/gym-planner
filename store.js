@@ -650,6 +650,16 @@ function removeSetFromEntry(entry, si) {
   return true;
 }
 
+// D-12：把刚删掉的一组按原索引插回（深拷贝，避免和旧引用共享）；组号重排。
+function restoreSetToEntry(entry, si, set) {
+  if (!entry || !Array.isArray(entry.sets) || !set || typeof set !== "object") return false;
+  let idx = Number.isFinite(si) ? Math.trunc(si) : entry.sets.length;
+  idx = Math.max(0, Math.min(entry.sets.length, idx));
+  entry.sets.splice(idx, 0, JSON.parse(JSON.stringify(set)));
+  entry.sets.forEach((s, i) => { s.setNo = i + 1; });
+  return true;
+}
+
 // ---------- 本次训练：激活 / 取消 / 排序（只动草稿，不动动作库） ----------
 // activeIds 记录「已激活」的动作，顺序就是双击激活的顺序，也是训练顺序
 function draftCompletedSets(draft) {
