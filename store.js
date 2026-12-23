@@ -69,8 +69,16 @@ function rawRead() {
 function rawWrite(json, preserveOriginal = false) {
   try {
     if (hasNativeStore()) {
-      if (preserveOriginal) return AndroidBridge.replaceData(json, rawRead() || "") === true;
-      return AndroidBridge.saveData(json) !== false;
+      const ok = preserveOriginal
+        ? AndroidBridge.replaceData(json, rawRead() || "") === true
+        : AndroidBridge.saveData(json) !== false;
+      if (ok) {
+        // D-15：native 成功落盘后同步旧 localStorage 镜像；写不了就删掉旧镜像，
+        // 避免 native 偶发读空时回退到过期的 localStorage 让旧数据复活。
+        try { localStorage.setItem(LS_KEY, json); }
+        catch (e) { try { localStorage.removeItem(LS_KEY); } catch (e2) {} }
+      }
+      return ok;
     }
     if (preserveOriginal) {
       const original = localStorage.getItem(LS_KEY);

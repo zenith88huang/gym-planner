@@ -560,7 +560,7 @@ ok(raw.version === 4, "持久化版本错误");
 
 // 23. 应用更新：版本比较 / release 解析 / 当前版本读取
 {
-ok(APP_VERSION === "5.2.6" && APP_VERSION_CODE === 26, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+ok(APP_VERSION === "5.2.7" && APP_VERSION_CODE === 27, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
   ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
   ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
   ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");
@@ -872,6 +872,38 @@ ok(APP_VERSION === "5.2.6" && APP_VERSION_CODE === 26, "版本常量不符: " + 
     state.logs[0].entries[0].equipmentId == null, "D-14 补器械写失败应回滚");
   localStorage.setItem = originalSetItem;
   state = savedState;
+}
+
+// W1-D15：native 成功落盘后同步 localStorage 镜像；native 读空时不得回退到旧数据。
+{
+  const savedState = state;
+  const savedLs = { ...localStorage._d };
+  let native = "";
+  const bridge = { loadData: () => native, saveData: json => { native = json; return true; } };
+  global.window = { AndroidBridge: bridge };
+  global.AndroidBridge = bridge;
+  state = defaultState();
+  localStorage.setItem(LS_KEY, JSON.stringify({ version: 4, exercises: [], logs: [], draft: null }));
+  addExercise("胸", "D15 新数据");
+  const mirrored = JSON.parse(localStorage.getItem(LS_KEY));
+  ok(mirrored.exercises.some(e => e.name === "D15 新数据"), "D-15 native 写入后 localStorage 镜像应同步最新数据");
+  native = "";                                        // 模拟 native 偶发读空
+  const fb = JSON.parse(rawRead());
+  ok(fb.exercises.some(e => e.name === "D15 新数据"), "D-15 native 读空时不得复活旧 localStorage 数据");
+  localStorage.setItem(LS_KEY, JSON.stringify({ version: 4, exercises: [], logs: [], draft: null }));
+  const oldSetItem = localStorage.setItem;
+  localStorage.setItem = function (key, value) {
+    if (key === LS_KEY) throw new Error("模拟 localStorage 镜像写入失败");
+    return oldSetItem.call(this, key, value);
+  };
+  state = defaultState();
+  addExercise("胸", "D15 镜像写失败");
+  localStorage.setItem = oldSetItem;
+  ok(localStorage.getItem(LS_KEY) === null, "D-15 镜像写失败时应删掉旧 localStorage，避免 stale 残留");
+  delete global.window;
+  delete global.AndroidBridge;
+  state = savedState;
+  localStorage._d = savedLs;
 }
 
 console.log("\n结果: " + pass + " 通过, " + fail + " 失败");
