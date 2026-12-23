@@ -125,3 +125,6 @@
 .review-goal-edit input { min-height: 44px; }
 .mapping-item-actions button { min-width: 44px; }
 #reviewAddGoal select, #reviewAddGoal input { min-height: 44px; }
+
+/* W4-Q4 对比度：`.review-body button { color: inherit }` 曾把主按钮压成深字压深绿。 */
+.review-body .ok-btn { color: var(--on-accent); font-weight: 700; }

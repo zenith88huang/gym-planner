@@ -1,0 +1,44 @@
+[
+  {
+    "theme": "light",
+    "routes": {
+      "records-month": [],
+      "records-week": [],
+      "records-year": [],
+      "review-week": [],
+      "review-stats": [],
+      "review-goals": [],
+      "muscle": [],
+      "muscle-mapping": [],
+      "plan": [],
+      "exdetail": [],
+      "settings": [],
+      "start-picker": [],
+      "add": [],
+      "day": [],
+      "session": [],
+      "summary": []
+    }
+  },
+  {
+    "theme": "dark",
+    "routes": {
+      "records-month": [],
+      "records-week": [],
+      "records-year": [],
+      "review-week": [],
+      "review-stats": [],
+      "review-goals": [],
+      "muscle": [],
+      "muscle-mapping": [],
+      "plan": [],
+      "exdetail": [],
+      "settings": [],
+      "start-picker": [],
+      "add": [],
+      "day": [],
+      "session": [],
+      "summary": []
+    }
+  }
+]

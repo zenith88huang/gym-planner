@@ -1657,3 +1657,6 @@ body::before {
 .journal-calendar .cal-cell { height: 44px; min-height: 44px; }
 .journal-screen .cal-tabs .ct { min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; }
 .ex-delete { min-height: 44px; }
+
+/* W4-Q4 对比度：单位切换沿用主题 surface，不再用深色时代写死的黑色蒙层。 */
+.unit-seg { background: var(--glass-strong); }
