@@ -23,12 +23,14 @@ if [ -z "$VERSION" ] || [ -z "$VCODE" ]; then
   echo "读不到 APP_VERSION / APP_VERSION_CODE（应在 data.js 顶部）" >&2
   exit 1
 fi
-APK_NAME="GymPlanner-v${VERSION}.apk"
+APK_NAME="FormAtlas-v${VERSION}.apk"
 echo "版本：v${VERSION}（versionCode ${VCODE}）→ dist/${APK_NAME}"
 
 mkdir -p "$OUT/assets" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$DIST"
 cp "$ROOT/index.html" "$ROOT/styles.css" "$ROOT/data.js" "$ROOT/store.js" \
-   "$ROOT/ui.js" "$ROOT/interactions.js" "$ROOT/screens.js" "$ROOT/main.js" "$OUT/assets/"
+   "$ROOT/ui.js" "$ROOT/interactions.js" "$ROOT/screens.js" "$ROOT/settings.js" "$ROOT/settings.css" \
+   "$ROOT/review.js" "$ROOT/review.css" "$ROOT/main.js" "$OUT/assets/"
+cp -R "$ROOT/assets" "$OUT/assets/"
 
 echo "[1/6] 编译资源"
 "$BT/aapt2.exe" compile --dir "$APP/res" -o "$OUT/res.zip"

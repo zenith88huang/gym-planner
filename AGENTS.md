@@ -1,11 +1,11 @@
 # AGENTS.md · 工程说明（给新的 AI 会话 / 协作者）
 
 读完这一份就能上手：它记录了这个 App 是什么、哪些约定不能破、怎么改、怎么测、怎么发版。
-更细的设计来龙去脉见 `docs/design-v4-weight-free-log.md`。
+更细的设计来龙去脉见 `docs/design-v4-weight-free-log.md`。v5 的当前用户入口见 `README.md`。
 
 ## 1. 这是什么 / 铁律
 
-**GymPlanner**：个人自用的 Android 健身记录 App。纯前端（原生 JS + CSS，无框架、无构建步骤、无后端、无 npm 运行时依赖）+ 单 Activity WebView 安卓壳，数据全部存本机。
+**修身策 Form Atlas**（原 GymPlanner）：个人自用的 Android 健身记录 App。纯前端（原生 JS + CSS，无运行时依赖）+ 单 Activity WebView 安卓壳，数据全部存本机。保留原应用 ID、签名和存储位置以支持覆盖升级。
 
 不可违反的产品约定：
 
@@ -25,7 +25,9 @@
 |---|---|
 | `data.js` | **版本常量 `APP_VERSION` / `APP_VERSION_CODE`**、`APP_REPO`、`PARTS`、`DAY_PRESETS`、`CUSTOM_DEFAULT_PARTS`、`PRESETS` 词库、`UNITS` 等 |
 | `store.js` | 状态与纯逻辑：`defaultState/normalizeState/loadState/saveState`、草稿与记录、单位、按天归并、统计、PR、自动备份、版本比较 |
-| `screens.js` | 所有界面渲染 + 交互回调：`renderRecords / renderStartPicker / renderSession / renderSummary / renderExDetail / renderCalendar / renderDay / renderStats`，弹层 `openBackupSheet / openConfirmSheet / openUpdateSheet`、`checkAppUpdate` |
+| `screens.js` | 记录首页及日历、训练、日期详情、动作详情、统计、更新确认弹层 |
+| `settings.js` | 主题、备份恢复、手动更新入口、首页更新提示 |
+| `review.js` | 周目标、肌群归属及组数来源 |
 | `interactions.js` | 手势：`attachDragSort`（长按拖动）、`attachSwipeDelete`（左滑）、`attachEdgeStack` |
 | `ui.js` | 图标 `ICONS`、`haptic`、`toast`、`el`、`esc` |
 | `main.js` | 路由 `RENDERERS`、`navigate/back/currentScreen`、安卓桥回调 `__androidBack` / `__importBackupJson` |
@@ -44,9 +46,9 @@ state = {
   exercises: [{ id, part, name, py, order, unit }],          // part ∈ 胸 背 肩 肱二 肱三 腿 腹
   draft: null | { id, date, startedAt, openedAt, parts, entries, activeIds },
   logs: [{ id, date, startAt, openedAt, endAt, durationMin, durationCapped, parts, entries, summary }],
-  ui: { part }
+  ui: { part, formAtlasSettings?, reviewGoals?, reviewMappings?, haptics? }
 }
-entry  = { id, exerciseId, name, part, unit, sets:[{ setNo, weight, reps, rir, done, skipped }] }
+entry  = { id, exerciseId, name, part, unit, equipmentId?, sets:[{ setNo, weight, reps, rir, done, skipped }] }
 summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
 ```
 
@@ -59,7 +61,7 @@ summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
 
 **前端**（`store.js` + `screens.js`）：
 
-- 入口：记录页右上角备份按钮 `#rGear` → `openBackupSheet()` 弹层第一行 `#shUpdate`（显示 `当前 v<版本>`）→ `checkAppUpdate()`。
+- 手动入口：记录页右上角设置 → `#settingsCheckUpdate` → `checkAppUpdate()`。开启首页提示时用 `requestLatestReleaseJson()` 异步检查，提示可关闭或按版本跳过。
 - `currentAppVersion()`：安卓端读 `AndroidBridge.appVersion()`（安装包 `versionName`）；网页预览回退 `APP_VERSION`。
 - `compareVersions(remote, current)`：取前三段数字比较（`v4.8.0` / `4.7.1-alpha` 都能解析）。
 - `updateInfoFromRelease(rel, current)`：从 `releases/latest` JSON 取 `tag_name`、`body`（说明）、第一个 `*.apk` 资产的 `browser_download_url` / `name` / `size`。
@@ -82,11 +84,11 @@ node test.js
 NODE_PATH=<jsdom 所在 node_modules> node test-ui.js
 
 # 构建（需要 JDK 17 + Android SDK build-tools 34.0.0 + platforms/android-34）
-bash build-apk.sh        # 产物 dist/GymPlanner-v<APP_VERSION>.apk
+bash build-apk.sh        # 产物 dist/FormAtlas-v<APP_VERSION>.apk
 ```
 
 - 工具链路径：`ANDROID_DEV`（默认 `C:/Users/CJY/AndroidDev`）、`JDK_HOME`、`SDK_HOME`、`GYM_KEYSTORE`。
-- `build-apk.sh` 用 `pwd -W` 取仓库的 Windows 路径（Git Bash 下可用），Linux/macOS 自动回退 `pwd`。
+- Windows PowerShell 可用 `./build-apk.ps1`。覆盖安装必须使用原签名。
 - 改完前端：先 `node --check <file>`，再跑两套测试；改完 Java：`bash build-apk.sh` 必须编译通过，并用 `aapt2 dump badging dist/xxx.apk` 核对 versionCode/versionName/权限、用 `zipfile`/`strings` 核对 dex 里有新类与字符串。
 - jsdom 没有布局：长按拖动、左滑、双击手感、窄屏排版只能真机验。
 
@@ -94,7 +96,7 @@ bash build-apk.sh        # 产物 dist/GymPlanner-v<APP_VERSION>.apk
 
 1. 改 `data.js` 的 `APP_VERSION`（如 `4.9.0`）与 `APP_VERSION_CODE`（**必须递增**，否则手机拒装）。
 2. 跑两套测试，全绿。
-3. `bash build-apk.sh` → `dist/GymPlanner-v<版本>.apk`。
+3. `bash build-apk.sh` 或 `./build-apk.ps1` → `dist/FormAtlas-v<版本>.apk`。
 4. 更新 `README.md` 的版本号 / 功能列表；必要时更新本文件与设计稿。
 5. `git add -A && git commit -m "v<版本>: <一句话>"`，推送 `main`。
 6. 建 Release 并上传 APK（`<TOKEN>` 需要 `repo` 权限的 GitHub token）：
@@ -106,9 +108,9 @@ curl -sS -X POST https://api.github.com/repos/zenith88huang/gym-planner/releases
   -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
   -d "{\"tag_name\":\"v$VER\",\"name\":\"v$VER · 标题\",\"body\":\"更新说明\",\"prerelease\":false}"
 # 2) 上传 APK 资产（用上一步返回的 upload_url 去掉 {?name,label}）
-curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/releases/<ID>/assets?name=GymPlanner-v$VER.apk" \
+curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/releases/<ID>/assets?name=FormAtlas-v$VER.apk" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
-  --data-binary "@dist/GymPlanner-v$VER.apk"
+  --data-binary "@dist/FormAtlas-v$VER.apk"
 ```
 
 7. 验证：`curl -sS https://api.github.com/repos/zenith88huang/gym-planner/releases/latest` 里 `tag_name` 是新版本且 `assets[].browser_download_url` 可访问。

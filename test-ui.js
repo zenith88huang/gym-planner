@@ -4,7 +4,7 @@ const path = require("path");
 const { JSDOM } = require("jsdom");
 
 const dir = __dirname;
-const files = ["data.js", "store.js", "ui.js", "interactions.js", "screens.js", "main.js"];
+const files = ["data.js", "store.js", "ui.js", "interactions.js", "screens.js", "settings.js", "review.js", "main.js"];
 
 const dom = new JSDOM(
   '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="app"></div></body></html>',

@@ -22,6 +22,55 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.equipment-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.equipment-field select {
+  max-width: 75%;
+  min-height: 44px;
+  padding: 6px 9px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: var(--bg-2);
+  color: var(--text);
+  font: inherit;
+}
+.equipment-history-hint { color: var(--accent); font-size: 12px; padding-bottom: 6px; }
+.day-session + .day-session { border-top: 1px solid var(--glass-border); margin-top: 14px; padding-top: 12px; }
+.lc-open { margin-top: 8px; min-height: 44px; }
+.equipment-art { flex: none; width: 42px; height: 48px; }
+.equipment-field span { margin-right: auto; }
+.equipment-history-name { display: flex; align-items: center; gap: 8px; }
+.day-action-meta { color: var(--text-dim); font-size: 12px; margin-top: 3px; }
+.day-with-rails { padding-inline: 33px; }
+.day-rail { position: absolute; z-index: 2; top: 50%; width: 24px; height: min(136px, 44%); margin: 0; writing-mode: vertical-lr; direction: ltr; accent-color: var(--accent); touch-action: none; cursor: ns-resize; }
+.day-rail-left { left: 7px; }
+.day-rail-right { right: 7px; }
+.journal-screen .glass, .day-view.glass { background: var(--glass); backdrop-filter: none; box-shadow: none; }
+.journal-brand { font-family: "Songti SC", SimSun, "Microsoft YaHei", serif; font-size: 22px !important; }
+.journal-calendar { margin: 0 0 12px; padding: 6px 0 9px; border-block: 1px solid var(--glass-border); }
+.journal-calendar .cal-body { overflow: visible; padding: 0 8px; }
+.journal-calendar .cal-tabs, .journal-calendar .cal-bar { padding-inline: 4px; }
+.journal-calendar .cal-note { margin-top: 5px; }
+.journal-calendar .cal-cell { height: 40px; }
+.cal-status { color: var(--text-dim); font-size: 11px; text-align: center; margin: 0 0 4px; }
+.cal-tabs .ct, button.cal-day, button.yr-cell { appearance: none; font: inherit; color: var(--text); background: transparent; border: 1px solid transparent; cursor: pointer; }
+button.yr-cell { background: var(--glass); border-color: var(--glass-border); }
+.journal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.journal-week .cal-cell { min-height: 52px; }
+.journal-week small { font-size: 10px; color: var(--text-dim); }
+.journal-session-list { margin-top: 8px; }
+.journal-session { display: grid; gap: 2px; margin: 6px 0; font-size: 12px; }
+.journal-session span { color: var(--text-dim); line-height: 1.55; }
+.journal-section-title { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0 8px; font-weight: 650; }
+.journal-section-title span { color: var(--text-dim); font-size: 11px; font-weight: 400; }
+
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {

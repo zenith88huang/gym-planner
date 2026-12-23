@@ -4,10 +4,14 @@
 // ============================================================
 
 // ---- 应用版本（发新版只改这两处；build-apk.sh 会读它们，应用内「检查更新」也读它们）----
-const APP_VERSION = "4.8.0";
-const APP_VERSION_CODE = 17;
+const APP_VERSION = "5.0.0";
+const APP_VERSION_CODE = 18;
 // 应用内检查更新拉取的 GitHub 仓库（releases/latest）
 const APP_REPO = "zenith88huang/gym-planner";
+
+const EQUIPMENT = {
+  machineLateralRaiseGrip: { id: "machineLateralRaiseGrip", name: "抓手版侧平举机", part: "肩", exercise: "器械侧平举" }
+};
 
 const PARTS = ["胸", "背", "肩", "肱二", "肱三", "腿", "腹"];
 
@@ -15,7 +19,8 @@ const PARTS = ["胸", "背", "肩", "肱二", "肱三", "腿", "腹"];
 const DAY_PRESETS = [
   { key: "push", name: "推", parts: ["胸", "肩", "肱三", "腹"] },
   { key: "pull", name: "拉", parts: ["背", "肱二", "腹"] },
-  { key: "legs", name: "腿", parts: ["腿", "腹"] }
+  { key: "legs", name: "腿", parts: ["腿", "腹"] },
+  { key: "support", name: "补强", parts: ["肩", "肱二", "肱三", "腹"] }
 ];
 
 // 自定义日的默认勾选（用户常用组合）

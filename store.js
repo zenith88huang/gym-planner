@@ -404,9 +404,42 @@ function lastRepsText(exerciseId, name) {
   return "上次 " + done.map(s => setTotalReps(s)).join(" / ");
 }
 
+function equipmentOptions(entry) {
+  return Object.values(EQUIPMENT).filter(item => item.part === entry.part && item.exercise === entry.name);
+}
+
+function setRecordedEquipment(logId, entryId, equipmentId) {
+  const log = findLog(logId);
+  const entry = log && (log.entries || []).find(item => item.id === entryId);
+  if (!entry || (equipmentId !== null && !equipmentOptions(entry).some(item => item.id === equipmentId))) return false;
+  entry.equipmentId = equipmentId;
+  saveState();
+  return true;
+}
+
+// 按原始训练场次读取，避免把同日其他器械或未标记器械的组混进来。
+function equipmentHistory(entry, equipmentId) {
+  if (!equipmentId) return [];
+  return (state.logs || []).flatMap(log => (log.entries || [])
+    .filter(item => item.equipmentId === equipmentId &&
+      (item.exerciseId === (entry.exerciseId || entry.id) || (item.name === entry.name && item.part === entry.part)) &&
+      (item.sets || []).some(setDone))
+    .map(item => ({ log, entry: item })))
+    .sort((a, b) => logDate(b.log).localeCompare(logDate(a.log)) ||
+      (b.log.openedAt || b.log.startAt || 0) - (a.log.openedAt || a.log.startAt || 0));
+}
+
+function lastEquipmentEntry(entry, equipmentId, date) {
+  const match = equipmentHistory(entry, equipmentId).find(item =>
+    item.entry.unit === unitLabel(entry.unit) && (!date || logDate(item.log) <= date));
+  return match ? match.entry : null;
+}
+
 // 由历史生成一次训练的动作条目：组数与每组的重量/次数都取「上次」，没历史则 3 组空白
-function entryFromHistory(ex) {
-  const prev = lastEntryFor(ex.id, ex.name);
+function entryFromHistory(ex, date) {
+  const equipment = equipmentOptions(ex);
+  const equipmentId = equipment.length === 1 ? equipment[0].id : null;
+  const prev = equipment.length ? lastEquipmentEntry(ex, equipmentId, date) : lastEntryFor(ex.id, ex.name);
   const sets = [];
   if (prev && prev.sets && prev.sets.length) {
     prev.sets.forEach((ps, i) => {
@@ -424,7 +457,9 @@ function entryFromHistory(ex) {
       sets.push({ setNo: i + 1, weight: 0, reps: 0, rir: null, done: false, skipped: false });
     }
   }
-  return { id: uid(), exerciseId: ex.id, name: ex.name, part: ex.part, unit: ex.unit || "kg", sets };
+  const entry = { id: uid(), exerciseId: ex.id, name: ex.name, part: ex.part, unit: ex.unit || "kg", sets };
+  if (equipment.length) entry.equipmentId = equipmentId;
+  return entry;
 }
 
 // ---------- 组数增删（组数由每次训练现场决定，不固定） ----------
@@ -583,12 +618,12 @@ function fmtDurationShort(min) {
 // openedAt 是「真的开始练」的时刻（算时长用），与 date 无关——补录时日期可以是过去
 function createDraft(parts, date) {
   const entries = [];
+  const d = date || fmtDateFull(Date.now());
   parts.forEach(part => {
     exercisesOfPart(part).forEach(ex => {
-      entries.push(entryFromHistory(ex));
+      entries.push(entryFromHistory(ex, d));
     });
   });
-  const d = date || fmtDateFull(Date.now());
   return {
     id: uid(),
     date: d,

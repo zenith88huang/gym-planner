@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private SharedPreferences prefs;
     private static final int REQ_PICK = 1001;
+    private static final String RELEASE_API = "https://api.github.com/repos/zenith88huang/gym-planner/releases/latest";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -203,9 +204,26 @@ public class MainActivity extends Activity {
             }
         }
 
+        @JavascriptInterface
+        public void setThemeColor(String color, boolean lightBackground) {
+            if (color == null || !color.matches("#[0-9a-fA-F]{6}")) return;
+            int background = android.graphics.Color.parseColor(color);
+            runOnUiThread(() -> {
+                Window window = getWindow();
+                window.setStatusBarColor(background);
+                window.setNavigationBarColor(background);
+                View decor = window.getDecorView();
+                int lightBars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                int flags = decor.getSystemUiVisibility();
+                decor.setSystemUiVisibility(lightBackground ? flags | lightBars : flags & ~lightBars);
+                webView.setBackgroundColor(background);
+            });
+        }
+
         // 同步 GET（跑在 WebView 的 JavaBridge 线程，不在 UI 线程）：返回响应体，失败返回空串
         @JavascriptInterface
         public String latestReleaseJson(String url) {
+            if (!RELEASE_API.equals(url)) return "";
             HttpURLConnection conn = null;
             try {
                 conn = (HttpURLConnection) new URL(url).openConnection();
@@ -226,6 +244,18 @@ public class MainActivity extends Activity {
             } finally {
                 if (conn != null) conn.disconnect();
             }
+        }
+
+        @JavascriptInterface
+        public void requestLatestReleaseJson() {
+            new Thread(() -> {
+                String result = latestReleaseJson(RELEASE_API);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    String js = "window.__atlasLatestReleaseJson && window.__atlasLatestReleaseJson(" + JSONObject.quote(result) + ")";
+                    webView.evaluateJavascript(js, null);
+                });
+            }, "FormAtlasUpdateCheck").start();
         }
 
         // 下载新版 APK 并拉起系统安装器（首次需允许「安装未知应用」；安装弹窗由系统确认）

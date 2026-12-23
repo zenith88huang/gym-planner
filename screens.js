@@ -23,9 +23,9 @@ function renderMain(root) {
   scr.innerHTML =
     '<div class="topbar">' +
       '<button class="icon-btn" id="statBtn" title="训练统计">' + ICONS.stats + '</button>' +
-      '<div class="title">健身计划<div class="subtitle">长按拖动排序</div></div>' +
+      '<div class="title">动作库<div class="subtitle">长按拖动排序</div></div>' +
       '<button class="icon-btn accent" id="mainAdd" title="给该部位增加动作">' + ICONS.plus + '</button>' +
-      '<button class="icon-btn" id="gearBtn" title="备份">' + ICONS.gear + '</button>' +
+      '<button class="icon-btn" id="gearBtn" title="返回设置">' + ICONS.gear + '</button>' +
     '</div>' +
     '<div class="part-nav" id="partNav"></div>' +
     '<div class="card-list" id="mainList"></div>' +
@@ -52,7 +52,7 @@ function renderMain(root) {
   scr.querySelector("#statBtn").addEventListener("click", () => { haptic("tap"); navigate("stats"); });
 
   // 备份菜单
-  scr.querySelector("#gearBtn").addEventListener("click", () => { haptic("tap"); openBackupSheet(); });
+  scr.querySelector("#gearBtn").addEventListener("click", () => { haptic("tap"); back(); });
 
   bindTabBar(scr);
   root.appendChild(scr);
@@ -153,67 +153,6 @@ function switchPartBy(dir) {
 }
 
 // ---------- 备份弹层 ----------
-function openBackupSheet() {
-  const mask = el('<div class="sheet-mask"></div>');
-  const lastAuto = lastAutoBackupText();
-  const sheet = el(
-    '<div class="sheet glass">' +
-      '<div class="sheet-note" id="shAutoNote">自动备份：每次结束训练后自动保存，保留最近 ' + AUTO_BACKUP_KEEP + ' 份' +
-        (lastAuto ? '<br>上次：' + esc(lastAuto) : '') + '</div>' +
-      '<div class="sheet-item upd-row" id="shUpdate"><span>检查更新</span><span class="sh-ver">当前 v' + esc(currentAppVersion()) + '</span></div>' +
-      '<div class="sheet-divider"></div>' +
-      '<div class="sheet-item" id="shExport">' + '导出备份（保存为文件）</div>' +
-      '<div class="sheet-divider"></div>' +
-      '<div class="sheet-item" id="shImport">导入备份（从文件恢复）</div>' +
-      '<div class="sheet-divider"></div>' +
-      '<div class="sheet-item danger" id="shCancel">取消</div>' +
-    '</div>'
-  );
-  document.body.appendChild(mask);
-  document.body.appendChild(sheet);
-  requestAnimationFrame(() => { mask.classList.add("show"); sheet.classList.add("show"); });
-
-  const close = () => {
-    mask.classList.remove("show"); sheet.classList.remove("show");
-    setTimeout(() => { mask.remove(); sheet.remove(); }, 380);
-  };
-  mask.addEventListener("click", close);
-  sheet.querySelector("#shCancel").addEventListener("click", () => { haptic("tap"); close(); });
-  sheet.querySelector("#shUpdate").addEventListener("click", () => {
-    close();
-    checkAppUpdate();
-  });
-  sheet.querySelector("#shExport").addEventListener("click", () => {
-    haptic("save");
-    if (window.AndroidBridge && AndroidBridge.saveBackup) {
-      AndroidBridge.saveBackup(JSON.stringify(state), backupFileName());
-      close();
-    } else {
-      exportData();
-      toast("已导出备份文件");
-      close();
-    }
-  });
-  sheet.querySelector("#shImport").addEventListener("click", () => {
-    haptic("tap");
-    if (window.AndroidBridge && AndroidBridge.pickBackup) {
-      AndroidBridge.pickBackup();
-      close();
-      return;
-    }
-    const inp = document.createElement("input");
-    inp.type = "file"; inp.accept = "application/json,.json";
-    inp.onchange = () => {
-      if (!inp.files[0]) return;
-      importData(inp.files[0], ok => {
-        if (ok) { haptic("save"); toast("导入成功"); close(); navigate("main", null, { replace: true }); }
-        else { haptic("error"); toast("文件格式不正确"); }
-      });
-    };
-    inp.click();
-  });
-}
-
 // ============================================================
 // 界面四: 新增动作
 // ============================================================
@@ -313,8 +252,10 @@ function tabBarHTML(active) {
   return '<div class="tabbar">' +
     '<div class="tab-item' + (active === "records" ? " on" : "") + '" data-tab="records">' +
       ICONS.chart + '<span>记录</span></div>' +
-    '<div class="tab-item' + (active === "plan" ? " on" : "") + '" data-tab="plan">' +
-      ICONS.list + '<span>计划</span></div>' +
+    '<div class="tab-item' + (active === "training" ? " on" : "") + '" data-tab="training">' +
+      ICONS.plus + '<span>训练</span></div>' +
+    '<div class="tab-item' + (active === "review" ? " on" : "") + '" data-tab="review">' +
+      ICONS.list + '<span>复盘</span></div>' +
   '</div>';
 }
 
@@ -329,7 +270,8 @@ function bindTabBar(scr) {
 }
 
 function switchTab(tab) {
-  if (tab === "plan") navigate("main", null, { replace: true, resetStack: true });
+  if (tab === "training") navigate(state.draft ? "session" : "startPicker");
+  else if (tab === "review") navigate("review", null, { replace: true, resetStack: true });
   else navigate("records", null, { replace: true, resetStack: true });
 }
 
@@ -337,6 +279,7 @@ function switchTab(tab) {
 // 界面五: 训练记录（首页）
 // ============================================================
 let recSel = {};                       // 勾选中的日期（记录页按天归并，一个卡片 = 一天）
+let journalDate = null;                 // null 显示近期记录，点日历后聚焦一个日期
 
 function selectedLogs() {
   return (state.logs || []).filter(l => recSel[logDate(l)]);
@@ -378,17 +321,33 @@ function setsTableHTML(sets, unit) {
   return '<table class="la-tbl"><tbody>' + head + wRow + rRow + rirRow + '</tbody></table>';
 }
 
-// 一天里所有动作的表格块（记录卡 / 日历的日视图 / 日期详情页共用）
-function dayBlocksHTML(day) {
-  let blocks = "";
-  mergeDayEntries(day.logs).forEach(en => {
-    blocks += '<div class="la-block">' +
-      '<div class="la-head"><span class="la-name">' + esc(en.name) + '</span>' +
-        '<span class="la-vol">' + entryVolumeDisplay(en).text + '</span></div>' +
-      setsTableHTML(en.sets, en.unit) +
-    '</div>';
-  });
-  return blocks;
+function equipmentSelectHTML(entry, attributes) {
+  const options = equipmentOptions(entry);
+  if (!options.length) return "";
+  const value = entry.equipmentId || "";
+  const choices = [{ id: "", name: "器械未记录" }, ...options];
+  if (value && !options.some(item => item.id === value)) {
+    choices.push({ id: value, name: "已记录的器械（目录未收录）" });
+  }
+  return '<label class="equipment-field">' + equipmentArtHTML(value) + '<span>器械</span><select ' + attributes + '>' +
+    choices.map(item => '<option value="' + esc(item.id) + '"' + (item.id === value ? ' selected' : '') + '>' +
+      esc(item.name) + '</option>').join("") + '</select></label>';
+}
+
+// 同一份几何图随主题换色，无需为每套配色维护一份图片。
+function equipmentArtHTML(equipmentId) {
+  if (equipmentId !== EQUIPMENT.machineLateralRaiseGrip.id) return "";
+  return '<svg class="equipment-art" viewBox="0 0 84 102" aria-hidden="true">' +
+    '<g stroke="var(--equipment-outline,var(--text))" stroke-width="2.4" stroke-linejoin="bevel">' +
+    '<path fill="var(--equipment-base,var(--bg-2))" d="M14 30 40 10h12l4 5v17l-7 6H14zM42 90V31h7v57z"/>' +
+    '<path fill="var(--equipment-face,var(--glass-strong))" d="M31 96V27l7-9h30l8 8v58l5 4v5l-8 2-6-3-32 7-9-2v-4zM40 89l27-6V30l-4-4H45l-5 5z" fill-rule="evenodd"/>' +
+    '<path fill="var(--equipment-base,var(--bg-2))" d="M48 65l12-2 4 3v18l-16 4zM49 72l14-3m-14 10 14-3"/>' +
+    '<ellipse fill="var(--equipment-face,var(--glass-strong))" cx="44" cy="39" rx="12" ry="13"/>' +
+    '<ellipse fill="var(--equipment-face,var(--glass-strong))" cx="62" cy="41" rx="12" ry="14"/>' +
+    '<path fill="none" stroke="var(--accent)" d="M39 33q5-4 9 0m9 0q5-4 10 1"/>' +
+    '<path fill="var(--equipment-base,var(--bg-2))" d="M17 38l28-3 4 6-17 3-10 29-6 3-5-4 9-28-4 1zM36 40l26-4 4 6-16 4-12 33-6 3-4-5 9-31-4 1z"/>' +
+    '<path fill="none" stroke="var(--accent)" stroke-width="4.2" d="m18 73-6 4 1 5-10 5m33-7-6 4 1 5-11 5"/>' +
+    '</g></svg>';
 }
 
 // 一天的底部汇总文字：「2 次 · 2 个动作 · 7 组 · 1 小时 20 分」
@@ -412,23 +371,29 @@ function dayCardHTML(day) {
           '<div class="log-date">' + fmtDateShort(date) + ' · ' + esc(parts.join(" + ")) + '</div>' +
         '</div>' +
         '<div class="lc-check' + checked + '" data-id="' + date + '">' + ICONS.check + '</div>' +
-        '<div class="lc-acts">' + dayBlocksHTML(day) + '</div>' +
+        '<div class="journal-session-list">' + logs.slice().sort((a, b) => (a.openedAt || a.startAt) - (b.openedAt || b.startAt)).map(log => {
+          const actions = (log.entries || []).filter(entry => entry.sets.some(setDone));
+          return '<div class="journal-session"><strong>' + esc((log.parts || []).join(" · ")) + ' · ' + logSetCount(log) + ' 组</strong><span>' +
+            actions.map(entry => esc(entry.name) + ' ' + entry.sets.filter(setDone).length + ' 组').join(' · ') + '</span></div>';
+        }).join("") + '</div>' +
         '<div class="lc-foot">' + dayFootText(day) +
           (pr ? ' · <span class="pr-badge">' + pr + ' PR</span>' : '') +
         '</div>' +
+        '<button type="button" class="mini-btn lc-open" data-date="' + esc(date) + '">查看当天</button>' +
       '</div>' +
     '</div>';
 }
 
 function renderRecords(root) {
-  const scr = el('<div class="screen"></div>');
+  const scr = el('<div class="screen journal-screen"></div>');
   scr.innerHTML =
     '<div class="topbar">' +
-      '<button class="icon-btn" id="rCal" title="训练日历">' + ICONS.calendar + '</button>' +
-      '<div class="title">训练记录<div class="subtitle">按天归并 · 可多选复制</div></div>' +
-      '<button class="icon-btn" id="rGear" title="备份">' + ICONS.gear + '</button>' +
+      '<button class="icon-btn" id="rCal" title="显示最近记录" aria-label="显示最近记录">' + ICONS.calendar + '</button>' +
+      '<div class="title journal-brand">修身策<div class="subtitle">训练记录</div></div>' +
+      '<button class="icon-btn" id="rGear" title="设置" aria-label="设置">' + ICONS.gear + '</button>' +
     '</div>' +
-    '<div class="card-list" id="recList"></div>' +
+    '<div class="card-list" id="recList"><div id="homeUpdateNotice" hidden></div><section class="journal-calendar" aria-label="训练日历">' +
+      calendarControlsHTML() + '</section><div id="recordEntries"></div></div>' +
     '<div class="copy-bar" id="copyBar">' +
       '<span class="cb-count" id="copyCount"></span>' +
       '<button class="mini-btn cb-cancel" id="copyCancel">取消</button>' +
@@ -436,18 +401,21 @@ function renderRecords(root) {
     '</div>' +
     tabBarHTML("records");
 
-  scr.querySelector("#rCal").addEventListener("click", () => { haptic("tap"); navigate("calendar"); });
-  scr.querySelector("#rGear").addEventListener("click", () => { haptic("tap"); openBackupSheet(); });
+  scr.querySelector("#rCal").addEventListener("click", () => { haptic("tap"); journalDate = null; renderRecordsBody(scr); });
+  scr.querySelector("#rGear").addEventListener("click", () => { haptic("tap"); navigate("settings"); });
   bindTabBar(scr);
   root.appendChild(scr);
+  bindCalendarControls(scr);
+  renderCalendarBody(scr);
+  mountHomeUpdateNotice(scr.querySelector("#homeUpdateNotice"));
   renderRecordsBody(scr);
   return scr;
 }
 
 function renderRecordsBody(scr) {
-  const list = scr.querySelector("#recList");
+  const list = scr.querySelector("#recordEntries");
   const logs = state.logs || [];
-  const days = groupLogsByDate(logs);
+  const days = groupLogsByDate(logs).filter(day => !journalDate || day.date === journalDate);
   const ws = weekStats();
   let html = "";
 
@@ -460,19 +428,12 @@ function renderRecordsBody(scr) {
       '<div class="rc-go">继续 ›</div></div>';
   }
 
-  const plateSub = ws.plateSets ? '另有 ' + ws.plateSets + ' 组按片' : '折算合计';
-  html += '<div class="stat-row">' +
-    '<div class="stat-card glass"><div class="stat-label">本周训练</div>' +
-      '<div class="stat-val">' + ws.count + ' 次</div><div class="stat-sub">' + ws.sets + ' 组</div></div>' +
-    '<div class="stat-card glass"><div class="stat-label">本周容量</div>' +
-      '<div class="stat-val">' + (ws.volumeKg ? fmtVolume(ws.volumeKg) : (ws.plateSets ? "—" : "0 kg")) + '</div>' +
-      '<div class="stat-sub">' + plateSub + '</div></div>' +
-  '</div>';
-
   html += '<div class="start-btn" id="startBtn">' + ICONS.plus + '<span>开始训练</span></div>';
+  html += '<div class="journal-section-title">' + (journalDate ? esc(fmtDateShort(journalDate)) : '最近记录') +
+    '<span>本周 ' + ws.count + ' 场 · ' + ws.sets + ' 组</span></div>';
 
   if (!days.length) {
-    html += '<div class="empty-hint">还没有训练记录<br>点上方「开始训练」，逐组记下重量与次数</div>';
+    html += '<div class="empty-hint">' + (journalDate ? '这一天没有训练记录' : '还没有训练记录') + '</div>';
   } else {
     days.forEach(d => { html += dayCardHTML(d); });
   }
@@ -505,6 +466,9 @@ function renderRecordsBody(scr) {
       renderRecordsBody(scr);
     });
   });
+  list.querySelectorAll(".lc-open").forEach(btn => {
+    btn.addEventListener("click", () => { haptic("tap"); navigate("day", { date: btn.dataset.date }); });
+  });
 
   // 左滑删除：删掉这一天的全部记录
   attachSwipeDelete(list, {
@@ -524,6 +488,7 @@ function renderRecordsBody(scr) {
           delete recSel[date];
           deleteLogsByDate(date);
           renderRecordsBody(scr);
+          renderCalendarBody(scr);
         }
       });
     }
@@ -774,7 +739,8 @@ function renderSessionBody(scr) {
 
   let html = "";
   activeItems.forEach(({ entry, ei }) => {
-    const prev = lastEntryFor(entry.exerciseId, entry.name);
+    const options = equipmentOptions(entry);
+    const prev = options.length ? lastEquipmentEntry(entry, entry.equipmentId, draft.date) : lastEntryFor(entry.exerciseId, entry.name);
     const unit = unitLabel(entry.unit);
     html += '<div class="sess-wrap stack-card" data-id="' + entry.id + '">' +
       '<div class="ex-delete">删除</div>' +
@@ -784,6 +750,10 @@ function renderSessionBody(scr) {
             '<span class="sc-go">›</span></div>' +
           '<div class="sc-meta">' + entry.sets.length + ' 组 · ' + unit + '</div>' +
         '</div>' +
+        equipmentSelectHTML(entry, 'class="draft-equipment" data-entry-index="' + ei + '"') +
+        (entry.equipmentId && options.length ? '<div class="equipment-history-hint">' + (prev
+          ? '上次同机 · ' + prev.sets.filter(setDone).map(set => fmtWeight(setWeight(set)) + ' ' + unit + ' × ' + setTotalReps(set)).join(' / ')
+          : '暂无同机同单位记录') + '</div>' : '') +
         '<div class="set-rows">';
     entry.sets.forEach((set, si) => {
       const done = setDone(set);
@@ -797,7 +767,7 @@ function renderSessionBody(scr) {
       '</div>';
       if (open) {
         const prevSet = prev && prev.sets ? prev.sets[si] : null;
-        const hint = (prevSet && setDone(prevSet)) ? "上次 " + setTotalReps(prevSet) + " 次" : "";
+        const hint = (prevSet && setDone(prevSet)) ? (options.length ? "上次同机 " : "上次 ") + setTotalReps(prevSet) + " 次" : "";
         const cur = setTotalReps(set);
 
         let repHtml = "";
@@ -850,6 +820,15 @@ function renderSessionBody(scr) {
     html += '<div class="empty-hint">这个部位还没有动作<br>先去「计划」页添加</div>';
   }
   list.innerHTML = html;
+
+  list.querySelectorAll(".draft-equipment").forEach(select => {
+    select.addEventListener("change", () => {
+      const entry = draft.entries[Number(select.dataset.entryIndex)];
+      entry.equipmentId = select.value || null;
+      saveState();
+      renderSessionBody(scr);
+    });
+  });
 
   const all = activeItems.reduce((n, it) => n + it.entry.sets.length, 0);
   const doneN = activeItems.reduce((n, it) => n + it.entry.sets.filter(setDone).length, 0);
@@ -1068,7 +1047,7 @@ function finishSession(scr) {
 }
 
 // ============================================================
-// 界面十: 训练日历（年 / 月 / 周 / 日）
+// 首页训练日历（年 / 月 / 周）
 // ============================================================
 let calView = { view: "month", date: null };    // date 为 "YYYY-MM-DD"，null = 今天
 
@@ -1079,17 +1058,11 @@ function calShiftDate(dateStr, days) {
 }
 function weekdayName(wd) { return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][wd] || ""; }
 
-function renderCalendar(root) {
-  const scr = el('<div class="screen"></div>');
-  scr.innerHTML =
-    '<div class="topbar">' +
-      '<button class="icon-btn" id="calBack">' + ICONS.back + '</button>' +
-      '<div class="title">训练日历<div class="subtitle" id="calSub"></div></div>' +
-      '<div style="width:38px"></div>' +
-    '</div>' +
-    '<div class="cal-tabs" id="calTabs">' +
-      [["year", "年"], ["month", "月"], ["week", "周"], ["day", "日"]].map(t =>
-        '<div class="ct' + (calView.view === t[0] ? " on" : "") + '" data-v="' + t[0] + '">' + t[1] + '</div>'
+function calendarControlsHTML() {
+  const views = [["year", "年"], ["month", "月"], ["week", "周"]];
+  return '<div class="cal-tabs" id="calTabs">' +
+      views.map(t =>
+        '<button type="button" class="ct' + (calView.view === t[0] ? " on" : "") + '" data-v="' + t[0] + '">' + t[1] + '</button>'
       ).join("") +
     '</div>' +
     '<div class="cal-bar">' +
@@ -1098,9 +1071,10 @@ function renderCalendar(root) {
       '<button class="icon-btn cal-nav" id="calNext" title="下一个">' + ICONS.chevR + '</button>' +
       '<button class="cal-today" id="calToday">今天</button>' +
     '</div>' +
-    '<div class="cal-body" id="calBody"></div>';
+    '<div class="cal-status" id="calSub"></div><div class="cal-body" id="calBody"></div>';
+}
 
-  scr.querySelector("#calBack").addEventListener("click", () => { haptic("tap"); back(); });
+function bindCalendarControls(scr) {
   scr.querySelectorAll("#calTabs .ct").forEach(t => {
     t.addEventListener("click", () => {
       if (calView.view === t.dataset.v) return;
@@ -1114,23 +1088,20 @@ function renderCalendar(root) {
   scr.querySelector("#calToday").addEventListener("click", () => {
     haptic("select");
     calView.date = null;
+    journalDate = calSelDate();
+    renderRecordsBody(scr);
     renderCalendarBody(scr);
   });
-
-  root.appendChild(scr);
-  renderCalendarBody(scr);
-  return scr;
 }
 
-// 上一个/下一个：年视图翻年、月视图翻月、周视图翻周、日视图翻日
+// 上一个/下一个：年视图翻年、月视图翻月、周视图翻周
 function calStep(scr, dir) {
   const cur = calSelDate();
   const d = parseDateStr(cur);
   let next;
   if (calView.view === "year") next = dateStrOf(new Date(d.getFullYear() + dir, d.getMonth(), 1, 12));
   else if (calView.view === "month") next = dateStrOf(new Date(d.getFullYear(), d.getMonth() + dir, 1, 12));
-  else if (calView.view === "week") next = calShiftDate(cur, dir * 7);
-  else next = calShiftDate(cur, dir);
+  else next = calShiftDate(cur, dir * 7);
   calView.date = next;
   renderCalendarBody(scr);
 }
@@ -1161,9 +1132,9 @@ function renderCalendarBody(scr) {
         if (!k) return '<div class="cal-cell empty"></div>';
         const has = !!dayMap[k];
         const cls = "cal-cell cal-day" + (has ? " has" : "") + (k === todayKey ? " today" : "") + (k === sel ? " sel" : "");
-        return '<div class="' + cls + '" data-date="' + k + '"><span class="cd-n">' + parseInt(k.slice(8), 10) + '</span><span class="cd-dot"></span></div>';
+        return '<button type="button" class="' + cls + '" data-date="' + k + '" aria-label="' + fmtDateShort(k) + (has ? '，有训练' : '') + '" aria-pressed="' + (k === sel) + '"><span class="cd-n">' + parseInt(k.slice(8), 10) + '</span><span class="cd-dot"></span></button>';
       }).join("") + '</div>' +
-      '<div class="cal-note">有蓝点的日子有训练记录 · 点任意一天看当天记录</div>';
+      '<div class="cal-note">有圆点的日期有训练记录</div>';
   } else if (calView.view === "year") {
     const y = d.getFullYear();
     const trainedDays = trainedDates.filter(k => k.slice(0, 4) === String(y)).length;
@@ -1173,50 +1144,28 @@ function renderCalendarBody(scr) {
     for (let m = 1; m <= 12; m++) {
       const ym = y + "-" + pad2(m);
       const cnt = trainedDates.filter(k => k.slice(0, 7) === ym).length;
-      html += '<div class="yr-cell' + (cnt ? " has" : "") + '" data-m="' + m + '">' +
+      html += '<button type="button" class="yr-cell' + (cnt ? " has" : "") + '" data-m="' + m + '">' +
         '<div class="yr-head"><span class="yr-m">' + m + '月</span><span class="yr-c">' + (cnt ? cnt + " 天" : "—") + '</span></div>' +
         '<div class="yr-mini">' + monthCells(y, m).map(k => k ? '<i class="' + (dayMap[k] ? "on" : "") + '"></i>' : '<i class="blank"></i>').join("") + '</div>' +
-      '</div>';
+      '</button>';
     }
     html += '</div>';
-  } else if (calView.view === "week") {
-    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay(), 12);
+  } else {
+    const start = weekMondayOf(d);
     const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12);
     title.textContent = fmtDateShort(dateStrOf(start)) + " – " + fmtDateShort(dateStrOf(end));
     subTxt = "本周";
-    html = '<div class="cw-list">';
+    html = '<div class="journal-week">';
     for (let i = 0; i < 7; i++) {
       const dd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i, 12);
       const k = dateStrOf(dd);
       const g = dayMap[k];
-      let inner;
-      if (g) {
-        const st = dayStats(g.logs);
-        let vol = 0, plate = 0;
-        g.logs.forEach(l => (l.entries || []).forEach(en => { vol += entryVolumeKg(en); plate += entryPlateVolume(en); }));
-        let volTxt = vol > 0 ? fmtVolume(vol) : "";
-        if (plate > 0) volTxt += (volTxt ? " + " : "") + Math.round(plate) + " 片次";
-        inner = '<div class="cw-parts">' + esc(dayParts(g.logs).join(" + ")) + '</div>' +
-          '<div class="cw-meta">' + st.exercises + " 个动作 · " + st.sets + " 组" +
-            (volTxt ? " · " + volTxt : "") + (st.durationMin ? " · " + fmtDurationShort(st.durationMin) : "") + '</div>';
-      } else {
-        inner = '<div class="cw-parts none">休息</div>';
-      }
-      html += '<div class="cw-row' + (k === todayKey ? " today" : "") + (k === sel ? " sel" : "") + (g ? "" : " none") +
-        '" data-date="' + k + '">' +
-        '<div class="cw-day"><span class="cw-wd">' + weekdayName(dd.getDay()) + '</span><span class="cw-n">' + dd.getDate() + '</span></div>' +
-        '<div class="cw-body">' + inner + '</div>' +
-        '<div class="cw-go">›</div>' +
-      '</div>';
+      html += '<button type="button" class="cal-cell cal-day' + (g ? ' has' : '') + (k === sel ? ' sel' : '') +
+        (k === todayKey ? ' today' : '') + '" data-date="' + k + '" aria-label="' + fmtDateShort(k) +
+        (g ? '，有训练' : '') + '" aria-pressed="' + (k === sel) + '">' +
+        '<small>' + weekdayName(dd.getDay()) + '</small><span class="cd-n">' + dd.getDate() + '</span><span class="cd-dot"></span></button>';
     }
     html += '</div>';
-  } else {          // 日视图：所选日期的记录卡片
-    const g = dayMap[sel];
-    title.textContent = fmtDateShort(sel) + " " + weekdayName(d.getDay());
-    subTxt = g ? dayParts(g.logs).join(" + ") : "当天记录";
-    html = g
-      ? '<div class="log-card glass day-view">' + dayBlocksHTML(g) + '<div class="lc-foot">' + dayFootText(g) + '</div></div>'
-      : '<div class="empty-hint">' + fmtDateShort(sel) + '没有训练记录</div>';
   }
 
   sub.textContent = subTxt;
@@ -1227,7 +1176,9 @@ function renderCalendarBody(scr) {
     cell.addEventListener("click", () => {
       haptic("tap");
       calView.date = cell.dataset.date;
-      navigate("day", { date: cell.dataset.date });
+      journalDate = calView.date;
+      renderCalendarBody(scr);
+      renderRecordsBody(scr);
     });
   });
   // 年视图：点月份 → 切到该月的月视图
@@ -1242,6 +1193,52 @@ function renderCalendarBody(scr) {
 }
 
 // 某一天的训练记录（从日历点进来）
+function daySessionsHTML(day) {
+  return day.logs.slice().sort((a, b) => (a.openedAt || a.startAt) - (b.openedAt || b.startAt))
+    .map(log => '<section class="day-session"><div class="hist-date">' + esc((log.parts || []).join(" · ")) +
+      ' · ' + logSetCount(log) + ' 组</div>' + (log.entries || []).map(entry => {
+        const done = entry.sets.filter(setDone);
+        if (!done.length) return "";
+        return '<div class="la-block day-action" data-action-name="' + esc(entry.name) + '"><div class="la-head"><span class="la-name">' + esc(entry.name) +
+          '</span><span class="la-vol">' + entryVolumeDisplay(entry).text + '</span></div>' +
+          '<div class="day-action-meta">' + esc(entry.part) + ' · ' + done.length + ' 组</div>' +
+          equipmentSelectHTML(entry, 'class="record-equipment" data-log="' + esc(log.id) + '" data-entry="' + esc(entry.id) + '"') +
+          setsTableHTML(done, entry.unit) + '</div>';
+      }).join("") + '</section>').join("");
+}
+
+function bindDayRails(scr) {
+  const actions = Array.from(scr.querySelectorAll(".day-action"));
+  if (actions.length < 2) return;
+  const list = scr.querySelector(".card-list");
+  const title = scr.querySelector("#dayJumpTitle");
+  const rails = ["左", "右"].map((side, i) => {
+    const rail = el('<input class="day-rail ' + (i ? 'day-rail-right' : 'day-rail-left') + '" type="range" min="1" max="' +
+      actions.length + '" value="1" aria-label="' + side + '侧动作定位">');
+    scr.appendChild(rail);
+    return rail;
+  });
+  list.classList.add("day-with-rails");
+  let current = 0;
+  const paint = index => {
+    const text = (index + 1) + '/' + actions.length + ' · ' + actions[index].dataset.actionName;
+    title.textContent = text;
+    rails.forEach(rail => {
+      rail.value = index + 1;
+      rail.setAttribute("aria-valuetext", text);
+    });
+  };
+  rails.forEach(rail => rail.addEventListener("input", () => {
+    const index = Number(rail.value) - 1;
+    const action = actions[index];
+    if (index !== current && state.ui.haptics !== false) haptic("tap");
+    current = index;
+    paint(index);
+    list.scrollTop += action.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+  }));
+  paint(current);
+}
+
 function renderDay(root, params) {
   const date = params.date;
   const day = groupLogsByDate(state.logs || []).find(g => g.date === date);
@@ -1250,16 +1247,29 @@ function renderDay(root, params) {
   scr.innerHTML =
     '<div class="topbar">' +
       '<button class="icon-btn" id="dayBack">' + ICONS.back + '</button>' +
-      '<div class="title">' + fmtDateShort(date) + '<div class="subtitle">' + (parts.length ? esc(parts.join(" + ")) : "训练记录") + '</div></div>' +
+      '<div class="title">' + fmtDateShort(date) + '<div class="subtitle" id="dayJumpTitle" aria-live="polite">' + (parts.length ? esc(parts.join(" + ")) : "训练记录") + '</div></div>' +
       '<div style="width:38px"></div>' +
     '</div>' +
     '<div class="card-list">' +
       (day
-        ? '<div class="log-card glass day-view">' + dayBlocksHTML(day) + '<div class="lc-foot">' + dayFootText(day) + '</div></div>'
+        ? '<div class="log-card glass day-view">' + daySessionsHTML(day) + '<div class="lc-foot">' + dayFootText(day) + '</div></div>'
         : '<div class="empty-hint">这一天没有训练记录</div>') +
     '</div>';
   scr.querySelector("#dayBack").addEventListener("click", () => { haptic("tap"); back(); });
+  scr.querySelectorAll(".record-equipment").forEach(select => {
+    select.addEventListener("change", () => {
+      if (setRecordedEquipment(select.dataset.log, select.dataset.entry, select.value || null)) {
+        const label = select.closest(".equipment-field");
+        const illustration = label.querySelector(".equipment-art");
+        if (illustration) illustration.remove();
+        label.insertAdjacentHTML("afterbegin", equipmentArtHTML(select.value));
+        haptic("save");
+        toast("已保存器械");
+      }
+    });
+  });
   root.appendChild(scr);
+  bindDayRails(scr);
   return scr;
 }
 
@@ -1404,9 +1414,14 @@ function openUpdateSheet(info) {
   document.body.appendChild(mask);
   document.body.appendChild(sheet);
   requestAnimationFrame(() => { mask.classList.add("show"); sheet.classList.add("show"); });
-  const close = () => closeSheetEl(mask, sheet);
-  mask.addEventListener("click", close);
-  sheet.querySelector("#upLater").addEventListener("click", () => { haptic("tap"); close(); });
+  const close = () => {
+    delete sheet.dataset.updateOpen;
+    closeSheetEl(mask, sheet);
+  };
+  const cancel = () => { dismissHomeUpdateNotice(info.version); close(); };
+  sheet.dataset.updateOpen = "true";
+  mask.addEventListener("click", cancel);
+  sheet.querySelector("#upLater").addEventListener("click", () => { haptic("tap"); cancel(); });
   sheet.querySelector("#upNow").addEventListener("click", () => {
     haptic("select");
     close();
@@ -1556,6 +1571,17 @@ function volumeChartSVG(series) {
     '</svg>';
 }
 
+function equipmentHistoryHTML(ex) {
+  return equipmentOptions(ex).map(equipment => {
+    const history = equipmentHistory(ex, equipment.id);
+    return '<div class="set-card glass equipment-history"><div class="sd-row"><span class="sd-label">同机历史</span>' +
+      '<span class="hist-count equipment-history-name">' + equipmentArtHTML(equipment.id) + esc(equipment.name) + '</span></div>' + (history.length
+        ? history.map(({ log, entry }) => '<div class="hist-day"><div class="hist-date">' +
+          fmtDateShort(logDate(log)) + '</div>' + setsTableHTML(entry.sets.filter(setDone), entry.unit) + '</div>').join("")
+        : '<div class="sd-note">暂无这台器械的记录</div>') + '</div>';
+  }).join("");
+}
+
 function renderExDetail(root, params) {
   const ex = findExercise(params.id);
   if (!ex) { navigate("main", null, { replace: true }); return null; }
@@ -1579,6 +1605,7 @@ function renderExDetail(root, params) {
           '</div>' +
         '</div>' +
         '<div class="sd-note">改单位对该动作<b>全局生效</b>：历史记录一起换成新单位，数值不换算</div>' +
+        '<button type="button" class="mini-btn" id="editMuscleMapping">配置肌肉归属</button>' +
         (unit === "片" ? '<div class="sd-note">按片记录时容量记作「片次」，不与 kg 相加</div>' : '') +
       '</div>' +
       (best
@@ -1595,6 +1622,7 @@ function renderExDetail(root, params) {
           '<span class="chart-sub">最近 ' + series.length + ' 次（右侧为最近）</span></div>' +
         volumeChartSVG(series) +
       '</div>' +
+      equipmentHistoryHTML(ex) +
       '<div class="set-card glass hist-card">' +
         '<div class="sd-row"><span class="sd-label">历史记录</span>' +
           '<span class="hist-count">' + histDays.length + ' 天</span></div>' +
@@ -1610,6 +1638,7 @@ function renderExDetail(root, params) {
     '</div>';
 
   scr.querySelector("#edBack").addEventListener("click", () => { haptic("tap"); back(); });
+  scr.querySelector("#editMuscleMapping").addEventListener("click", () => navigate("muscleMapping", { id: ex.id }));
 
   scr.querySelectorAll("#unitSeg div").forEach(d => {
     d.addEventListener("click", () => {

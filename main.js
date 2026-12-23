@@ -12,8 +12,11 @@ const RENDERERS = {
   startPicker: (root, params) => renderStartPicker(root),
   session:     (root, params) => renderSession(root, params),
   summary:     (root, params) => renderSummary(root, params),
-  calendar:    (root, params) => renderCalendar(root, params),
   day:         (root, params) => renderDay(root, params),
+  review:      (root, params) => renderReview(root, params),
+  muscle:      (root, params) => renderMuscle(root, params),
+  muscleMapping: (root, params) => renderMuscleMapping(root, params),
+  settings:    (root, params) => renderSettings(root, params),
   stats:       (root, params) => renderStats(root, params)
 };
 
@@ -63,6 +66,8 @@ document.addEventListener("contextmenu", e => e.preventDefault());
 // ---------- 安卓原生桥接回调 ----------
 // 系统返回键：能返回上一界面就返回，否则由原生退出
 window.__androidBack = function () {
+  const update = document.querySelector('.update-sheet[data-update-open="true"] #upLater');
+  if (update) { update.click(); return true; }
   const stack = appRoot.__stack || [];
   if (stack.length > 1) { back(); return true; }
   return false;
@@ -72,6 +77,8 @@ window.__androidBack = function () {
 window.__importBackupJson = function (text) {
   const ok = applyImportedJSON(text);
   if (ok) {
+    applyAppTheme();
+    journalDate = null;
     haptic("save");
     toast("导入成功");
     navigate("records", null, { replace: true, resetStack: true });
@@ -82,4 +89,5 @@ window.__importBackupJson = function (text) {
 };
 
 // 启动：记录页是首页
+applyAppTheme();
 navigate("records", null, { resetStack: true });

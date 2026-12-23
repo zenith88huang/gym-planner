@@ -30,7 +30,7 @@ for (const p of PARTS) for (const [n, py] of PRESETS[p]) {
 ok(pyBad.length === 0, "拼音长度不匹配: " + pyBad.slice(0,5).join(","));
 
 // 3. 训练日预设
-ok(DAY_PRESETS.length === 3, "训练日预设数量错误");
+ok(DAY_PRESETS.length === 4 && DAY_PRESETS[3].key === "support", "训练日预设应含补强");
 ok(DAY_PRESETS[0].parts.join(",") === "胸,肩,肱三,腹", "推日部位错误: " + DAY_PRESETS[0].parts.join(","));
 ok(DAY_PRESETS[1].parts.join(",") === "背,肱二,腹", "拉日部位错误");
 ok(DAY_PRESETS[2].parts.join(",") === "腿,腹", "腿日部位错误");
@@ -547,7 +547,7 @@ ok(raw.version === 4, "持久化版本错误");
 
 // 23. 应用更新：版本比较 / release 解析 / 当前版本读取
 {
-  ok(APP_VERSION === "4.8.0" && APP_VERSION_CODE === 17, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+  ok(APP_VERSION === "5.0.0" && APP_VERSION_CODE === 18, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
   ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
   ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
   ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");
@@ -581,6 +581,37 @@ ok(raw.version === 4, "持久化版本错误");
   ok(currentAppVersion() === "4.7.1-alpha", "有桥时应读原生版本: " + currentAppVersion());
   delete global.window;
   delete global.AndroidBridge;
+}
+
+// 器械补录只影响原始条目，训练预填只读同机同单位且不读取补录日期之后的组。
+{
+  const original = state;
+  const equipmentId = EQUIPMENT.machineLateralRaiseGrip.id;
+  const exercise = { id: "raise", name: "器械侧平举", part: "肩", unit: "片" };
+  const legacy = { id: "legacy-entry", exerciseId: exercise.id, name: exercise.name, part: exercise.part, unit: "片",
+    sets: [{ setNo: 1, weight: 2, reps: 11, rir: 0, done: true }] };
+  const other = { ...legacy, id: "other-entry", sets: [{ setNo: 1, weight: 4, reps: 14, done: true }] };
+  state = normalizeState({ exercises: [exercise], logs: [
+    { id: "other-session", date: "2026-12-23", openedAt: 20, entries: [other] },
+    { id: "legacy-session", date: "2026-12-23", openedAt: 10, entries: [legacy] }
+  ] });
+  ok(equipmentHistory(exercise, equipmentId).length === 0, "旧记录的器械不能自动推定");
+  const before = JSON.stringify(legacy.sets);
+  ok(!setRecordedEquipment("legacy-session", "other-entry", equipmentId) &&
+    !setRecordedEquipment("legacy-session", legacy.id, "unknown"), "拒绝跨场次条目和未绑定器械");
+  ok(setRecordedEquipment("legacy-session", legacy.id, equipmentId), "应能补选本场次器械");
+  ok(JSON.stringify(legacy.sets) === before && !other.equipmentId && legacy.unit === "片", "补选不得改组、单位或同日另一场");
+  const draft = createDraft(["肩"], "2026-12-24");
+  const entry = draft.entries[0];
+  ok(entry.equipmentId === equipmentId && entry.sets[0].reps === 11 && entry.sets[0].weight === 2 && !entry.sets[0].done, "单台器械预选并使用同机组模板");
+  ok(entryFromHistory(exercise, "2026-12-22").sets[0].reps === 0 &&
+    entryFromHistory({ ...exercise, unit: "kg" }, "2026-12-24").sets[0].weight === 0, "不可预填未来记录或不同单位");
+  activateDraftEntry(draft, entry.id);
+  entry.sets[0].done = true;
+  ok(finalizeDraft(draft).entries[0].equipmentId === equipmentId, "训练完成时保留器械标识");
+  ok(normalizeState(JSON.parse(JSON.stringify(state))).logs[1].entries[0].equipmentId === equipmentId, "备份往返应保留器械绑定");
+  ok(setRecordedEquipment("legacy-session", legacy.id, null) && !equipmentHistory(exercise, equipmentId).length, "清除关联后退出同机历史");
+  state = original;
 }
 
 console.log("\n结果: " + pass + " 通过, " + fail + " 失败");

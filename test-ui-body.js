@@ -3,6 +3,12 @@ function cur(sel) { const s = currentScreen(); return s && s.querySelector(sel);
 function curAll(sel) { const s = currentScreen(); return s ? Array.from(s.querySelectorAll(sel)) : []; }
 function lastEl(sel) { const l = document.querySelectorAll(sel); return l.length ? l[l.length - 1] : null; }
 function tapTab(name) {
+  if (name === "plan") {
+    switchTab("records");
+    cur("#rGear").click();
+    cur("#settingsLibrary").click();
+    return;
+  }
   const t = curAll(".tab-item").find(x => x.dataset.tab === name);
   if (!t) {
     const s = currentScreen();
@@ -61,7 +67,7 @@ tapTab("records");
 cur("#startBtn").click();
 ok(!!cur("#pickDate"), "缺少日期选择");
 ok(cur("#pickDate").value === TODAY, "日期默认应为今天: " + cur("#pickDate").value);
-ok(curAll(".day-btn").length === 3, "应有推/拉/腿三个训练日");
+ok(curAll(".day-btn").length === 4 && /补强/.test(curAll(".day-btn")[3].textContent), "应有推/拉/腿/补强训练日");
 ok(/推/.test(curAll(".day-btn")[0].textContent) && /拉/.test(curAll(".day-btn")[1].textContent) && /腿/.test(curAll(".day-btn")[2].textContent), "训练日名称错误");
 ok(curAll(".part-chip").length === 7, "自定义部位应列出全部 7 个部位");
 ok(curAll(".part-chip.on").map(c => c.dataset.p).join(",") === "肩,肱二,肱三,腹",
@@ -163,14 +169,17 @@ ok(state.logs[0].parts.join(",") === "胸", "标题应只保留实际练过的�
 ok(typeof state.logs[0].durationMin === "number" && state.logs[0].durationMin >= 1, "未记录训练时长: " + state.logs[0].durationMin);
 ok(state.logs[0].durationMin <= 300, "时长未封顶: " + state.logs[0].durationMin);
 
-// 13. 记录卡：动作名独占一行 + 容量在行尾 + 表格明细
+// 13. 记录摘要展开一步即可看表格明细
 cur("#sumDone").click();
 ok(!!cur("#recList"), "未返回记录页");
-const card0 = curAll(".log-card")[0];
-ok(!!card0.querySelector(".la-tbl"), "记录卡未用表格展示");
+const quickCard = curAll(".log-card")[0];
+ok(!quickCard.querySelector(".la-tbl") && /杠铃卧推.*1 组/.test(quickCard.textContent), "记录首页应压缩成组数摘要");
+quickCard.querySelector(".lc-open").click();
+const card0 = cur(".day-view");
+ok(!!card0.querySelector(".la-tbl"), "当天详情未显示完整组表");
 ok(!!card0.querySelector(".la-name"), "动作名未单独成行");
 ok(/480 kg/.test(card0.querySelector(".la-vol").textContent), "动作行尾未显示本次总容量: " + card0.querySelector(".la-vol").textContent);
-ok(/11月20日/.test(card0.textContent), "卡片未显示日期");
+ok(/11月20日/.test(currentScreen().textContent), "详情未显示日期");
 ok(/分钟/.test(card0.textContent), "卡片未显示训练时长");
 ok(card0.querySelectorAll(".la-tbl td").length === 3, "1 组数据应有 3 个单元格（重量/次数/RIR）: " + card0.querySelectorAll(".la-tbl td").length);
 const tblRows = Array.from(card0.querySelectorAll(".la-tbl tr"));
@@ -179,6 +188,7 @@ ok(/次/.test(tblRows[2].textContent), "缺次数行");
 ok(/RIR/.test(tblRows[3] ? tblRows[3].textContent : ""), "记录过 RIR 应显示 RIR 行");
 ok(card0.querySelector(".la-tbl td").textContent === "40", "重量数值错误");
 ok(card0.querySelector(".lc-rows") === null, "旧的一行四列布局应已移除");
+back();
 
 // 14. 勾选 + 复制（文本要带 RIR 与本次时长）
 curAll(".lc-check")[0].click();
@@ -299,8 +309,14 @@ ok(!!log172 && log172.entries.map(e => e.name).join(",") === "杠铃弯举,杠�
 cur("#sumDone").click();
 const card172 = cur('.log-wrap[data-id="2026-11-21"]');
 ok(!!card172, "找不到 11月21日 的记录卡");
-ok(card172 && Array.from(card172.querySelectorAll(".la-name")).map(n => n.textContent).join(",") === "杠铃弯举,杠铃卧推",
-  "记录卡动作顺序应等于双击顺序: " + (card172 ? Array.from(card172.querySelectorAll(".la-name")).map(n => n.textContent).join(",") : ""));
+const order172 = card172.querySelector(".journal-session span").textContent;
+ok(order172.indexOf("杠铃弯举") >= 0 && order172.indexOf("杠铃弯举") < order172.indexOf("杠铃卧推"), "摘要动作顺序应等于双击顺序");
+card172.querySelector(".lc-open").click();
+ok(curAll(".day-action .la-name").map(n => n.textContent).join(",") === "杠铃弯举,杠铃卧推", "详情动作应保持顺序");
+const rails172 = curAll(".day-rail");
+rails172[0].value = "2";
+rails172[0].dispatchEvent(new window.Event("input", { bubbles: true }));
+ok(rails172[1].value === "2" && /杠铃卧推/.test(cur("#dayJumpTitle").textContent), "左右定位条应同步动作");
 const tx172 = buildLogsText([log172]);
 ok(tx172.indexOf("杠铃弯举") >= 0 && tx172.indexOf("杠铃弯举") < tx172.indexOf("杠铃卧推"),
   "复制文本动作顺序应等于双击顺序:\n" + tx172);
@@ -391,12 +407,10 @@ ok(/还没有训练记录/.test(currentScreen().textContent), "空数据时应�
 back();
 ok(!!cur("#mainList"), "从统计页返回失败");
 
-// 24. 记录页日历入口 + 日历 年/月/周/日 视图
+// 24. 首页日历年/月/周与当天记录联动
 tapTab("records");
-ok(!!cur("#rCal"), "记录页缺少日历按钮");
-cur("#rCal").click();
-ok(!!cur("#calTabs"), "未进入日历页");
-ok(curAll(".ct").map(t => t.textContent).join("") === "年月周日", "日历视图切换应含 年/月/周/日");
+ok(!!cur("#rCal") && !!cur("#calTabs"), "记录首页应直接提供日历");
+ok(curAll(".ct").map(t => t.textContent).join("") === "年月周", "日历视图切换应含 年/月/周");
 ok(curAll(".cal-day").length >= 28, "月视图日期格数量不足: " + curAll(".cal-day").length);
 ok(curAll(".cal-day.has").length === 0, "空数据不应有标记");
 
@@ -408,19 +422,17 @@ state.logs = [
       sets: [{ setNo: 1, weight: 20, reps: 10, rir: 1, done: true }] }] }
 ];
 curAll(".ct").find(t => t.dataset.v === "week").click();
-ok(curAll(".cw-row").length === 7, "周视图应有 7 行: " + curAll(".cw-row").length);
-ok(curAll(".cw-row").some(r => r.classList.contains("today")), "周视图未标出今天");
-ok(/1 个动作 · 1 组/.test(currentScreen().textContent), "周视图未显示当天概要");
+ok(curAll(".journal-week .cal-day").length === 7, "周视图应有 7 个日期");
+ok(!!cur('.journal-week [data-date="' + TODAY + '"].has'), "周视图未标出今天的训练");
 curAll(".ct").find(t => t.dataset.v === "year").click();
 ok(curAll(".yr-cell").length === 12, "年视图应有 12 个月: " + curAll(".yr-cell").length);
 ok(curAll(".yr-mini i.on").length === 1, "年视图应标出 1 个训练日: " + curAll(".yr-mini i.on").length);
-curAll(".ct").find(t => t.dataset.v === "day").click();
-ok(!!cur(".day-view"), "日视图应显示当天记录卡");
-ok(/哑铃弯举/.test(currentScreen().textContent) && /RIR/.test(currentScreen().textContent), "日视图缺少记录内容");
 curAll(".ct").find(t => t.dataset.v === "month").click();
 ok(curAll(".cal-day.has").length === 1, "月视图应标出 1 天: " + curAll(".cal-day.has").length);
 curAll(".cal-day.has")[0].click();
-ok(!!cur(".day-view") && /1 个动作 · 1 组/.test(currentScreen().textContent), "未进入日期详情或缺少汇总");
+ok(!!cur("#recList") && /哑铃弯举/.test(cur("#recordEntries").textContent), "点日期应更新首页摘要");
+cur(".lc-open").click();
+ok(!!cur(".day-view") && /RIR/.test(currentScreen().textContent), "展开日期应有完整明细");
 back();
 ok(!!cur("#calBody"), "从日期详情返回日历失败");
 ok(curAll(".cal-day.has").length === 1, "返回日历后应保留月视图与标记");
@@ -429,8 +441,8 @@ curAll(".yr-cell")[0].click();
 ok(!!cur(".cal-grid"), "点年份里的月份应切到月视图");
 cur("#calToday").click();
 ok(!!cur(".cal-day.today"), "今天按钮应回到本月");
-back();
-ok(!!cur("#recList"), "从日历返回记录页失败");
+cur("#rCal").click();
+ok(!!cur("#recList") && journalDate === null, "日历快捷按钮应回到最近记录");
 
 // 25. 统计视图（有数据）
 tapTab("plan");
@@ -493,10 +505,9 @@ const backupState = JSON.parse(backupCalls[0].json);
 ok(backupState.logs.length === state.logs.length && backupState.draft === null, "自动备份内容应为保存后的最新状态");
 cur("#sumDone").click();
 cur("#rGear").click();
-ok(!!lastEl(".sheet"), "备份弹层未打开");
-const sheetTxt = lastEl(".sheet").textContent;
-ok(/自动备份/.test(sheetTxt) && /2026-12-18 14:35/.test(sheetTxt), "备份弹层未显示自动备份说明/上次时间: " + sheetTxt);
-lastEl(".sheet-mask").click();
+ok(!!cur("#settingsBackup") && !!cur("#settingsRestore"), "设置应有备份与恢复入口");
+const backupText = currentScreen().textContent;
+ok(/自动备份/.test(backupText) && /2026-12-18 14:35/.test(backupText), "设置应显示自动备份说明/上次时间");
 window.AndroidBridge = undefined;
 
 // 29. 检查更新：备份弹层入口 → 更新弹层 → 点「立即更新」调用原生下载安装
@@ -512,10 +523,8 @@ window.AndroidBridge = {
   },
   downloadAndInstall: function (url, name, ver) { upCalls.push({ type: "install", url: url, name: name, ver: ver }); }
 };
-cur("#rGear").click();
-const gearSheet = lastEl(".sheet");
-ok(/检查更新/.test(gearSheet.textContent) && /当前 v4\.7\.1/.test(gearSheet.textContent), "备份弹层应有检查更新入口与当前版本: " + gearSheet.textContent.slice(0, 80));
-gearSheet.querySelector("#shUpdate").click();
+ok(/检查更新/.test(cur("#settingsCheckUpdate").textContent), "设置应有检查更新入口");
+cur("#settingsCheckUpdate").click();
 const upSheet = lastEl(".sheet");
 ok(!!upSheet && upSheet.classList.contains("update-sheet"), "有新版本时应弹出更新弹层");
 ok(/v4\.8\.0/.test(upSheet.textContent) && /新功能：应用内检查更新/.test(upSheet.textContent), "更新弹层应显示版本号与说明: " + upSheet.textContent);
@@ -531,14 +540,12 @@ ok(!!instCall && instCall.url === "https://github.com/zenith88huang/gym-planner/
 
 // 已是最新 → toast
 window.AndroidBridge.latestReleaseJson = function () { return JSON.stringify({ tag_name: "v4.7.1-alpha", assets: [] }); };
-cur("#rGear").click();
-lastEl(".sheet").querySelector("#shUpdate").click();
+cur("#settingsCheckUpdate").click();
 ok(/已是最新版本 v4\.7\.1/.test(document.getElementById("toast").textContent), "同版本应提示已是最新: " + document.getElementById("toast").textContent);
 
 // 检查失败 → toast
 window.AndroidBridge.latestReleaseJson = function () { return ""; };
-cur("#rGear").click();
-lastEl(".sheet").querySelector("#shUpdate").click();
+cur("#settingsCheckUpdate").click();
 ok(/检查更新失败/.test(document.getElementById("toast").textContent), "检查失败应提示: " + document.getElementById("toast").textContent);
 
 // 网页预览：无原生桥时按钮为「打开发布页」；fetch 分支会发起请求
@@ -554,6 +561,45 @@ ok(webFetchUrl === releaseApiUrl(), "网页预览应走 fetch 请求 latest rele
 ok(updateChecking === true, "fetch 检查中应置忙，避免重复请求");
 updateChecking = false;
 window.fetch = undefined;
+
+// 从原版首页进入当天补选，再训练记录并返回动作详情查看同机历史。
+{
+  const original = state;
+  const equipmentId = EQUIPMENT.machineLateralRaiseGrip.id;
+  const exercise = { id: "raise", name: "器械侧平举", part: "肩", order: 1, unit: "片" };
+  const oldEntry = { id: "old-raise", exerciseId: exercise.id, name: exercise.name, part: exercise.part, unit: "片",
+    sets: [{ setNo: 1, weight: 2, reps: 11, rir: 0, done: true }] };
+  state = normalizeState({ exercises: [exercise], logs: [
+    { id: "old-session", date: "2026-12-23", startAt: 1, parts: ["肩"], entries: [oldEntry] }
+  ] });
+  navigate("records", null, { replace: true, resetStack: true });
+  cur(".lc-open").click();
+  ok(cur(".record-equipment").value === "", "旧动作器械初始应为空");
+  change(cur(".record-equipment"), equipmentId);
+  ok(oldEntry.equipmentId === equipmentId && oldEntry.sets[0].rir === 0, "当天详情应保存历史器械并保留组数据");
+  state.draft = createDraft(["肩"], "2026-12-24");
+  navigate("session", null, { replace: true });
+  activateRow(0);
+  ok(cur(".draft-equipment").value === equipmentId && /2 片 × 11/.test(cur(".equipment-history-hint").textContent), "训练中应显示同机上次数据");
+  cur(".set-row").click();
+  cur('.rep-chip[data-rep="10"]').click();
+  finishSession(currentScreen());
+  ok(state.logs.find(log => log.date === "2026-12-24").entries[0].equipmentId === equipmentId, "从训练页保存器械记录");
+  navigate("exDetail", { id: exercise.id }, { replace: true });
+  ok(curAll(".equipment-history .hist-day").length === 2 && /10/.test(cur(".equipment-history").textContent), "同机历史显示新记录和补选的旧记录");
+  const shoulder = reviewWeekStats("2026-12-24").muscles;
+  ok(shoulder["deltoid-side"].direct === 2 && shoulder.deltoid.direct === 2, "同周原始组应计入中束并在父肌群去重");
+  navigate("review", { week: "2026-12-24" }, { replace: true });
+  ok(curAll('[data-review-muscle="deltoid-side"]').length > 0, "复盘应能打开肩中束");
+  cur('[data-review-muscle="deltoid-side"]').click();
+  ok(!!cur(".review-relief image") && curAll("[data-review-date]").length === 2, "细分肌群应显示形态与组数来源");
+  navigate("settings", null, { replace: true });
+  cur('[data-mode="light"]').click();
+  cur('[data-palette="clay"]').click();
+  ok(atlasSettings().palette === "clay" && document.documentElement.style.getPropertyValue("--muscle-accent") === "#934835", "主题应同步换肌肉高亮色");
+  state = original;
+  saveState();
+}
 
 console.log("\nUI 测试结果: " + pass + " 通过, " + fail + " 失败");
 if (fail) throw new Error("ui tests failed");
