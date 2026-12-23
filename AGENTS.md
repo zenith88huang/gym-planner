@@ -16,7 +16,7 @@
 5. **单位 `kg / lbs / 片` 切换只换标签、不换算数值**，且全局生效（历史记录、草稿、summary、PR 同步重算）；`片` 不折算 kg，容量记「片次」。
 6. **按天归并**：记录页一卡一天、复制文本一天一段、动作历史一天一块；同一天多次训练的同名动作组成拼接（顺序用 `openedAt`，别用 `startAt`——补录都锚在 12:00 会撞）。
 7. **界面文案简洁、纯事实**：不要加「你应该…」「建议…」；无记录时写「暂无 / 还没有记录」。
-8. **保护用户已认可的交互价值**。保留独立候选区、左滑退回、长按纠序、5–15 次数预设和行内编辑。v5.1 的方案以 `docs/v5.1/README.md` 及链接设计锚点为准。
+8. **保护用户已认可的交互价值**。保留独立候选区、左滑退回、长按纠序、5–15 次数预设和行内编辑。v5.2 执行以 `docs/v5.2/README.md` 为准（其中 `REQUIREMENTS_CHECKLIST §9` 是用户裁决后的合并验收）；v5.1 文档是只读基线。
 9. 改动必须过测试：`node test.js`（数据层）+ `node test-ui.js`（jsdom 界面）。新功能同时补断言。
 
 ## 2. 目录与职责
@@ -24,6 +24,7 @@
 | 文件 | 职责 |
 |---|---|
 | `data.js` | **版本常量 `APP_VERSION` / `APP_VERSION_CODE`**、`APP_REPO`、`PARTS`、`DAY_PRESETS`、`CUSTOM_DEFAULT_PARTS`、`PRESETS` 词库、`UNITS` 等 |
+| `atlas.js` | v5.2 视觉资产映射：12 月度素描、正/背全身浮雕、10 局部浮雕、叶级 mask 与主题高亮路径；由 `index.html` 在 `screens.js` 前加载 |
 | `store.js` | 状态与纯逻辑：`defaultState/normalizeState/loadState/saveState`、草稿与记录、单位、按天归并、统计、PR、自动备份、版本比较 |
 | `screens.js` | 记录首页及日历、训练、日期详情、动作详情、统计、更新确认弹层 |
 | `settings.js` | 主题、备份恢复、手动更新入口、首页更新提示 |
@@ -55,7 +56,10 @@ summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
 - `draft.entries` 包含候选和已加入的动作。按 `draft.activeIds` 确定录入区及保存顺序。
 - `finalizeDraft(draft)`：**按 `activeIds` 顺序**取 entries（旧草稿没有 `activeIds` 才按库顺序），丢掉未完成的组与没激活的动作；部位自检只保留有记录的部位；时长 = `openedAt → endAt`，封顶 `DURATION_CAP_MIN = 300`。
 - 关键函数：`createDraft(parts, date)`、`activateDraftEntry/deactivateDraftEntry/reorderActiveEntries`、`addSetToEntry/removeSetFromEntry`、`poolItemsOf(draft)`（候选池按上次训练排序，同次训练按记录里的训练顺序）、`groupLogsByDate/mergeDayEntries/dayStats`、`recalcPRs()`（按 `date` 从旧到新整表重算）、`setExerciseUnit`、`autoBackup()`、`buildLogsText()`。
-- 激活/编辑/保存统一走 `saveState()`；结束训练在 `finishSession()`：`finalizeDraft → state.logs.unshift → sort(startAt desc) → recalcPRs → saveState → autoBackup → summary`。
+- 激活/编辑/保存统一走 `saveState()`；训练页每个写入口用 `renderSessionBody` 内的 `saveDraft()` 在上次成功落盘上做回滚；结束训练在 `finishSession()`：`finalizeDraft → state.logs.unshift → sort(logDate desc, openedAt desc) → recalcPRs → saveState → autoBackup → summary`。
+- **v5.2 数据口径**：同名即同动作（trim 后）；PR key = 动作名 + equipmentId(空也算) + 单位，同机同单位才比；`lastEntryFor` 按同单位过滤；未标器械独立成组；补选器械/改单位后重算 PR；同日多场按 `openedAt`（不是 `startAt`）。改这些规则必须跑 `test.js` 的 W1 组。
+- **v5.2 资产/高亮**：`assets/v5.2/` 为内容图与 masks；高亮不能烤进底图——用 `atlas.js` 的 `V52_FRONT_MASKS/V52_BACK_MASKS` 或 `local-*` masks，在 CSS 以 `var(--accent)` + `mix-blend-mode: color` 叠色（`review.css` 的 `.atlas-tint` / `.review-relief-tint`）；换主题时高亮自动跟随。新增图片要同步 `atlas.js`、`assets/v5.2/asset-manifest.json`、`assets.sha256`。
+- **v5.2 新界面**：日详情左局部肌图 + 右器械纯图位（`equipmentPickHTML/openEquipmentSheet`，不可见器械名）；动作库卡片为肌肉缩略图 + 名称 + 部位/肌群；年视图为 12 行年索引 ledger；周覆盖正/背浮雕+叶级 mask；归属页为主练/协同两区块。
 
 ## 4. 检查更新（v4.8.0 起）
 
@@ -120,7 +124,7 @@ curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/rel
 
 ## 7. 测试约定
 
-- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线：**数据层 202 项 + 界面 210 项**。
+- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.2.0）：**数据层 249 项 + 界面 253 项**。
 - 界面测试是**同步**执行：测同步路径的功能（如检查更新的原生桥分支）用 `window.AndroidBridge = {...}` stub + 直接 `.click()`；异步路径（`fetch`）在测试末尾只断言请求已发出，完整异步流程用临时探针验证后删除。
 - 新增界面测试如果会往 `state.logs` 里塞记录，**测完要清理**再继续后面的断言（后面的用例按记录条数写死了）。
 - `window.AndroidBridge = undefined` 可以模拟「网页预览 / 没有原生桥」。

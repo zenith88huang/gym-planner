@@ -4,7 +4,7 @@
 
 - 纯前端（原生 JS + CSS，无框架、无后端、无外部依赖），数据存本机 `localStorage` / 原生桥接
 - Android 壳为单 Activity WebView，使用 PowerShell 或 Bash 直接构建 APK。
-- 当前版本 **v5.1.0**（versionCode 19）。[下载 APK](https://github.com/zenith88huang/gym-planner/releases/latest)
+- 当前版本 **v5.2.0**（versionCode 20）。[下载 APK](https://github.com/zenith88huang/gym-planner/releases/latest)
 - 旧版 GymPlanner 可通过应用内更新覆盖安装，沿用原应用 ID 和签名。
 
 ## 界面一览
@@ -13,7 +13,7 @@
   <tr>
     <td align="center"><img src="docs/guide/img/01-records.jpg" width="190"><br><sub>训练记录（首页）</sub></td>
     <td align="center"><img src="docs/guide/img/04-picker-push.jpg" width="190"><br><sub>开始训练：日期 + 推/拉/腿</sub></td>
-    <td align="center"><img src="docs/guide/img/06-session-one.jpg" width="190"><br><sub>双击候选动作加入本次训练</sub></td>
+    <td align="center"><img src="docs/guide/img/06-session-one.jpg" width="190"><br><sub>单击候选动作加入本次训练</sub></td>
     <td align="center"><img src="docs/guide/img/10-session-rep12.jpg" width="190"><br><sub>次数 5–15 预设，选了就记下</sub></td>
   </tr>
   <tr>
@@ -25,6 +25,8 @@
 </table>
 
 > 这些截图记录 v4.6 的操作。v5.1 的设计规则与验收场景见 [设计文档](docs/v5.1/README.md)。
+>
+> **v5.2.0 更新**：月度题图换成 12 张不同肌肉/动作的素描；周覆盖/肌群归属/肌群详情改用拟真浮雕 + 按主题色叠加的叶级蒙版；日详情加入左局部肌图、右器械大图；动作库改为肌肉缩略卡；新增纯图器械选择、年索引、同动作名称统一、同机同单位 PR 与更完整的写失败回滚。验收记录见 [docs/v5.2/README.md](docs/v5.2/README.md)。
 
 ## 功能概览
 
@@ -37,8 +39,11 @@
   - 点动作名可进动作详情（单位 / 历史最大容量 / 容量趋势 / 历史记录）
 - **单位**：`kg` / `lbs` / `片`，切换全局生效（历史记录同步重算）
 - **动作详情**：改单位、历史最大容量、容量趋势折线（横轴为次数，每个点标重量）、按天历史记录
-- **器械**支持抓手版侧平举机、旧记录补选和同机历史。器械轮廓图随主题变化。旧记录无器械关联时保留为未记录。
-- **复盘**可编辑肌群周目标，查看主目标与协同组数、来源场次、旧版累计统计和动作趋势。肩中束局部图随主题切换高亮颜色。
+- **器械**支持抓手版侧平举机、旧记录补选和同机历史。界面上以纯器械图选择（无可见器械名）；无记录留中性空框；旧记录无器械关联时保留为未记录。
+- **复盘**可编辑肌群周目标，查看主目标与协同组数、来源场次与统计（动作趋势已移除）；周覆盖使用正/背全身拟真浮雕 + 叶级蒙版，高亮随主题 accent 变；每个训练部位详情有局部浮雕。
+- **月度题图**：1–12 月各一张不同的局部解剖素描；12 月为已认可的肩背图。
+- **动作库**：卡片显示局部肌肉缩略图 + 部位/肌群 + 动作名，不再把历史最大容量/日期/组串塞进列表。
+- **数据规则**：同名即同一动作；PR 只比同机同单位；未标器械独立成组；补选器械/单位会重算 PR；同日按 openedAt 排序。
 - **自动备份**：结束训练后静默写一份 JSON 到手机 `Download/GymPlanner备份/`（保留最近 7 份）
 - **PR**：整表重算（删除记录 / 改单位 / 导入后都会重算）
 - **设置**包含六套配色、亮暗模式、备份与恢复、检查更新。首页更新提示可关闭或稍后处理，点「立即更新」后进入 Android 安装确认。
@@ -48,13 +53,15 @@
 ```
 index.html            入口（WebView 直接加载）
 data.js               版本常量、部位、预设动作词库、训练日预设
+atlas.js              v5.2 月度素描/全身浮雕/局部浮雕/蒙版映射（主题高亮用）
 store.js              数据模型 v4、草稿/记录、单位、按天归并、统计、PR、自动备份、版本比较
 screens.js            各界面渲染（记录 / 训练 / 汇总 / 详情 / 日历 / 统计 / 检查更新 …）
 review.js / review.css        周目标、肌群归属、形态图与组数来源
 settings.js / settings.css    主题、备份恢复和更新入口
 interactions.js       长按拖拽、左滑、边缘堆叠等手势
 ui.js / main.js       基础组件、图标、路由
-styles.css            深色玻璃拟态样式
+styles.css            主题 token、年鉴纸面与内页样式
+assets/v5.2/          v5.2 资产：12 张月度素描、2 张全身浮雕、10 张局部浮雕、masks/、manifest
 test.js / test-body.js        数据层测试
 test-ui.js / test-ui-body.js  界面集成测试（jsdom）
 android/
@@ -103,5 +110,6 @@ bash build-apk.sh
 
 - 工程说明（架构 / 约定 / 发版 / 踩坑）：[AGENTS.md](AGENTS.md)
 - v4 记录逻辑设计稿：[docs/design-v4-weight-free-log.md](docs/design-v4-weight-free-log.md)
+- v5.2 反馈/修复/资产记录：[docs/v5.2/README.md](docs/v5.2/README.md)
 - 演示视频工程：[docs/video/README.md](docs/video/README.md)
 - 使用指南：[docs/guide/README.md](docs/guide/README.md)

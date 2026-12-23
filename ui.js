@@ -36,7 +36,7 @@ const ICONS = {
 
 function swipeActionHTML(label, icon, danger = false) {
   return '<button type="button" class="ex-delete' + (danger ? ' danger' : '') +
-    '" aria-hidden="true" tabindex="-1">' + icon + '<span>' + label + '</span></button>';
+    '" aria-label="' + esc(label) + '" aria-hidden="true" tabindex="-1">' + icon + '</button>';
 }
 
 // ---------- 屏幕级计时器（切界面时自动清理） ----------
@@ -80,6 +80,11 @@ function toast(msg) {
   el.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+}
+function hideToast() {
+  clearTimeout(toastTimer);
+  const el = document.getElementById("toast");
+  if (el) el.classList.remove("show");
 }
 
 // ---------- DOM 辅助 ----------

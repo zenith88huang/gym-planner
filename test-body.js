@@ -547,7 +547,7 @@ ok(raw.version === 4, "持久化版本错误");
 
 // 23. 应用更新：版本比较 / release 解析 / 当前版本读取
 {
-  ok(APP_VERSION === "5.1.0" && APP_VERSION_CODE === 19, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+ok(APP_VERSION === "5.2.0" && APP_VERSION_CODE === 20, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
   ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
   ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
   ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");
@@ -596,11 +596,13 @@ ok(raw.version === 4, "持久化版本错误");
     { id: "legacy-session", date: "2026-12-23", openedAt: 10, entries: [legacy] }
   ] });
   ok(equipmentHistory(exercise, equipmentId).length === 0, "旧记录的器械不能自动推定");
-  const before = JSON.stringify(legacy.sets);
+  const setsCore = sets => JSON.stringify((sets || []).map(s => [s.weight, s.reps, s.rir, s.done, s.skipped]));
+  const before = setsCore(legacy.sets);
   ok(!setRecordedEquipment("legacy-session", "other-entry", equipmentId) &&
     !setRecordedEquipment("legacy-session", legacy.id, "unknown"), "拒绝跨场次条目和未绑定器械");
   ok(setRecordedEquipment("legacy-session", legacy.id, equipmentId), "应能补选本场次器械");
-  ok(JSON.stringify(legacy.sets) === before && !other.equipmentId && legacy.unit === "片", "补选不得改组、单位或同日另一场");
+  // PR 标记（s.pr / s.prWeight）按 D1 会在改归属后重算；这里只要求组值/完成态/单位不变。
+  ok(setsCore(legacy.sets) === before && !other.equipmentId && legacy.unit === "片", "补选不得改组、单位或同日另一场");
   const draft = createDraft(["肩"], "2026-12-24");
   const entry = draft.entries[0];
   ok(entry.equipmentId === equipmentId && entry.sets[0].reps === 11 && entry.sets[0].weight === 2 && !entry.sets[0].done, "单台器械预选并使用同机组模板");
@@ -637,6 +639,226 @@ ok(raw.version === 4, "持久化版本错误");
   state = original;
   if (raw === null) localStorage.removeItem(LS_KEY);
   else localStorage.setItem(LS_KEY, raw);
+}
+
+// W1-A38：同名即同动作（跨 ID / 跨部位 / 首尾空格），同日统计算一个动作。
+{
+  const savedState = state;
+  state = defaultState();
+  const ex = addExercise("胸", "杠铃卧推").ex;
+  ok(addExercise("背", "杠铃卧推").err === "该动作已存在", "A38 同名跨部位应视为同一动作");
+  const opened = Date.now() - 5000;
+  const mkLog = (id, exId, name, weight) => ({
+    id: id, date: "2026-12-01", startAt: new Date("2026-12-01T12:00:00").getTime(), openedAt: opened,
+    parts: ["胸"], entries: [{
+      id: "en-" + id, exerciseId: exId, name: name, part: "胸", unit: "kg",
+      sets: [{ setNo: 1, weight: weight, reps: 9, rir: 1, done: true }]
+    }]
+  });
+  state.logs = [
+    mkLog("a38-log1", "old-id-1", " 杠铃卧推 ", 42),
+    mkLog("a38-log2", "old-id-2", "杠铃卧推", 43)
+  ];
+  ok(matchesExercise(state.logs[0].entries[0], ex.id, ex.name, "胸"), "A38 同名不同 ID/空格应匹配");
+  const en = entryFromHistory(ex, "2026-12-24");
+  ok(en.sets[0].weight === 42 && en.sets[0].reps === 9 && en.sets[0].rir === 1 && !en.sets[0].done, "A38 同名旧记录应作为预填");
+  ok(dayStats(state.logs).exercises === 1, "A38 同日同名不同 ID 应算一个动作");
+  ok(mergeDayEntries(state.logs).length === 1 && mergeDayEntries(state.logs)[0].sets.length === 2, "A38 同日同名不同 ID 应合并");
+  const beforeUnit = state.logs.map(l => l.entries[0].unit);
+  ok(setExerciseUnit(ex.id, "lbs") === 2 && beforeUnit.join(",") !== state.logs.map(l => l.entries[0].unit).join(","), "A38 改单位应覆盖同名异 ID 历史");
+  ok(statsOverview().topExercises.length === 1 && statsOverview().topExercises[0].sets === 2, "A38 统计应按同名合并");
+  state = savedState;
+}
+
+// W1-X01：无同机历史回退动作级同单位（不冒充同机）；有同机时优先。
+{
+  const savedState = state;
+  state = defaultState();
+  const ex = addExercise("肩", "器械侧平举").ex;
+  ex.unit = "片";
+  const eqId = EQUIPMENT.machineLateralRaiseGrip.id;
+  const now = Date.now();
+  const oldLog = (id, date, unit, sets) => ({
+    id: id, date: date, startAt: new Date(date + "T12:00:00").getTime(), openedAt: now - 500000,
+    parts: ["肩"], entries: [{ id: "en-" + id, exerciseId: "old-machine-id", name: "器械侧平举", part: "肩", unit: unit, sets: sets }]
+  });
+  state.logs = [
+    oldLog("x01-legacy", "2026-12-20", "片", [
+      { setNo: 1, weight: 2, reps: 11, rir: 0, done: true },
+      { setNo: 2, weight: 2, reps: 10, rir: 1, done: true },
+      { setNo: 3, weight: 2, reps: 9, rir: 2, done: true }
+    ]),
+    oldLog("x01-kg", "2026-12-19", "kg", [{ setNo: 1, weight: 999, reps: 99, rir: 4, done: true }])
+  ];
+  const draft = createDraft(["肩"], "2026-12-24");
+  const en = draft.entries.find(e => e.exerciseId === ex.id);
+  ok(en.equipmentId === eqId, "X01 单台器械应自动选中");
+  ok(en.sets[0].reps === 11 && en.sets[0].weight === 2 && en.sets[0].rir === 0, "X01 无同机时应回退动作级同单位，而不是空白");
+  ok(equipmentHistory(en, eqId).length === 0, "X01 动作级回退不得冒充同机历史");
+  state.draft = draft;
+  en.sets = en.sets.slice(0, 2);                 // 模拟前两组仍在、第三组被删后再加
+  const added = addSetToEntry(en);
+  ok(added && added.rir === 2, "A36 加组应继承上次同序 RIR: " + (added && added.rir));
+  state.logs.unshift({
+    id: "x01-machine", date: "2026-12-22", startAt: new Date("2026-12-22T12:00:00").getTime(), openedAt: now - 100000,
+    parts: ["肩"], entries: [{ id: "en-x01-machine", exerciseId: ex.id, name: "器械侧平举", part: "肩", unit: "片", equipmentId: eqId,
+      sets: [{ setNo: 1, weight: 3, reps: 8, rir: 2, done: true }] }]
+  });
+  const d2 = createDraft(["肩"], "2026-12-24");
+  const e2 = d2.entries.find(e => e.exerciseId === ex.id);
+  ok(e2.sets.length === 1 && e2.sets[0].weight === 3 && e2.sets[0].reps === 8 && e2.sets[0].rir === 2, "X01 有同机记录时应优先同机同单位");
+  ok(equipmentHistory(e2, eqId).length === 1, "X01 同机历史应可读");
+  state = savedState;
+}
+
+// W1-D1：PR 只比较同机 + 同单位；未标器械空组独立；改器械归属后重算。
+{
+  const savedState = state;
+  state = defaultState();
+  const ex = addExercise("胸", "杠铃卧推").ex;
+  const mkPR = (id, date, unit, equipmentId, weight) => ({
+    id: id, date: date, startAt: new Date(date + "T12:00:00").getTime(), openedAt: new Date(date + "T12:00:00").getTime(),
+    parts: ["胸"], entries: [{ id: "en-" + id, exerciseId: ex.id, name: ex.name, part: "胸", unit: unit, equipmentId: equipmentId,
+      sets: [{ setNo: 1, weight: weight, reps: 8, rir: null, done: true }] }]
+  });
+  state.logs = [
+    mkPR("pr-a", "2026-12-01", "kg", null, 40),
+    mkPR("pr-b", "2026-12-02", "lbs", null, 50),
+    mkPR("pr-c", "2026-12-03", "kg", "m1", 45),
+    mkPR("pr-d", "2026-12-04", "kg", null, 45),
+    mkPR("pr-e", "2026-12-05", "kg", "m1", 46),
+    mkPR("pr-f", "2026-12-06", "lbs", "m1", 50)
+  ];
+  recalcPRs();
+  const pr = id => state.logs.find(l => l.id === id).summary.pr;
+  ok(pr("pr-a") === 0 && pr("pr-b") === 0 && pr("pr-c") === 0, "D1 新器械/新单位只做基线: " + [pr("pr-a"), pr("pr-b"), pr("pr-c")].join("/"));
+  ok(pr("pr-d") === 1, "D1 空器械同 kg 应算 PR: " + pr("pr-d"));
+  ok(pr("pr-e") === 1, "D1 同机同 kg 应算 PR: " + pr("pr-e"));
+  ok(pr("pr-f") === 0, "D1 同机但不同单位不应互比: " + pr("pr-f"));
+  state = savedState;
+
+  // setRecordedEquipment 后应重算 PR（D-05）
+  state = defaultState();
+  const ex2 = addExercise("肩", "器械侧平举").ex;
+  ex2.unit = "片";
+  const eid = EQUIPMENT.machineLateralRaiseGrip.id;
+  const mkP = (id, weight) => ({
+    id: id, date: "2026-12-20", startAt: Date.now() - 300000, openedAt: Date.now() - 300000, parts: ["肩"],
+    entries: [{ id: "en-" + id, exerciseId: ex2.id, name: ex2.name, part: ex2.part, unit: "片",
+      sets: [{ setNo: 1, weight: weight, reps: 10, rir: null, done: true }] }]
+  });
+  state.logs = [mkP("pr-unmarked-1", 4), mkP("pr-unmarked-2", 5)];
+  recalcPRs();
+  ok(state.logs.find(l => l.id === "pr-unmarked-2").summary.pr === 1, "D1 空器械组内同单位应正常比 PR");
+  ok(setRecordedEquipment("pr-unmarked-2", "en-pr-unmarked-2", eid), "D-05 应能把旧记录补选到器械");
+  ok(state.logs.find(l => l.id === "pr-unmarked-2").summary.pr === 0, "D-05 改器械归属后 PR 应整表重算为 0");
+  state = savedState;
+}
+
+// W1-X03：同日多场按 openedAt（不是数组顺序/startAt），不读同日未来。
+{
+  const savedState = state;
+  state = defaultState();
+  const ex = addExercise("胸", "杠铃卧推").ex;
+  const today = fmtDateFull(Date.now());
+  const now = Date.now();
+  const mkDay = (id, opened, weight) => ({
+    id: id, date: today, startAt: new Date(today + "T12:00:00").getTime(), openedAt: opened, parts: ["胸"],
+    entries: [{ id: "en-" + id, exerciseId: ex.id, name: ex.name, part: "胸", unit: "kg",
+      sets: [{ setNo: 1, weight: weight, reps: 8, rir: null, done: true }] }]
+  });
+  state.logs = [mkDay("early", now - 20000, 50), mkDay("late", now - 10000, 55), mkDay("future", now + 60000, 99)];
+  const ref = lastEntryFor(ex.id, ex.name, "胸", today);
+  ok(ref && ref.sets[0].weight === 55, "X03 同日多场应按 openedAt 取更早，并忽略未来: " + (ref && ref.sets[0].weight));
+  const draft = createDraft(["胸"], today);
+  ok(draft.entries[0].sets[0].weight === 55, "X03 预填应读取同日更晚（真实）那场");
+  const dOnly = createDraft(["胸"], today);
+  activateDraftEntry(dOnly, dOnly.entries[0].id);
+  const startedAt = dOnly.openedAt;
+  deactivateDraftEntry(dOnly, dOnly.entries[0].id);
+  ok(startedAt && dOnly.openedAt === null, "X03 全部退回且无确认组应回到未开始");
+  state = savedState;
+}
+
+// W1-D13：v4 坏备份深层校验（缺 draft.parts / log.date / junk set / junk exercise）。
+{
+  const good = {
+    version: 4,
+    exercises: [{ id: "v4ex", part: "胸", name: "杠铃卧推", unit: "kg", order: 0 }],
+    logs: [{
+      id: "v4log", date: "2026-12-01", startAt: new Date("2026-12-01T12:00:00").getTime(), openedAt: Date.now() - 5000,
+      parts: ["胸"], entries: [{ id: "v4en", exerciseId: "v4ex", name: "杠铃卧推", part: "胸", unit: "kg",
+        sets: [{ setNo: 1, weight: 40, reps: 8, rir: null, done: true }] }]
+    }]
+  };
+  let goodOK = false;
+  try { goodOK = !!readBackup(JSON.stringify(good)); } catch (e) {}
+  ok(goodOK, "D-13 合法 v4 备份应被接受");
+  const rejects = [
+    ["draft 缺 parts/date", { ...good, draft: { entries: [] } }],
+    ["log 缺 date 且无 startAt", { ...good, logs: [{ entries: good.logs[0].entries }] }],
+    ["junk exercise", { ...good, exercises: [{}] }],
+    ["junk set", { ...good, logs: [{ ...good.logs[0], entries: [{ ...good.logs[0].entries[0], sets: [{}] }] }] }]
+  ];
+  const savedState = state;
+  for (const [name, sample] of rejects) {
+    let rejected = false;
+    try { readBackup(JSON.stringify(sample)); } catch (e) { rejected = true; }
+    ok(rejected, "D-13 应拒绝: " + name);
+  }
+  const before = JSON.stringify(state);
+  ok(!applyImportedJSON(JSON.stringify(rejects[0][1])) && JSON.stringify(state) === before, "D-13 坏备份不得替换当前状态");
+  state = savedState;
+  const migratedDraft = normalizeState({
+    exercises: [{ id: "old-arm", name: "哑铃弯举", part: "手臂", unit: "kg", order: 0 }], logs: [],
+    draft: { date: "2026-12-24", startedAt: Date.now(), parts: ["手臂"], entries: [
+      { id: "old-en", exerciseId: "old-arm", name: "哑铃弯举", part: "手臂", unit: "kg",
+        sets: [{ setNo: 1, weight: 10, reps: 8, rir: null, done: false }] }
+    ] }
+  });
+  ok(migratedDraft.draft.parts.join(",") === "肱二" && migratedDraft.draft.entries[0].part === "肱二", "D-16 旧臂/手臂草稿应随库迁移");
+}
+
+// W1-D14：写失败应回滚内存并返回失败，不得显示成功/保留半改状态。
+{
+  const savedState = state;
+  const originalSetItem = localStorage.setItem;
+  state = defaultState();
+  const ex = addExercise("胸", "写失败测试").ex;
+  state.logs = [{
+    id: "d14-log", date: "2026-12-20", startAt: Date.now() - 9000, openedAt: Date.now() - 9000, parts: ["胸"],
+    entries: [{ id: "d14-en", exerciseId: ex.id, name: ex.name, part: "胸", unit: "kg",
+      sets: [{ setNo: 1, weight: 20, reps: 8, rir: null, done: true }] }]
+  }];
+  recalcPRs();
+  const before = JSON.stringify(state);
+  localStorage.setItem = function (key, value) {
+    if (key === LS_KEY) throw new Error("模拟主存写入失败");
+    return originalSetItem.call(this, key, value);
+  };
+  const addResult = addExercise("胸", "写入失败的新动作");
+  ok(addResult.err === "保存失败，请重试" && !state.exercises.some(e => e.name === "写入失败的新动作"),
+    "D-14 新增写失败应回滚并返回失败");
+  ok(setExerciseUnit(ex.id, "lbs", ex.name) < 0 && state.exercises[0].unit === "kg" &&
+    JSON.stringify(state) === before, "D-14 改单位写失败应回滚");
+
+  localStorage.setItem = originalSetItem;
+  state = defaultState();
+  const ex2 = addExercise("肩", "器械侧平举").ex;
+  ex2.unit = "片";
+  state.logs = [{
+    id: "d14-log2", date: "2026-12-20", startAt: Date.now() - 9000, openedAt: Date.now() - 9000, parts: ["肩"],
+    entries: [{ id: "d14-en2", exerciseId: ex2.id, name: ex2.name, part: "肩", unit: "片",
+      sets: [{ setNo: 1, weight: 2, reps: 10, rir: null, done: true }] }]
+  }];
+  localStorage.setItem = function (key, value) {
+    if (key === LS_KEY) throw new Error("模拟主存写入失败");
+    return originalSetItem.call(this, key, value);
+  };
+  ok(!setRecordedEquipment("d14-log2", "d14-en2", EQUIPMENT.machineLateralRaiseGrip.id) &&
+    state.logs[0].entries[0].equipmentId == null, "D-14 补器械写失败应回滚");
+  localStorage.setItem = originalSetItem;
+  state = savedState;
 }
 
 console.log("\n结果: " + pass + " 通过, " + fail + " 失败");

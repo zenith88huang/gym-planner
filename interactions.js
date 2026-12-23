@@ -437,12 +437,16 @@ function attachEdgeStack(list) {
       if (r.height === 0) return;
       let p = 0, isTop = true;
 
-      if (st > 2 && r.top < cRect.top + EDGE && r.bottom > cRect.top) {
-        p = Math.min(1, (cRect.top + EDGE - r.top) / (EDGE + r.height * 0.5));
+      // 到顶/到底时用 24px 的渐隐窗口把效果连续收为 0；不再用 “st>2 / 距底>2” 的硬开关，
+      // 否则卡片在刚到端点时会瞬间从缩小回弹到原尺寸（UF-07）。
+      if (r.top < cRect.top + EDGE && r.bottom > cRect.top) {
+        const pt = Math.min(1, (cRect.top + EDGE - r.top) / (EDGE + r.height * 0.5));
+        p = pt * Math.min(1, st / 24);
         isTop = true;
       }
-      if (maxScroll - st > 2 && r.bottom > cRect.bottom - EDGE && r.top < cRect.bottom) {
-        const pb = Math.min(1, (r.bottom - (cRect.bottom - EDGE)) / (EDGE + r.height * 0.5));
+      if (r.bottom > cRect.bottom - EDGE && r.top < cRect.bottom) {
+        const pbBase = Math.min(1, (r.bottom - (cRect.bottom - EDGE)) / (EDGE + r.height * 0.5));
+        const pb = pbBase * Math.min(1, Math.max(0, maxScroll - st) / 24);
         if (pb > p) { p = pb; isTop = false; }
       }
 

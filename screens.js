@@ -79,12 +79,23 @@ function renderMainList(scr) {
   }
 
   exs.forEach(ex => {
+    const mapping = reviewExerciseMapping(ex);
+    const muscleId = mapping.primary[0] || "";
+    const muscleName = (muscleId && reviewMuscle(muscleId)) ? reviewMuscle(muscleId).name : ex.part;
+    const thumb = muscleId ? reliefSrcForMuscle(muscleId) : "";
+    const partLine = muscleName && muscleName !== ex.part ? ex.part + " · " + muscleName : ex.part;
     const wrap = el(
       '<div class="ex-card-wrap stack-card" data-id="' + ex.id + '">' +
-        swipeActionHTML("移除", ICONS.trash, true) +
-        '<div class="ex-card glass">' +
-          '<div class="ex-name">' + esc(ex.name) + '</div>' +
-          '<div class="ex-main">' + exStatHTML(ex) + '</div>' +
+        swipeActionHTML("从动作库移除", ICONS.trash, true) +
+        '<div class="ex-card glass ex-card-v52">' +
+          '<span class="ex-thumb">' + (thumb
+            ? '<img src="' + esc(thumb) + '" alt="' + esc(muscleName) + '局部浮雕" loading="lazy">'
+            : '<span class="ex-thumb-empty" aria-hidden="true">' + esc(ex.part.charAt(0)) + '</span>') + '</span>' +
+          '<div class="ex-main ex-main-v52">' +
+            '<div class="ex-name">' + esc(ex.name) + '</div>' +
+            '<div class="ex-part">' + esc(partLine) + '</div>' +
+          '</div>' +
+          '<span class="ex-chevron" aria-hidden="true">›</span>' +
         '</div>' +
       '</div>'
     );
@@ -268,7 +279,7 @@ function bindTabBar(scr) {
 
 function switchTab(tab) {
   if (tab === "training") {
-    navigate(state.draft ? "session" : "startPicker");
+    navigate(state.draft ? "session" : "startPicker", null, { replace: true, resetStack: true, tab: true, motion: "train" });
     return;
   }
   const route = tab === "plan" ? "main" : tab;
@@ -334,6 +345,54 @@ function equipmentSelectHTML(entry, attributes) {
       esc(item.name) + '</option>').join("") + '</select></label>';
 }
 
+// A37：选项只显示器械图；无图留中性空框，不把器械名放到界面上。
+function equipmentPickHTML(entry, attributes, extraClass) {
+  const value = entry.equipmentId || "";
+  const known = equipmentOptions(entry).find(item => item.id === value);
+  const aria = value ? ("器械：" + (known ? known.name : "已记录")) : "选择器械";
+  const art = value ? equipmentArtHTML(value) : "";
+  return '<button type="button" class="equipment-pick' + (value ? " has-art" : "") + (extraClass ? " " + extraClass : "") + '" ' + (attributes || "") +
+    ' aria-label="' + esc(aria) + '">' + (art || '<span class="equipment-empty-frame" aria-hidden="true"></span>') + '</button>';
+}
+
+function openEquipmentSheet(cfg) {
+  const options = cfg.options || [];
+  const current = cfg.current || "";
+  const sheet = el('<div class="sheet glass equipment-sheet" role="dialog" aria-label="选择器械"><div class="sheet-title">选择器械</div>' +
+    '<div class="equipment-choices" role="listbox" aria-label="器械"></div>' +
+    '<div class="equipment-sheet-foot"><button type="button" class="mini-btn" id="eqCancel">取消</button></div></div>');
+  const mask = el('<div class="sheet-mask"></div>');
+  const choices = sheet.querySelector(".equipment-choices");
+  const tile = (id, name) => {
+    const art = id ? equipmentArtHTML(id) : "";
+    return '<button type="button" class="equipment-choice' + (id === current ? " on" : "") + '" data-eq="' + esc(id) +
+      '" role="option" aria-selected="' + (id === current) + '" aria-label="' + esc(name) + '">' +
+      (art || '<span class="equipment-empty-frame" aria-hidden="true"></span>') +
+      (id === current ? '<span class="equipment-choice-check" aria-hidden="true">' + ICONS.check + '</span>' : '') + '</button>';
+  };
+  let html = options.map(item => tile(item.id, item.name)).join("");
+  if (cfg.allowNone !== false) html += tile("", "未记录");
+  choices.innerHTML = html;
+  document.body.appendChild(mask);
+  document.body.appendChild(sheet);
+  requestAnimationFrame(() => { mask.classList.add("show"); sheet.classList.add("show"); });
+  const close = () => {
+    mask.classList.remove("show"); sheet.classList.remove("show");
+    setTimeout(() => { mask.remove(); sheet.remove(); }, 380);
+  };
+  mask.addEventListener("click", close);
+  sheet.querySelector("#eqCancel").addEventListener("click", () => { haptic("tap"); close(); });
+  choices.querySelectorAll(".equipment-choice").forEach(button => {
+    button.addEventListener("click", () => {
+      haptic("select");
+      const picked = button.dataset.eq;
+      close();
+      if (typeof cfg.onPick === "function") cfg.onPick(picked);
+    });
+  });
+  return sheet;
+}
+
 // 同一份几何图随主题换色，无需为每套配色维护一份图片。
 function equipmentArtHTML(equipmentId) {
   if (equipmentId !== EQUIPMENT.machineLateralRaiseGrip.id) return "";
@@ -369,7 +428,7 @@ function dayCardHTML(day) {
   if (stats.times > 1) meta.push(stats.times + " 场");
   const checked = recSel[date] ? " on" : "";
   return '<div class="log-wrap stack-card" data-id="' + date + '">' +
-      swipeActionHTML("删除", ICONS.trash, true) +
+      swipeActionHTML("删除这一天的记录", ICONS.trash, true) +
       '<div class="log-card journal-row">' +
         '<button type="button" class="lc-open" data-date="' + date + '" aria-label="' + date + ' · ' + esc(parts) + ' · ' + stats.sets + ' 组">' +
           '<span class="journal-day"><strong>' + d.getDate() + '</strong><small>' + weekdayName(d.getDay()) + '</small></span>' +
@@ -415,7 +474,8 @@ function renderRecordsBody(scr) {
   const days = groupLogsByDate(logs).filter(day => {
     if (journalDate) return day.date === journalDate;
     if (calView.view === "week") return day.date >= monday && day.date <= sunday;
-    return !calView.date || day.date.startsWith(calView.view === "year" ? sel.slice(0, 4) : sel.slice(0, 7));
+    // 未选具体日期时：列表必须与当前日历周期同源（年/月）；不能“本月日历 + 全量列表”互相矛盾。
+    return day.date.startsWith(calView.view === "year" ? sel.slice(0, 4) : sel.slice(0, 7));
   });
   let html = "";
 
@@ -428,9 +488,13 @@ function renderRecordsBody(scr) {
       '<button type="button" class="mini-btn" id="restartTraining">重新开始</button></div>';
   }
 
-  if (journalDate || calView.date) {
-    html += '<div class="journal-section-title"><span>' + (journalDate ? esc(fmtDateShort(journalDate)) : '') +
-      '</span><button type="button" class="mini-btn" id="rCal">' + (journalDate ? '清除日期筛选' : '回到最近记录') + '</button></div>';
+  if (journalDate) {
+    const jd = parseDateStr(journalDate);
+    const sameWeek = dateStrOf(weekMondayOf(jd)) === dateStrOf(weekMondayOf(new Date()));
+    const backLabel = calView.view === "week" ? (sameWeek ? "回到本周" : "回到该周") :
+      (calView.view === "year" ? "回到" + jd.getFullYear() + "年" : "回到" + (jd.getMonth() + 1) + "月");
+    html += '<div class="journal-section-title"><span>' + esc(fmtDateShort(journalDate)) +
+      '</span><button type="button" class="mini-btn" id="rCal">' + backLabel + '</button></div>';
   }
 
   if (!days.length) {
@@ -448,7 +512,7 @@ function renderRecordsBody(scr) {
   });
 
   list.querySelector("#rCal")?.addEventListener("click", () => {
-    if (!journalDate) calView.date = null;
+    // 只清“某一天”的筛选，保留正在看的月/年/周；一次点击就回到该周期列表。
     journalDate = null;
     renderCalendarBody(scr);
     renderRecordsBody(scr);
@@ -471,7 +535,7 @@ function renderRecordsBody(scr) {
         renderRecordsBody(scr);
         return;
       }
-      navigate("day", { date: btn.dataset.date });
+      navigate("day", { date: btn.dataset.date }, { motion: "detail" });
     });
   });
 
@@ -561,7 +625,8 @@ function renderStartPicker(root, params = {}) {
       '</div>' +
     '</div>' +
     '<div class="pick-foot"><button class="ok-btn" id="pickGo">' +
-      (params.restart ? '替换草稿并开始' : '生成训练清单') + '</button></div>';
+      (params.restart ? '替换草稿并开始' : '生成训练清单') + '</button></div>' +
+    tabBarHTML(params.restart ? "" : "training");
 
   // 默认选中用户常用的自定义组合
   let sel = {};
@@ -630,17 +695,35 @@ function renderStartPicker(root, params = {}) {
       return;
     }
     const previousDraft = state.draft;
-    state.draft = createDraft(parts, date);
-    state.draft.backfill = date !== today;
-    if (!saveState()) {
-      state.draft = previousDraft;
+    const begin = () => {
+      state.draft = createDraft(parts, date);
+      state.draft.backfill = date !== today;
+      if (!saveState()) {
+        state.draft = previousDraft;
+        return;
+      }
+      haptic("save");
+      navigate("session", null, { replace: true, motion: "train" });
+    };
+    // X03：草稿里已有确认组时，“重新开始 / 替换草稿”必须先确认，不能静默丢掉。
+    const previousDone = previousDraft
+      ? (previousDraft.entries || []).reduce((n, en) => n + (en.sets || []).filter(setDone).length, 0)
+      : 0;
+    if (previousDraft && previousDone > 0) {
+      openConfirmSheet({
+        title: "替换当前草稿？",
+        desc: "当前草稿已有 " + previousDone + " 组已确认，重新开始会丢弃它们。",
+        okText: "替换并开始",
+        danger: true,
+        onOk: begin
+      });
       return;
     }
-    haptic("save");
-    navigate("session", null, { replace: true });
+    begin();
   });
 
   paint();
+  bindTabBar(scr);
   root.appendChild(scr);
   return scr;
 }
@@ -696,9 +779,14 @@ function renderSession(root) {
   startScreenTimer(paintClock, 1000);
   scr.querySelector("#sDuration")?.addEventListener("change", event => {
     const value = Number(event.target.value);
+    const previous = d.durationMin;
     d.durationMin = value > 0 ? Math.min(DURATION_CAP_MIN, Math.round(value)) : null;
+    if (!saveState()) {
+      d.durationMin = previous;
+      event.target.value = previous ?? "";
+      return;
+    }
     event.target.value = d.durationMin ?? "";
-    saveState();
   });
 
   scr.querySelector("#sExit").addEventListener("click", () => {
@@ -745,6 +833,17 @@ function renderSessionBody(scr) {
   const draft = state.draft;
   if (!draft) return;
   const list = scr.querySelector("#sessList");
+  // 训练页每个写入口都走这里：写失败就回到上次成功落盘的状态并重绘，避免 ✓/进度停在内存里。
+  let committedDraft = JSON.stringify(state.draft);
+  const saveDraft = () => {
+    if (saveState()) {
+      committedDraft = JSON.stringify(state.draft);
+      return true;
+    }
+    state.draft = committedDraft ? JSON.parse(committedDraft) : null;
+    renderSessionBody(scr);
+    return false;
+  };
   const activeIds = draft.activeIds || [];
 
   // 已激活按激活顺序（= 训练顺序）排在上面；没激活的保持动作库顺序排在下面
@@ -760,24 +859,23 @@ function renderSessionBody(scr) {
   activeItems.forEach(({ entry, ei }) => {
     const options = equipmentOptions(entry);
     const otherMachines = options.filter(machine => machine.id !== entry.equipmentId);
-    const prev = options.length ? lastEquipmentEntry(entry, entry.equipmentId, draft.date) :
-      lastEntryFor(entry.exerciseId, entry.name, entry.part, draft.date);
+    const historyRef = referenceHistoryFor(entry, draft.date, entry.equipmentId || null);
+    const prev = historyRef.entry;
+    const prevDone = prev ? (prev.sets || []).filter(setDone) : [];
     const unit = unitLabel(entry.unit);
     html += '<div class="sess-wrap stack-card" data-id="' + entry.id + '">' +
-      swipeActionHTML("退回", ICONS.back) +
+      swipeActionHTML("退回候选动作", ICONS.back) +
       '<div class="sess-card glass">' +
         '<div class="sc-head">' +
           '<div class="sc-name link" data-ex="' + esc(entry.exerciseId) + '">' + esc(entry.name) +
             '<span class="sc-go">›</span></div>' +
           '<div class="sc-meta">' + entry.sets.length + ' 组 · ' + unit + '</div>' +
         '</div>' +
-        equipmentSelectHTML(entry, 'class="draft-equipment" aria-label="更正本段器械" data-entry-index="' + ei + '"') +
-        (otherMachines.length ? '<label class="equipment-field equipment-append"><span>另加器械</span>' +
-          '<select class="append-equipment" data-entry-index="' + ei + '"><option value="">选择器械</option>' +
-          otherMachines.map(machine => '<option value="' + esc(machine.id) + '">' + esc(machine.name) + '</option>').join("") +
-          '</select></label>' : '') +
+        equipmentPickHTML(entry, 'data-entry-index="' + ei + '"', 'draft-equipment') +
+        (otherMachines.length ? '<button type="button" class="mini-btn equipment-append append-equipment" data-entry-index="' + ei + '">' +
+          ICONS.plus + '<span>另加器械</span></button>' : '') +
         (entry.equipmentId && options.length ? '<div class="equipment-history-hint">' + (prev
-          ? '上次同机 · ' + prev.sets.filter(setDone).map(set => fmtWeight(setWeight(set)) + ' ' + unit + ' × ' + setTotalReps(set)).join(' / ')
+          ? (historyRef.sameMachine ? '上次同机 · ' : '上次动作参考 · ') + prevDone.map(set => fmtWeight(setWeight(set)) + ' ' + unit + ' × ' + setTotalReps(set)).join(' / ')
           : '暂无同机同单位记录') + '</div>' : '') +
         '<div class="set-rows">';
     entry.sets.forEach((set, si) => {
@@ -788,11 +886,11 @@ function renderSessionBody(scr) {
         '<div class="sr-no">' + set.setNo + '</div>' +
         '<div class="sr-main">' + setTotalReps(set) + ' 次 · ' + fmtWeight(setWeight(set)) + ' ' + unit +
           (set.rir !== null && set.rir !== undefined ? ' <span class="rir-tag">RIR ' + set.rir + '</span>' : '') + '</div>' +
-        '<div class="sr-state">' + (done ? "✓" : setReps(set) > 0 ? "底稿" : "") + '</div>' +
+      '<div class="sr-state">' + (done ? "✓" : setReps(set) > 0 ? "底稿" : "") + '</div>' +
       '</div>';
       if (open) {
-        const prevSet = prev && prev.sets ? prev.sets[si] : null;
-        const hint = (prevSet && setDone(prevSet)) ? (options.length ? "上次同机 " : "上次 ") + setTotalReps(prevSet) + " 次" : "";
+        const prevSet = prevDone[si] || null;
+        const hint = (prevSet && setDone(prevSet)) ? (historyRef.sameMachine ? "上次同机 " : "上次参考 ") + setTotalReps(prevSet) + " 次" : "";
         const cur = setTotalReps(set);
 
         let repHtml = "";
@@ -848,37 +946,55 @@ function renderSessionBody(scr) {
   ).join("");
   poolList.scrollTop = poolTop;
 
-  list.querySelectorAll(".draft-equipment").forEach(select => {
-    select.addEventListener("change", () => {
-      const entry = draft.entries[Number(select.dataset.entryIndex)];
-      const equipmentId = select.value || null;
-      const apply = () => {
-        entry.equipmentId = equipmentId;
-        const previous = lastEquipmentEntry(entry, equipmentId, draft.date);
-        entry.sets = entry.sets.map((set, index) => setDone(set) ? set : referenceSet(previous?.sets[index], index));
-        saveState();
-        renderSessionBody(scr);
-      };
-      if (entry.sets.some(setDone)) {
-        select.value = entry.equipmentId || "";
-        openConfirmSheet({
-          title: "更正本段器械",
-          desc: "这会更正本段已记录组的器械。换机继续练时，用「另加器械」。",
-          okText: "更正器械",
-          onOk: apply
-        });
-      } else apply();
+  list.querySelectorAll(".draft-equipment").forEach(button => {
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      const entry = draft.entries[Number(button.dataset.entryIndex)];
+      if (!entry) return;
+      openEquipmentSheet({
+        current: entry.equipmentId || "",
+        options: equipmentOptions(entry),
+        allowNone: true,
+        onPick: picked => {
+          const equipmentId = picked || null;
+          const apply = () => {
+            entry.equipmentId = equipmentId;
+            const ref = referenceHistoryFor(entry, draft.date, equipmentId);
+            const prevDone = (ref.entry?.sets || []).filter(setDone);
+            entry.sets = entry.sets.map((set, index) => setDone(set) ? set : referenceSet(prevDone[index], index));
+            if (!saveDraft()) return;
+            renderSessionBody(scr);
+          };
+          if (entry.sets.some(setDone)) {
+            openConfirmSheet({
+              title: "更正本段器械",
+              desc: "这会更正本段已记录组的器械。换机继续练时，用「另加器械」。",
+              okText: "更正器械",
+              onOk: apply
+            });
+          } else apply();
+        }
+      });
     });
   });
-  list.querySelectorAll(".append-equipment").forEach(select => {
-    select.addEventListener("change", () => {
-      if (!select.value) return;
-      const entry = draft.entries[Number(select.dataset.entryIndex)];
-      if (!appendEquipmentDraftEntry(draft, entry, select.value)) return;
-      sessOpen = { e: draft.entries.length - 1, s: 0 };
-      saveState();
-      renderSessionBody(scr);
-      list.querySelector(".set-edit")?.scrollIntoView?.({ block: "nearest" });
+  list.querySelectorAll(".append-equipment").forEach(button => {
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      const entry = draft.entries[Number(button.dataset.entryIndex)];
+      if (!entry) return;
+      const otherMachines = equipmentOptions(entry).filter(machine => machine.id !== entry.equipmentId);
+      openEquipmentSheet({
+        current: "",
+        options: otherMachines,
+        allowNone: false,
+        onPick: picked => {
+          if (!picked || !appendEquipmentDraftEntry(draft, entry, picked)) return;
+          sessOpen = { e: draft.entries.length - 1, s: 0 };
+          if (!saveDraft()) return;
+          renderSessionBody(scr);
+          list.querySelector(".set-edit")?.scrollIntoView?.({ block: "nearest" });
+        }
+      });
     });
   });
 
@@ -902,7 +1018,7 @@ function renderSessionBody(scr) {
       const alreadyOpen = sessOpen && sessOpen.e === e && sessOpen.s === s;
       const set = draft.entries[e].sets[s];
       const confirmed = !setDone(set) && autoMarkSet(set);
-      if (confirmed) saveState();
+      if (confirmed && !saveDraft()) return;
       sessOpen = alreadyOpen && !confirmed ? null : { e, s };
       renderSessionBody(scr);
     });
@@ -919,7 +1035,7 @@ function renderSessionBody(scr) {
       if (!set) return;
       haptic("tap");
       sessOpen = { e: ei, s: entry.sets.length - 1 };
-      saveState();
+      if (!saveDraft()) return;
       renderSessionBody(scr);
     });
   });
@@ -945,12 +1061,12 @@ function renderSessionBody(scr) {
       const id = row.dataset.id;
       if (!activateDraftEntry(draft, id)) return;
       haptic("save");
-      saveState();
+      if (!saveDraft()) return;
       if (sessPaintClock) sessPaintClock();
       renderSessionBody(scr);
-      pool.open = false;
       const card = list.querySelector('.sess-wrap[data-id="' + id + '"]');
-      card?.scrollIntoView?.({ block: "nearest" });
+      // 刚加入的动作从卡片顶部看起，别用 nearest 把上一张卡截成从第 3 组开始。
+      card?.scrollIntoView?.({ block: "start" });
     });
   });
 
@@ -967,14 +1083,14 @@ function renderSessionBody(scr) {
         haptic("select");
         set.reps = parseInt(chip.dataset.rep, 10);
         autoMarkSet(set);
-        saveState();
+        if (!saveDraft()) return;
         renderSessionBody(scr);
       });
     });
     editEl.querySelector("#stReps").addEventListener("change", event => {
       set.reps = Math.max(0, Math.trunc(Number(event.target.value) || 0));
       autoMarkSet(set);
-      saveState();
+      if (!saveDraft()) return;
       renderSessionBody(scr);
     });
 
@@ -982,18 +1098,26 @@ function renderSessionBody(scr) {
     const wtInp = editEl.querySelector("#stWt");
     const readWt = ev => {
       set.weight = Math.max(0, parseFloat(ev.target.value) || 0);
-      saveState();
+      return saveDraft();
     };
     wtInp.addEventListener("input", readWt);
     wtInp.addEventListener("change", ev => {
-      readWt(ev);
-      renderSessionBody(scr);
+      if (readWt(ev)) renderSessionBody(scr);
     });
 
     editEl.querySelector("#stUndo")?.addEventListener("click", () => {
+      // 撤销完成要回到参考底稿，而不是把本轮改过的 RIR/重量/次数留成下一轮底稿。
+      const prev = referenceHistoryFor(entry, draft.date, entry.equipmentId || null).entry;
+      const prevSet = prev ? (prev.sets || []).filter(setDone)[si] : null;
+      if (prevSet) {
+        set.weight = setWeight(prevSet);
+        set.reps = setTotalReps(prevSet);
+        set.rir = (prevSet.rir === null || prevSet.rir === undefined) ? null : Number(prevSet.rir);
+      }
       set.done = false;
+      set.skipped = false;
       sessOpen = null;
-      saveState();
+      if (!saveDraft()) return;
       renderSessionBody(scr);
     });
 
@@ -1003,7 +1127,7 @@ function renderSessionBody(scr) {
         haptic("select");
         const r = chip.dataset.r;
         set.rir = (r === "") ? null : parseInt(r, 10);
-        saveState();
+        if (!saveDraft()) return;
         renderSessionBody(scr);
       });
     });
@@ -1016,18 +1140,30 @@ function renderSessionBody(scr) {
       set.rir = null;
       set.done = false;
       set.skipped = false;
-      saveState();
+      if (!saveDraft()) return;
       renderSessionBody(scr);
     });
 
     editEl.querySelector("#stDel").addEventListener("click", ev => {
       ev.stopPropagation();
       if (entry.sets.length <= 1) { haptic("error"); toast("至少保留一组"); return; }
-      if (!removeSetFromEntry(entry, si)) { haptic("error"); return; }
-      haptic("del");
-      sessOpen = null;
-      saveState();
-      renderSessionBody(scr);
+      const remove = () => {
+        if (!removeSetFromEntry(entry, si)) { haptic("error"); return; }
+        haptic("del");
+        sessOpen = null;
+        if (!saveDraft()) return;
+        renderSessionBody(scr);
+      };
+      // TR-08：已确认组不是误触可直接消失的；先确认，再删。
+      if (setDone(set)) {
+        openConfirmSheet({
+          title: "删除已完成的一组？",
+          desc: "第 " + (si + 1) + " 组已确认，删除后会从本次草稿移除。",
+          okText: "删除该组",
+          danger: true,
+          onOk: remove
+        });
+      } else remove();
     });
   }
 
@@ -1045,7 +1181,7 @@ function renderSessionBody(scr) {
         onOk: () => {
           deactivateDraftEntry(draft, id);
           sessOpen = null;
-          saveState();
+          if (!saveDraft()) return;
           renderSessionBody(scr);
         }
       });
@@ -1062,7 +1198,7 @@ function renderSessionBody(scr) {
       list.querySelectorAll(".set-row.open").forEach(r => r.classList.remove("open"));
     },
     onReorder: ids => {
-      if (reorderActiveEntries(draft, ids)) { saveState(); renderSessionBody(scr); }
+      if (reorderActiveEntries(draft, ids) && saveDraft()) renderSessionBody(scr);
     }
   });
 }
@@ -1093,7 +1229,8 @@ function finishSession(scr) {
   if (!log) { toast("没有可保存的记录"); return; }
   const previousLogs = state.logs;
   state.logs = [log, ...JSON.parse(JSON.stringify(previousLogs))];
-  state.logs.sort((a, b) => b.startAt - a.startAt);   // 补录的旧日期要落到正确位置
+  // 补录/同日多场：先按训练日期新→旧，再按真实开始时刻 openedAt 新→旧（startAt 对补录固定在 12:00）。
+  state.logs.sort((a, b) => logDate(b).localeCompare(logDate(a)) || historyLogTime(b) - historyLogTime(a));
   state.draft = null;
   recalcPRs();                                        // PR 整表重算（补录也落回历史位置算，不只是给这条打标）
   if (!saveState()) {
@@ -1177,6 +1314,15 @@ function renderCalendarBody(scr) {
   const d = parseDateStr(sel);
   scr.querySelector("#journalYear").textContent = d.getFullYear();
   scr.dataset.calendarView = calView.view;
+  const artEl = scr.querySelector(".journal-shoulder");
+  const monthArt = calView.view === "month" ? journalSketchForMonth(d.getMonth() + 1) : "";
+  if (artEl && monthArt) {
+    artEl.style.backgroundImage = 'url("' + monthArt + '")';
+    artEl.style.backgroundSize = "cover";
+    artEl.style.backgroundPosition = "58% 24%";
+    artEl.style.backgroundRepeat = "no-repeat";
+    artEl.dataset.art = monthArt;
+  }
   scr.querySelector("#calToday").hidden = sel === todayKey;
   const dayMap = {};
   groupLogsByDate(state.logs || []).forEach(g => { dayMap[g.date] = g; });
@@ -1199,7 +1345,7 @@ function renderCalendarBody(scr) {
       '<div class="cal-grid">' + monthCells(y, m, true).map(k => {
         if (!k) return '<div class="cal-cell empty"></div>';
         const has = !!dayMap[k];
-        const selected = k === (journalDate || (!calView.date ? todayKey : null));
+        const selected = k === journalDate || (!journalDate && !calView.date && k === todayKey);
         const cls = "cal-cell cal-day" + (has ? " has" : "") + (k === todayKey ? " today" : "") +
           (k > todayKey ? " future" : "") + (selected ? " sel" : "");
         return '<button type="button" class="' + cls + '" data-date="' + k + '" aria-label="' + fmtDateShort(k) + (has ? '，有训练' : '') + '" aria-pressed="' + selected + '"><span class="cd-n">' + parseInt(k.slice(8), 10) + '</span><span class="cd-dot"></span></button>';
@@ -1210,13 +1356,15 @@ function renderCalendarBody(scr) {
     const trainedDays = trainedDates.filter(k => k.slice(0, 4) === String(y)).length;
     title.textContent = y + " 年";
     subTxt = "全年训练 " + trainedDays + " 天";
-    html = '<div class="yr-grid">';
+    html = '<div class="yr-grid yr-ledger">';
     for (let m = 1; m <= 12; m++) {
       const ym = y + "-" + pad2(m);
       const cnt = trainedDates.filter(k => k.slice(0, 7) === ym).length;
-      html += '<button type="button" class="yr-cell' + (cnt ? " has" : "") + '" data-m="' + m + '">' +
-        '<div class="yr-head"><span class="yr-m">' + m + '月</span><span class="yr-c">' + (cnt ? cnt + " 天" : "—") + '</span></div>' +
-        '<div class="yr-mini">' + monthCells(y, m, true).map(k => k ? '<i class="' + (dayMap[k] ? "on" : "") + '"></i>' : '<i class="blank"></i>').join("") + '</div>' +
+      const days = monthCells(y, m, true).filter(Boolean);
+      html += '<button type="button" class="yr-cell' + (cnt ? " has" : "") + '" data-m="' + m + '" aria-label="' + m + '月' + (cnt ? '，' + cnt + '天训练' : '') + '">' +
+        '<span class="yr-m">' + m + '<small>月</small></span>' +
+        '<span class="yr-mini">' + days.map(k => '<i class="' + (dayMap[k] ? "on" : "") + '"></i>').join("") + '</span>' +
+        '<span class="yr-c">' + (cnt ? cnt + " 天" : "") + '</span>' +
       '</button>';
     }
     html += '</div>';
@@ -1230,9 +1378,10 @@ function renderCalendarBody(scr) {
       const dd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i, 12);
       const k = dateStrOf(dd);
       const g = dayMap[k];
-      html += '<button type="button" class="cal-cell cal-day' + (g ? ' has' : '') + (k === sel ? ' sel' : '') +
+      const selectedWeekDay = k === journalDate || (!journalDate && !calView.date && k === todayKey);
+      html += '<button type="button" class="cal-cell cal-day' + (g ? ' has' : '') + (selectedWeekDay ? ' sel' : '') +
         (k === todayKey ? ' today' : '') + '" data-date="' + k + '" aria-label="' + fmtDateShort(k) +
-        (g ? '，有训练' : '') + '" aria-pressed="' + (k === sel) + '">' +
+        (g ? '，有训练' : '') + '" aria-pressed="' + selectedWeekDay + '">' +
         '<small>' + weekdayName(dd.getDay()) + '</small><span class="cd-n">' + dd.getDate() + '</span><span class="cd-dot"></span></button>';
     }
     html += '</div>';
@@ -1241,6 +1390,9 @@ function renderCalendarBody(scr) {
 
   sub.textContent = subTxt;
   body.innerHTML = html;
+  body.classList.remove("cal-swap");
+  void body.offsetWidth;                 // 重启动画：翻月/切周只动日历局部，不整屏滑入
+  body.classList.add("cal-swap");
 
   // 点日期 → 看当天的训练记录
   body.querySelectorAll("[data-date]").forEach(cell => {
@@ -1267,19 +1419,34 @@ function renderCalendarBody(scr) {
 
 // 某一天的训练记录（从日历点进来）
 function daySessionsHTML(day) {
+  let actionNo = 0;
   return day.logs.slice().sort((a, b) => (a.openedAt || a.startAt) - (b.openedAt || b.startAt))
     .map(log => '<section class="day-session"><div class="hist-date">' + esc((log.parts || []).join(" · ")) +
       ' · ' + logSetCount(log) + ' 组' + (day.logs.length > 1 ? '<button type="button" class="mini-btn day-delete-session"' +
         ' data-log="' + esc(log.id) + '">删除本场</button>' : '') + '</div>' + (log.entries || []).map(entry => {
         const done = entry.sets.filter(setDone);
         if (!done.length) return "";
-        return '<div class="la-block day-action" data-action-name="' + esc(entry.name) + '"><div class="la-head">' +
-          (entry.exerciseId ? '<button type="button" class="la-name day-exercise" data-id="' + esc(entry.exerciseId) + '">' + esc(entry.name) + '</button>' :
-            '<span class="la-name">' + esc(entry.name) + '</span>') +
-          '<span class="la-vol">' + entryVolumeDisplay(entry).text + '</span></div>' +
+        actionNo += 1;
+        const mapping = reviewExerciseMapping(entry);
+        const muscleId = mapping.primary[0] || "";
+        const muscleName = (muscleId && reviewMuscle(muscleId)) ? reviewMuscle(muscleId).name : entry.part;
+        const localSrc = muscleId ? reliefSrcForMuscle(muscleId) : "";
+        return '<article class="la-block day-action" data-action-name="' + esc(entry.name) + '">' +
+          '<div class="day-action-head"><span class="day-action-no">' + pad2(actionNo) + '</span>' +
+            (entry.exerciseId ? '<button type="button" class="la-name day-exercise" data-id="' + esc(entry.exerciseId) + '">' + esc(entry.name) + '</button>' :
+              '<span class="la-name">' + esc(entry.name) + '</span>') +
+            '<span class="la-vol">' + entryVolumeDisplay(entry).text + '</span></div>' +
           '<div class="day-action-meta">' + esc(entry.part) + ' · ' + done.length + ' 组</div>' +
-          equipmentSelectHTML(entry, 'class="record-equipment" data-log="' + esc(log.id) + '" data-entry="' + esc(entry.id) + '"') +
-          setsTableHTML(done, entry.unit) + '</div>';
+          '<div class="day-figures">' +
+            '<figure class="day-muscle-fig">' + (localSrc
+              ? '<img src="' + esc(localSrc) + '" alt="' + esc(muscleName) + ' 局部浮雕" loading="lazy">'
+              : '<span class="fig-empty" aria-hidden="true"></span>') +
+              '<figcaption>' + esc(muscleName) + '</figcaption></figure>' +
+            '<div class="day-equipment-fig">' + equipmentPickHTML(entry, 'data-log="' +
+              esc(log.id) + '" data-entry="' + esc(entry.id) + '"', 'record-equipment day-equipment-pick') + '</div>' +
+          '</div>' +
+          setsTableHTML(done, entry.unit) +
+        '</article>';
       }).join("") + '</section>').join("");
 }
 
@@ -1353,16 +1520,25 @@ function renderDay(root, params) {
       onOk: () => { if (deleteLog(log.id)) navigate("day", params, { replace: true }); }
     });
   }));
-  scr.querySelectorAll(".record-equipment").forEach(select => {
-    select.addEventListener("change", () => {
-      if (setRecordedEquipment(select.dataset.log, select.dataset.entry, select.value || null)) {
-        const label = select.closest(".equipment-field");
-        const illustration = label.querySelector(".equipment-art");
-        if (illustration) illustration.remove();
-        label.insertAdjacentHTML("afterbegin", equipmentArtHTML(select.value));
-        haptic("save");
-        toast("已保存器械");
-      }
+  scr.querySelectorAll(".record-equipment").forEach(button => {
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      const log = findLog(button.dataset.log);
+      const entry = log && (log.entries || []).find(item => item.id === button.dataset.entry);
+      if (!entry) return;
+      openEquipmentSheet({
+        current: entry.equipmentId || "",
+        options: equipmentOptions(entry),
+        allowNone: true,
+        onPick: picked => {
+          if ((picked || "") === (entry.equipmentId || "")) return;
+          if (setRecordedEquipment(button.dataset.log, button.dataset.entry, picked || null)) {
+            haptic("save");
+            toast("已保存器械");
+            navigate("day", params, { replace: true });
+          }
+        }
+      });
     });
   });
   root.appendChild(scr);
@@ -1490,6 +1666,7 @@ function closeSheetEl(mask, sheet) {
 let updateChecking = false;
 
 function openUpdateSheet(info) {
+  hideToast();                                  // “正在检查更新…”等 toast 不能压住版本说明
   const canInstall = !!(window.AndroidBridge && AndroidBridge.downloadAndInstall);
   const meta = "v" + info.version + " · " + fmtSizeText(info.apkSize) + (canInstall ? "" : " · 请在手机上更新");
   const sheet = el(
@@ -1635,6 +1812,11 @@ function renderSummary(root, params) {
 
   scr.querySelector("#sumDone").addEventListener("click", () => {
     haptic("tap");
+    // 刚保存的可能是一场补录；回记录页时定位到那场所在月份，别让它被“本月”筛掉。
+    const savedDate = logDate(log);
+    calView.view = "month";
+    calView.date = savedDate.slice(0, 7) === fmtDateFull(Date.now()).slice(0, 7) ? null : savedDate;
+    journalDate = null;
     navigate("records", null, { replace: true, resetStack: true });
   });
 
@@ -1691,7 +1873,7 @@ function equipmentHistoryHTML(ex) {
   return equipmentOptions(ex).map(equipment => {
     const history = equipmentHistory(ex, equipment.id);
     return '<div class="set-card glass equipment-history"><div class="sd-row"><span class="sd-label">同机历史</span>' +
-      '<span class="hist-count equipment-history-name">' + equipmentArtHTML(equipment.id) + esc(equipment.name) + '</span></div>' + (history.length
+      '<span class="hist-count equipment-history-name" role="img" aria-label="' + esc(equipment.name) + '">' + equipmentArtHTML(equipment.id) + '</span></div>' + (history.length
         ? history.map(({ log, entry }) => '<div class="hist-day"><div class="hist-date">' +
           fmtDateShort(logDate(log)) + '</div>' + setsTableHTML(entry.sets.filter(setDone), entry.unit) + '</div>').join("")
         : '<div class="sd-note">暂无这台器械的记录</div>') + '</div>';
@@ -1765,7 +1947,7 @@ function renderExDetail(root, params) {
       const touched = countEntriesOfExercise(ex.id, ex.name);
       const apply = () => {
         haptic("select");
-        setExerciseUnit(ex.id, u, ex.name);
+        if (setExerciseUnit(ex.id, u, ex.name) < 0) return;   // 写失败不显示“已改为”
         scr.querySelectorAll("#unitSeg div").forEach(x => x.classList.toggle("on", x.dataset.u === u));
         toast("已改为 " + unitLabel(u) + (touched ? "（含 " + touched + " 条历史）" : ""));
         navigate("exDetail", { id: ex.id }, { replace: true });

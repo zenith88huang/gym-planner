@@ -54,12 +54,15 @@ ok(state.exercises.length === 2 && state.exercises[1].part === "肱二", "肱二
 // 5. 计划卡片：无记录时的空态
 state.ui.part = "胸";
 refreshMain();
-ok(/还没有记录/.test(curAll(".ex-card").map(c => c.textContent).join(" ")), "计划卡缺少无记录提示");
+ok(!!cur(".ex-card .ex-thumb img") && /胸/.test(cur(".ex-card .ex-part").textContent) &&
+  !/还没有记录|历史最大|480 kg/.test(cur(".ex-card").textContent), "无记录计划卡应显示部位+肌肉缩略图，不写历史最大");
 
 // 6. 开始训练页：默认日期 / 三个训练日 / 默认勾选
 tapTab("records");
 cur("#startBtn").click();
 ok(!!cur("#pickDate"), "缺少日期选择");
+ok(curAll(".tabbar .tab-item").length === 5 && cur(".tabbar .tab-item.on")?.dataset.tab === "training",
+  "开始训练选日页也应保持同一底栏");
 ok(cur("#pickDate").value === TODAY, "日期默认应为今天: " + cur("#pickDate").value);
 ok(curAll(".day-btn").length === 4 && /补强/.test(curAll(".day-btn")[3].textContent), "应有推/拉/腿/补强训练日");
 ok(/推/.test(curAll(".day-btn")[0].textContent) && /拉/.test(curAll(".day-btn")[1].textContent) && /腿/.test(curAll(".day-btn")[2].textContent), "训练日名称错误");
@@ -103,7 +106,7 @@ ok(/加入首个动作/.test(cur("#sClockLb").textContent), "未加入时应提�
 const poolRow0 = curAll(".pool-row")[0];
 poolRow0.click();
 ok(state.draft.activeIds.length === 1, "单击应加入");
-ok(!cur("#trainingPool").open, "加入后收起候选区");
+ok(cur("#trainingPool").open, "加入后候选池应保持展开，不再每加必折叠");
 poolRow0.click();
 ok(state.draft.activeIds.length === 1, "连点不应重复加入");
 ok(curAll(".sess-wrap").length === 1, "激活后应出现记录卡");
@@ -197,7 +200,8 @@ back();
   window.dispatchEvent(new MouseEvent("pointermove", { clientX: 130 }));
   window.dispatchEvent(new MouseEvent("pointerup", { clientX: 130 }));
   ok(row.classList.contains("swipe-revealed") && action.getAttribute("aria-hidden") === "false" &&
-    action.textContent.trim() === "删除", "左滑只应露出唤起确认的删除按钮");
+    action.getAttribute("aria-label") === "删除这一天的记录" && !action.querySelector("span") &&
+    action.textContent.trim() === "" && !!action.querySelector("svg"), "左滑应只露出无文字图标（无障碍名仍在）");
   cur("#recordEntries").dispatchEvent(new MouseEvent("click", { bubbles: true }));
   cur("#recordEntries").dispatchEvent(new MouseEvent("click", { bubbles: true }));
   ok(!row.classList.contains("swipe-revealed") && state.logs.length === 1, "收起左滑操作应保留记录");
@@ -218,13 +222,15 @@ document.execCommand = () => true;          // jsdom 无剪贴板，桩掉兜底
 cur("#copyDo").click();
 ok(!cur("#copyBar").classList.contains("show"), "复制后应清空选择");
 
-// 15. 计划卡：历史最大容量
+// 15. 计划卡：归属部位 + 肌肉缩略图（不再把历史最大/日期/组串塞进列表）
 tapTab("plan");
 state.ui.part = "胸";
 refreshMain();
 const planTxt = curAll(".ex-card").map(c => c.textContent).join(" ");
-ok(/480 kg/.test(planTxt), "计划卡未显示历史最大容量: " + planTxt);
-ok(/11月20日/.test(planTxt), "计划卡未显示创纪录日期");
+ok(!!cur(".ex-card .ex-thumb img") && cur(".ex-card .ex-thumb img").getAttribute("src") === "assets/v5.2/relief-chest.png",
+  "计划卡应显示该动作的局部肌肉缩略图: " + (cur(".ex-card .ex-thumb img") && cur(".ex-card .ex-thumb img").getAttribute("src")));
+ok(/胸/.test(planTxt) && !/480 kg|11月20日|历史最大/.test(planTxt),
+  "计划卡不应再展示历史最大/日期/组串: " + planTxt.slice(0, 120));
 
 // 16. 动作详情：三种单位 + 改单位全局生效
 curAll(".ex-card")[0].click();
@@ -366,8 +372,8 @@ cur("#sFinish").click();
 ok(state.logs.length === 3, "拉日记录未保存");
 cur("#sumDone").click();
 
-// 19.1 同一天的两次训练合并成一张卡片
-ok(curAll(".log-card").length === 2, "同一天应合并成一张卡片: " + curAll(".log-card").length);
+// 19.1 同一天的两次训练合并成一张卡片；当前月只显示今天的卡（11-20 在上月，按新口径不混入）
+ok(curAll(".log-card").length === 1, "当前月应只显示今天的合并卡: " + curAll(".log-card").length);
 const todayWrap = curAll(".log-wrap").find(w => w.dataset.id === TODAY);
 ok(!!todayWrap, "缺少今天的卡片");
 ok(/2 场/.test(todayWrap.textContent), "同日两次应标注「2 场」");
@@ -414,6 +420,8 @@ tapTab("plan");
 ok(!cur("#sortBtn"), "首字母排序按钮应已移除");
 ok(!cur("#statBtn"), "动作库不应重复提供统计入口");
 tapTab("review");
+ok(curAll("[data-review-mode]").map(x => x.textContent.trim()).join(",") === "周目标,统计",
+  "复盘应只有周目标/统计两栏（动作趋势已删）");
 cur('[data-review-mode="stats"]').click();
 ok(!!cur("#statsBody"), "未进入复盘统计");
 ok(/还没有训练记录/.test(currentScreen().textContent), "空数据时应给出提示");
@@ -537,9 +545,11 @@ window.AndroidBridge = {
   downloadAndInstall: function (url, name, ver) { upCalls.push({ type: "install", url: url, name: name, ver: ver }); }
 };
 ok(/检查更新/.test(cur("#settingsCheckUpdate").textContent), "设置应有检查更新入口");
+toast("正在检查更新…");
 cur("#settingsCheckUpdate").click();
 const upSheet = lastEl(".sheet");
 ok(!!upSheet && upSheet.classList.contains("update-sheet"), "有新版本时应弹出更新弹层");
+ok(!document.getElementById("toast").classList.contains("show"), "打开更新弹层后检查中 toast 应关闭，不盖说明");
 ok(/v4\.8\.0/.test(upSheet.textContent) && /新功能：应用内检查更新/.test(upSheet.textContent), "更新弹层应显示版本号与说明: " + upSheet.textContent);
 ok(/69\.6 MB/.test(upSheet.textContent), "更新弹层应显示安装包大小: " + upSheet.textContent);
 const checkCall = upCalls.find(c => c.type === "check");
@@ -587,13 +597,20 @@ window.fetch = undefined;
   ] });
   navigate("records", null, { replace: true, resetStack: true });
   cur(".lc-open").click();
-  ok(cur(".record-equipment").value === "", "旧动作器械初始应为空");
-  change(cur(".record-equipment"), equipmentId);
-  ok(oldEntry.equipmentId === equipmentId && oldEntry.sets[0].rir === 0, "当天详情应保存历史器械并保留组数据");
+  ok(cur(".record-equipment").classList.contains("equipment-pick") &&
+    !!cur(".record-equipment .equipment-empty-frame") && !cur(".record-equipment .equipment-art"),
+    "旧动作器械初始应为中性空框");
+  cur(".record-equipment").click();
+  const eqChoice = document.querySelector('.equipment-choice[data-eq="' + equipmentId + '"]');
+  ok(!!eqChoice && !!eqChoice.querySelector(".equipment-art"), "器械选择应以纯图呈现");
+  eqChoice.click();
+  ok(state.logs[0].entries[0].equipmentId === equipmentId && state.logs[0].entries[0].sets[0].rir === 0,
+    "当天详情应保存历史器械并保留组数据");
   state.draft = createDraft(["肩"], "2026-12-24");
   navigate("session", null, { replace: true });
   activateRow(0);
-  ok(cur(".draft-equipment").value === equipmentId && /2 片 × 11/.test(cur(".equipment-history-hint").textContent), "训练中应显示同机上次数据");
+  ok(cur(".draft-equipment").classList.contains("has-art") && !!cur(".draft-equipment .equipment-art") &&
+    /2 片 × 11/.test(cur(".equipment-history-hint").textContent), "训练中应显示同机上次数据");
   cur(".set-row").click();
   cur('.rep-chip[data-rep="10"]').click();
   finishSession(currentScreen());
@@ -601,17 +618,125 @@ window.fetch = undefined;
   navigate("exDetail", { id: exercise.id }, { replace: true });
   ok(curAll(".equipment-history .hist-day").length === 2 && /10/.test(cur(".equipment-history").textContent), "同机历史显示新记录和补选的旧记录");
   const shoulder = reviewWeekStats("2026-12-24").muscles;
-  ok(shoulder["deltoid-side"].direct === 2 && shoulder.deltoid.direct === 2, "同周原始组应计入中束并在父肌群去重");
+  ok(shoulder["deltoid-side"].direct === 2 && shoulder.deltoid.direct === 0,
+    "同周原始组只计中束，父级不再重复累加: " + shoulder["deltoid-side"].direct + "/" + shoulder.deltoid.direct);
+  const coverHtml = reviewWeekCoverage(reviewWeekStats("2026-12-24"));
+  ok(/atlas-cover/.test(coverHtml) && /relief-full-front\.png/.test(coverHtml) &&
+    /front-deltoid-side\.png/.test(coverHtml) && !/review-region/.test(coverHtml),
+    "周覆盖应改用全身浮雕+叶级蒙版，不再用平涂简笔图");
   navigate("review", { week: "2026-12-24" }, { replace: true });
   ok(curAll('[data-review-muscle="deltoid-side"]').length > 0, "复盘应能打开肩中束");
   cur('[data-review-muscle="deltoid-side"]').click();
-  ok(!!cur(".review-relief image") && curAll("[data-review-date]").length === 2, "细分肌群应显示形态与组数来源");
+  ok(!!cur(".review-relief img") && /relief-deltoid-side\.png/.test(cur(".review-relief img").getAttribute("src")) &&
+    curAll("[data-review-date]").length === 2, "细分肌群应显示新局部浮雕与组数来源");
+  ok(!!cur(".review-relief .review-relief-tint") && /local-deltoid-side\.png/.test(cur(".review-relief-tint").getAttribute("style")),
+    "局部浮雕高亮应由独立蒙版叠主题色");
   navigate("settings", null, { replace: true });
   cur('[data-mode="light"]').click();
   cur('[data-palette="clay"]').click();
   ok(atlasSettings().palette === "clay" && document.documentElement.style.getPropertyValue("--muscle-accent") === "#934835", "主题应同步换肌肉高亮色");
   state = original;
   saveState();
+}
+
+// 26. W2-05 肌群归属：主练/协同分区、下拉添加、互斥、改角色、移除、保存/校验
+{
+  const savedState = state;
+  state = defaultState();
+  const ex = addExercise("肩", "器械侧平举").ex;
+  state.ui.reviewMappings = {};
+  state.ui.reviewMappings[exerciseNameKey(ex.name)] = { primary: ["deltoid", "deltoid-side"], secondary: ["deltoid-rear", "deltoid-side"] };
+  const cleanedLegacy = reviewExerciseMapping(ex);
+  ok(cleanedLegacy.primary.join(",") === "deltoid-side" && cleanedLegacy.secondary.join(",") === "deltoid-rear",
+    "旧映射里父子同选时应只保留更细的叶级: " + JSON.stringify(cleanedLegacy));
+  state.ui.reviewMappings = {};
+  navigate("muscleMapping", { id: ex.id }, { replace: true });
+  ok(!!cur("#reviewMapping"), "未进入肌群归属页");
+  ok(curAll(".mapping-block").length === 2 &&
+    curAll(".mapping-head h2").map(x => x.textContent).join(",") === "主练肌群,协同肌群", "归属页应有明确主练/协同两区块");
+  ok(curAll("[data-review-assignment]").length === 0, "不应再平铺全部肌肉列表");
+  ok(curAll(".mapping-item").length === 1 && cur(".mapping-item strong").textContent === "肩中束", "初始预设应为主练肩中束");
+  ok(!Array.from(cur("#mapPrimaryAdd").options).some(o => o.value === "deltoid"), "已选叶级后不应还能选父级三角肌");
+  change(cur("#mapSecondaryAdd"), "triceps");
+  cur('[data-add-role="secondary"]').click();
+  ok(curAll('[data-mapping-list="secondary"] .mapping-item strong').map(x => x.textContent).join(",") === "肱三头肌",
+    "协同肌群下拉添加失败");
+  ok(!Array.from(cur("#mapPrimaryAdd").options).some(o => o.value === "triceps"), "已选肌群不应重复出现在添加选项");
+  cur('[data-mapping-list="secondary"] [data-move-to="primary"]').click();
+  ok(curAll('[data-mapping-list="primary"] .mapping-item strong').map(x => x.textContent).join(",") === "肩中束,肱三头肌",
+    "改为主练失败");
+  cur('[data-mapping-list="primary"] [data-remove-muscle="deltoid-side"]').click();
+  ok(curAll('[data-mapping-list="primary"] .mapping-item strong').map(x => x.textContent).join(",") === "肱三头肌",
+    "移除主练失败");
+  cur("#reviewMappingSave").click();
+  const saved = state.ui.reviewMappings[exerciseNameKey(ex.name)];
+  ok(saved && saved.primary.join(",") === "triceps" && saved.secondary.length === 0, "保存归属失败: " + JSON.stringify(saved));
+  ok(reviewExerciseMapping(ex).source === "自定义" && reviewExerciseMapping(ex).primary.join(",") === "triceps",
+    "保存后读取归属失败");
+
+  // 空主练必须拦住；恢复预设要真的删掉自定义映射
+  navigate("muscleMapping", { id: ex.id }, { replace: true });
+  cur('[data-remove-muscle="triceps"]').click();
+  cur("#reviewMappingSave").click();
+  ok(!!cur("#reviewMapping") && /至少选择一个主练肌群/.test(cur("#mappingError").textContent),
+    "空主练不应保存");
+  cur("#reviewMappingReset").click();
+  ok(!Object.prototype.hasOwnProperty.call(state.ui.reviewMappings, exerciseNameKey(ex.name)),
+    "恢复预设应删除自定义映射");
+  state = savedState;
+}
+
+// 27. W1-D14 训练页逐次写失败：次数/完成、重量、加组都要回到上次落盘并重绘
+{
+  const savedState = state;
+  state = defaultState();
+  const ex = addExercise("胸", "杠铃卧推").ex;
+  const today = fmtDateFull(Date.now());
+  state.draft = createDraft(["胸"], today);
+  activateDraftEntry(state.draft, state.draft.entries.find(e => e.exerciseId === ex.id).id);
+  saveState();
+  navigate("session", null, { replace: true });
+  ok(curAll(".set-row").length === 3, "D-14 训练页初始应有 3 组");
+  window.AndroidBridge = { loadData: () => "", saveData: () => false };
+  curAll(".set-row")[0].click();
+  cur('.rep-chip[data-rep="10"]').click();
+  ok(state.draft.entries[0].sets[0].reps === 0 && state.draft.entries[0].sets[0].done === false,
+    "D-14 写失败后次数/完成应回滚: " + JSON.stringify(state.draft.entries[0].sets[0]));
+  ok(!curAll(".set-row")[0].classList.contains("done") && /0 \/ 3/.test(cur("#sProgText").textContent),
+    "D-14 写失败后 UI 不应显示已完成");
+  const wt = cur("#stWt");
+  wt.value = "40";
+  wt.dispatchEvent(new window.Event("input", { bubbles: true }));
+  ok(state.draft.entries[0].sets[0].weight === 0, "D-14 重量 input 写失败应回滚");
+  cur(".sc-add").click();
+  ok(state.draft.entries[0].sets.length === 3 && curAll(".set-row").length === 3, "D-14 加组写失败应回滚");
+  delete window.AndroidBridge;
+  curAll(".set-row")[0].click();
+  cur('.rep-chip[data-rep="10"]').click();
+  ok(state.draft.entries[0].sets[0].reps === 10 && state.draft.entries[0].sets[0].done === true &&
+    curAll(".set-row")[0].classList.contains("done"), "D-14 恢复写入后应能正常确认该组");
+  state = savedState;
+  saveState();
+}
+
+// 28. W3-04 月度素描：12 个月各自不同，随当前月份切换
+{
+  const savedState = state, savedView = { ...calView }, savedJournal = journalDate;
+  state = defaultState(); calView.view = "month"; calView.date = "2026-11-15"; journalDate = null;
+  navigate("records", null, { replace: true, resetStack: true });
+  ok(cur(".journal-shoulder").dataset.art === journalSketchForMonth(11) &&
+    /sketch-11-forearms\.png$/.test(cur(".journal-shoulder").dataset.art), "11 月应使用 11 月素描: " + cur(".journal-shoulder").dataset.art);
+  calView.date = "2026-12-24";
+  renderCalendarBody(currentScreen());
+  ok(/sketch-12-shoulder-back\.png$/.test(cur(".journal-shoulder").dataset.art),
+    "12 月应使用已认可的肩背素描: " + cur(".journal-shoulder").dataset.art);
+  ok(new Set(Array.from({ length: 12 }, (_, i) => journalSketchForMonth(i + 1))).size === 12 &&
+    Array.from({ length: 12 }, (_, i) => journalSketchForMonth(i + 1)).every(Boolean), "12 个月应有 12 张不同素描");
+  calView.view = "week"; renderCalendarBody(currentScreen());
+  ok(currentScreen().dataset.calendarView === "week", "周视图应隐藏月题图（仅月视图使用）");
+  calView.view = savedView.view; calView.date = savedView.date; journalDate = savedJournal;
+  state = savedState;
+  navigate("records", null, { replace: true, resetStack: true });
 }
 
 console.log("\nUI 测试结果: " + pass + " 通过, " + fail + " 失败");

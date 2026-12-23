@@ -28,7 +28,7 @@ echo "版本：v${VERSION}（versionCode ${VCODE}）→ dist/${APK_NAME}"
 
 mkdir -p "$OUT/assets" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$DIST"
 cp "$ROOT/index.html" "$ROOT/styles.css" "$ROOT/data.js" "$ROOT/store.js" \
-   "$ROOT/ui.js" "$ROOT/interactions.js" "$ROOT/screens.js" "$ROOT/settings.js" "$ROOT/settings.css" \
+  "$ROOT/ui.js" "$ROOT/atlas.js" "$ROOT/interactions.js" "$ROOT/screens.js" "$ROOT/settings.js" "$ROOT/settings.css" \
    "$ROOT/review.js" "$ROOT/review.css" "$ROOT/main.js" "$OUT/assets/"
 cp -R "$ROOT/assets" "$OUT/assets/"
 

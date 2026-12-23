@@ -123,7 +123,11 @@ function normalizeState(s) {
     });
   });
   if (s.draft) {
-    (s.draft.entries || []).forEach(en => { if (!en.id) en.id = uid(); });
+    (s.draft.entries || []).forEach(en => {
+      if (!en.id) en.id = uid();
+      en.part = migratePart(en.part, en.name);
+    });
+    if (Array.isArray(s.draft.parts)) s.draft.parts = s.draft.parts.map(p => migratePart(p));
     // 旧草稿没有 activeIds：当时所有动作都是直接展开的，视为全部已激活
     if (!Array.isArray(s.draft.activeIds)) s.draft.activeIds = (s.draft.entries || []).map(en => en.id);
     if (s.draft.openedAt === undefined) s.draft.openedAt = s.draft.startedAt || Date.now();
@@ -148,6 +152,26 @@ function readBackup(text) {
       (data.draft != null && (!isObject(data.draft) || !hasEntries(data.draft))) ||
       (data.ui != null && !isObject(data.ui))) {
     throw new Error("备份结构不正确");
+  }
+  // v4 深层校验：坏 draft/log/exercise/set 不得先替换当前数据再等界面抛错（D-13）。
+  if (data.version === 4) {
+    const isDateOrStart = log => (typeof log.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(log.date)) ||
+      Number.isFinite(log.startAt);
+    const validSet = st => isObject(st) && Number.isFinite(st.weight) && Number.isFinite(st.reps);
+    const validEntry = en => isObject(en) && typeof en.name === "string" && en.name.trim() &&
+      Array.isArray(en.sets) && en.sets.every(validSet);
+    const validExercise = ex => isObject(ex) && typeof ex.id === "string" && ex.id &&
+      typeof ex.name === "string" && ex.name.trim() && typeof ex.part === "string" && ex.part;
+    const validLog = log => isObject(log) && Array.isArray(log.entries) && log.entries.every(validEntry) &&
+      (log.startAt === undefined || Number.isFinite(log.startAt)) && isDateOrStart(log);
+    const validDraft = draft => isObject(draft) && Array.isArray(draft.parts) &&
+      draft.parts.every(p => typeof p === "string") && typeof draft.date === "string" && draft.date &&
+      Array.isArray(draft.entries) && draft.entries.every(validEntry) &&
+      (draft.activeIds === undefined || (Array.isArray(draft.activeIds) && draft.activeIds.every(id => typeof id === "string")));
+    if (!data.exercises.every(validExercise) || !data.logs.every(validLog) ||
+        (data.draft != null && !validDraft(data.draft))) {
+      throw new Error("备份结构不正确");
+    }
   }
   return normalizeState(data);
 }
@@ -218,7 +242,7 @@ function findExercise(id) {
 function addExercise(part, name) {
   name = name.trim();
   if (!name) return { err: "名称不能为空" };
-  if (state.exercises.some(e => e.part === part && e.name === name)) {
+  if (state.exercises.some(e => exerciseNameKey(e.name) === name)) {
     return { err: "该动作已存在" };
   }
   const ex = {
@@ -226,8 +250,12 @@ function addExercise(part, name) {
     order: nextOrder(part),
     unit: "kg"
   };
+  const previous = state.exercises.slice();
   state.exercises.push(ex);
-  saveState();
+  if (!saveState()) {
+    state.exercises = previous;
+    return { err: "保存失败，请重试" };
+  }
   return { ex };
 }
 
@@ -422,21 +450,46 @@ function fmtVolume(kg) {
   return kg >= 1000 ? (kg / 1000).toFixed(1) + " t" : Math.round(kg) + " kg";
 }
 
-function matchesExercise(entry, exerciseId, name, part) {
-  if (entry.exerciseId) return entry.exerciseId === exerciseId;
-  const exercise = findExercise(exerciseId);
-  const targetPart = part || (exercise && exercise.part);
-  return !!targetPart && entry.part === targetPart && entry.name === (exercise ? exercise.name : name);
+// A38：trim 后同名 = 同一动作；exerciseId 只作为额外命中（改名/旧档）。
+function exerciseNameKey(name) {
+  return String(name == null ? "" : name).trim();
+}
+function historyLogTime(log) {
+  return (log && (log.openedAt || log.startAt)) || 0;
+}
+// 只读当前训练日期之前，或同日已经发生的记录（不读同日未来）。
+function historyLogAllowed(log, date) {
+  if (!date) return true;
+  const d = logDate(log);
+  if (d < date) return true;
+  if (d > date) return false;
+  return historyLogTime(log) <= Date.now();
+}
+function logSortNewestFirst(a, b) {
+  const da = logDate(a), db = logDate(b);
+  if (da !== db) return da < db ? 1 : -1;
+  return historyLogTime(b) - historyLogTime(a);
 }
 
-// 最近一次含该动作的记录条目（用于「上次 12/11/9」与默认次数）
-function lastEntryFor(exerciseId, name, part, date) {
-  const logs = state.logs || [];
-  for (let i = 0; i < logs.length; i++) {
-    if (date && logDate(logs[i]) > date) continue;
-    const entries = logs[i].entries || [];
-    for (let j = 0; j < entries.length; j++) {
-      const e = entries[j];
+function matchesExercise(entry, exerciseId, name, part) {
+  if (!entry) return false;
+  const exercise = exerciseId ? findExercise(exerciseId) : null;
+  if (entry.exerciseId && exerciseId && entry.exerciseId === exerciseId) return true;
+  const targetName = exerciseNameKey(name || (exercise && exercise.name));
+  return !!targetName && exerciseNameKey(entry.name) === targetName;
+}
+
+// 最近一次含该动作的有效记录条目（同单位；按训练日期/openedAt 新→旧读）。
+// 用于「上次 12/11/9」、动作级回退与默认次数。
+function lastEntryFor(exerciseId, name, part, date, unit) {
+  const ex = exerciseId ? findExercise(exerciseId) : null;
+  const targetUnit = unit || (ex && ex.unit) || null;
+  const logs = (state.logs || []).slice().sort(logSortNewestFirst);
+  for (const log of logs) {
+    if (!historyLogAllowed(log, date)) continue;
+    for (const e of log.entries || []) {
+      if (!(e.sets || []).some(setDone)) continue;
+      if (targetUnit && unitLabel(e.unit) !== unitLabel(targetUnit)) continue;
       if (matchesExercise(e, exerciseId, name, part)) return e;
     }
   }
@@ -460,8 +513,14 @@ function setRecordedEquipment(logId, entryId, equipmentId) {
   const log = findLog(logId);
   const entry = log && (log.entries || []).find(item => item.id === entryId);
   if (!entry || (equipmentId !== null && !equipmentOptions(entry).some(item => item.id === equipmentId))) return false;
+  const previous = entry.equipmentId || null;
   entry.equipmentId = equipmentId;
-  saveState();
+  recalcPRs();                       // D1：改归属后 PR 按新的同机同单位口径重算
+  if (!saveState()) {
+    entry.equipmentId = previous;
+    recalcPRs();
+    return false;
+  }
   return true;
 }
 
@@ -479,8 +538,19 @@ function equipmentHistory(entry, equipmentId) {
 
 function lastEquipmentEntry(entry, equipmentId, date) {
   const match = equipmentHistory(entry, equipmentId).find(item =>
-    item.entry.unit === unitLabel(entry.unit) && (!date || logDate(item.log) <= date));
+    unitLabel(item.entry.unit) === unitLabel(entry.unit) && historyLogAllowed(item.log, date));
   return match ? match.entry : null;
+}
+
+// X01：当前有指定器械时先读同机同单位；没同机记录则回退到动作级同单位（不冒充同机）。
+function referenceHistoryFor(entry, date, equipmentId) {
+  const eq = equipmentId === undefined ? entry.equipmentId : equipmentId;
+  if (eq) {
+    const same = lastEquipmentEntry(entry, eq, date);
+    if (same) return { entry: same, sameMachine: true };
+  }
+  const any = lastEntryFor(entry.exerciseId || entry.id, entry.name, entry.part, date, entry.unit);
+  return { entry: any || null, sameMachine: false };
 }
 
 function referenceSet(set, index) {
@@ -498,10 +568,10 @@ function referenceSet(set, index) {
 function entryFromHistory(ex, date) {
   const equipment = equipmentOptions(ex);
   const equipmentId = equipment.length === 1 ? equipment[0].id : null;
-  const prev = equipment.length ? lastEquipmentEntry(ex, equipmentId, date) : lastEntryFor(ex.id, ex.name, ex.part, date);
+  const prev = referenceHistoryFor({ ...ex, equipmentId }, date, equipmentId).entry;
   const sets = [];
   if (prev && prev.sets && prev.sets.length) {
-    prev.sets.forEach((ps, i) => { sets.push(referenceSet(ps, i)); });
+    prev.sets.filter(setDone).forEach((ps, i) => { sets.push(referenceSet(ps, i)); });
   } else {
     for (let i = 0; i < DEFAULT_SET_COUNT; i++) {
       sets.push({ setNo: i + 1, weight: 0, reps: 0, rir: null, done: false, skipped: false });
@@ -515,16 +585,17 @@ function entryFromHistory(ex, date) {
 function appendEquipmentDraftEntry(draft, entry, equipmentId) {
   const index = draft.activeIds.indexOf(entry.id);
   if (index < 0 || !equipmentOptions(entry).some(machine => machine.id === equipmentId)) return null;
-  const previous = lastEquipmentEntry(entry, equipmentId, draft.date);
   const newEntry = {
     ...entry,
     id: uid(),
     equipmentId,
-    sets: [referenceSet(previous?.sets[0], 0)]
+    sets: []
   };
+  const previous = referenceHistoryFor(newEntry, draft.date, equipmentId).entry;
+  newEntry.sets = [referenceSet((previous?.sets || []).filter(setDone)[0], 0)];
   let after = index + 1;
   while (after < draft.activeIds.length && draft.entries.some(item =>
-    item.id === draft.activeIds[after] && item.exerciseId === entry.exerciseId)) after++;
+    item.id === draft.activeIds[after] && matchesExercise(item, entry.exerciseId, entry.name, entry.part))) after++;
   draft.entries.push(newEntry);
   draft.activeIds.splice(after, 0, newEntry.id);
   return newEntry;
@@ -549,9 +620,9 @@ function addSetToEntry(entry) {
 
   // 次数：优先「上次同位置」，其次本次最后一个已完成的组，最后退到最后一组
   const date = state.draft && state.draft.date;
-  const prev = equipmentOptions(entry).length ? lastEquipmentEntry(entry, entry.equipmentId, date) :
-    lastEntryFor(entry.exerciseId, entry.name, entry.part, date);
-  const prevSet = prev && prev.sets ? prev.sets[idx] : null;
+  const prev = referenceHistoryFor(entry, date, entry.equipmentId || null).entry;
+  const prevDone = prev ? (prev.sets || []).filter(setDone) : [];
+  const prevSet = prevDone[idx] || null;
   let reps = 0;
   if (prevSet && setDone(prevSet)) {
     reps = setTotalReps(prevSet);
@@ -562,7 +633,9 @@ function addSetToEntry(entry) {
     if (!reps && last) reps = setTotalReps(last);
   }
 
-  const set = { setNo: idx + 1, weight: weight, reps: reps, rir: null, done: false, skipped: false };
+  const rir = (prevSet && setDone(prevSet) && prevSet.rir !== null && prevSet.rir !== undefined)
+    ? Number(prevSet.rir) : null;
+  const set = { setNo: idx + 1, weight: weight, reps: reps, rir: rir, done: false, skipped: false };
   sets.push(set);
   return set;
 }
@@ -611,6 +684,9 @@ function deactivateDraftEntry(draft, id) {
   const i = draft.activeIds.indexOf(id);
   if (i < 0) return false;
   draft.activeIds.splice(i, 1);
+  // X03：全部退回且尚没有任何已确认组 → 回到未开始，计时清零。
+  const anyConfirmed = (draft.entries || []).some(en => (en.sets || []).some(setDone));
+  if (!draft.activeIds.length && !anyConfirmed) draft.openedAt = null;
   return true;
 }
 
@@ -642,6 +718,7 @@ function countEntriesOfExercise(exerciseId, name) {
 }
 function setExerciseUnit(exerciseId, unit, name) {
   if (UNITS.indexOf(unit) < 0) return 0;
+  const snapshot = JSON.stringify(state);
   const ex = findExercise(exerciseId);
   if (ex) ex.unit = unit;
   let touched = 0;
@@ -669,7 +746,10 @@ function setExerciseUnit(exerciseId, unit, name) {
     });
   }
   recalcPRs();                         // 比较口径是 kg，单位变了 PR 标记跟着重算
-  saveState();
+  if (!saveState()) {
+    state = JSON.parse(snapshot);      // 写失败回滚内存，不显示“已改为”
+    return -1;
+  }
   return touched;
 }
 
@@ -841,7 +921,7 @@ function mergeDayEntries(dayLogs) {
     (log.entries || []).forEach(en => {
       const done = (en.sets || []).filter(setDone);
       if (!done.length) return;
-      const key = en.exerciseId || en.name;
+      const key = exerciseNameKey(en.name) || en.exerciseId || "";
       if (!map[key]) {
         map[key] = {
           id: key, exerciseId: en.exerciseId, name: en.name, part: en.part,
@@ -862,7 +942,7 @@ function dayStats(dayLogs) {
   (dayLogs || []).forEach(l => {
     (l.entries || []).forEach(en => {
       const done = (en.sets || []).filter(setDone);
-      if (done.length) { sets += done.length; exMap[en.exerciseId || en.name] = 1; }
+      if (done.length) { sets += done.length; exMap[exerciseNameKey(en.name) || en.exerciseId || ""] = 1; }
     });
     if (l.durationMin) { dur += l.durationMin; hasDur = true; }
   });
@@ -971,7 +1051,7 @@ function poolItemsOf(draft) {
       const ts = parseDateStr(logDate(log)).getTime();
       (log.entries || []).forEach((en, idx) => {
         if (!(en.sets || []).some(setDone)) return;
-        const key = en.exerciseId || en.name;
+        const key = exerciseNameKey(en.name) || en.exerciseId || "";
         if (!last[key]) last[key] = { ts: ts, idx: idx };
       });
     });
@@ -979,7 +1059,7 @@ function poolItemsOf(draft) {
   const items = [];
   (draft.entries || []).forEach((entry, ei) => {
     if (active[entry.id]) return;
-    const info = last[entry.exerciseId || entry.name];
+    const info = last[exerciseNameKey(entry.name) || entry.exerciseId || ""];
     items.push({ entry: entry, ei: ei, trained: !!info, ts: info ? info.ts : 0, idx: info ? info.idx : 0 });
   });
   items.sort((a, b) => {
@@ -1067,7 +1147,7 @@ function statsOverview() {
       const part = en.part || "其他";
       if (!partMap[part]) partMap[part] = { part: part, sets: 0, kg: 0, plate: 0 };
       partMap[part].sets += done.length; partMap[part].kg += kv; partMap[part].plate += pv;
-      const key = en.exerciseId || en.name;
+      const key = exerciseNameKey(en.name) || en.exerciseId || "";
       if (!exMap[key]) exMap[key] = { name: en.name, part: part, sets: 0, dayMap: {} };
       exMap[key].sets += done.length;
       exMap[key].dayMap[date] = 1;
@@ -1258,9 +1338,9 @@ function recalcPRs(target = state) {
     let count = 0;
     const sessionBest = new Map();
     (log.entries || []).forEach(en => {
-      const identity = en.exerciseId || [en.part, en.name];
-      const key = JSON.stringify([identity, en.equipmentId || null,
-        en.equipmentId || isPlateUnit(en.unit) ? en.unit : "重量"]);
+      // D1：PR 只比较同机 + 同单位。未标器械是单独的“空器械”类，kg/lbs 不互比。
+      const identity = exerciseNameKey(en.name) || en.exerciseId || [en.part, en.name];
+      const key = JSON.stringify([identity, en.equipmentId || null, unitLabel(en.unit)]);
       const b = best.get(key);
       (en.sets || []).forEach(s => {
         s.pr = false;
@@ -1346,4 +1426,3 @@ function fmtSizeText(bytes) {
   if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
   return Math.max(1, Math.round(n / 1024)) + " KB";
 }
-

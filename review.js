@@ -77,25 +77,42 @@ function reviewMuscleIds(ids) {
   return Array.isArray(ids) ? [...new Set(ids.filter(reviewHasMuscle))] : [];
 }
 
+// 同一肌群及其父/子不并选：主练/协同都按叶级计数，宽分类只作原始归属保留。
+function reviewMuscleRelated(a, b) {
+  if (a === b) return true;
+  for (let cur = a; cur; cur = (reviewMuscle(cur) || {}).parent) if (cur === b) return true;
+  for (let cur = b; cur; cur = (reviewMuscle(cur) || {}).parent) if (cur === a) return true;
+  return false;
+}
+
+function reviewIsAncestor(ancestor, id) {
+  for (let cur = (reviewMuscle(id) || {}).parent; cur; cur = (reviewMuscle(cur) || {}).parent) {
+    if (cur === ancestor) return true;
+  }
+  return false;
+}
+
+// 旧自定义映射可能同时存了父级和子级；保留更细的叶级，去掉被包含的父级和与主练冲突的协同。
+function reviewCleanMapping(ids) {
+  const list = reviewMuscleIds(ids);
+  return list.filter(id => !list.some(other => other !== id && reviewIsAncestor(id, other)));
+}
+
 function reviewExerciseMapping(entry) {
   const mappings = state.ui.reviewMappings || {};
-  const exerciseId = entry.exerciseId || entry.id;
-  const custom = Object.prototype.hasOwnProperty.call(mappings, exerciseId) && mappings[exerciseId];
+  // A38：同名 = 同一动作。新映射按名称存；旧的按 exerciseId 存的映射仍可读（迁移）。
+  const nameKey = exerciseNameKey(entry.name);
+  const legacyId = entry.exerciseId || entry.id;
+  const custom = (nameKey && Object.prototype.hasOwnProperty.call(mappings, nameKey) && mappings[nameKey]) ||
+    (legacyId && Object.prototype.hasOwnProperty.call(mappings, legacyId) && mappings[legacyId]);
   if (custom) {
-    const primary = reviewMuscleIds(custom.primary);
-    return { primary, secondary: reviewMuscleIds(custom.secondary), source: "自定义" };
+    const primary = reviewCleanMapping(custom.primary);
+    const secondary = reviewCleanMapping(custom.secondary).filter(id => !primary.some(other => reviewMuscleRelated(id, other)));
+    return { primary, secondary, source: "自定义" };
   }
   const preset = REVIEW_PRESET_MAPPING[entry.part + "/" + entry.name];
   const broad = REVIEW_BROAD_MAPPING[entry.part];
   return { primary: reviewMuscleIds([preset || broad]), secondary: [], source: preset ? "预设" : broad ? "原记录部位" : "未归属" };
-}
-
-function reviewWithParents(ids) {
-  const all = new Set();
-  ids.forEach(id => {
-    for (let current = id; current; current = reviewMuscle(current).parent) all.add(current);
-  });
-  return all;
 }
 
 function reviewWeekDate(value, offset = 0) {
@@ -125,8 +142,10 @@ function reviewWeekStats(value) {
       const sets = (entry.sets || []).filter(set => setDone(set) && !set.skipped && setTotalReps(set) > 0).length;
       if (!sets) continue;
       const mapping = reviewExerciseMapping(entry);
-      const main = reviewWithParents(mapping.primary);
-      const support = reviewWithParents(mapping.secondary);
+      // 只统计叶级本身；父级不再把子项再累加一次（避免 肩中束 11 + 三角肌 11 / 腹直肌 6 + 腹部 6）。
+      // 细分为旧宽分类的动作会直接记到父级，仍保留其原始归属。
+      const main = new Set(mapping.primary);
+      const support = new Set(mapping.secondary);
       if (!main.size) unattributed += sets;
       else if (![...main].some(reviewGoal)) noGoal += sets;
       for (const id of main) {
@@ -158,6 +177,17 @@ const REVIEW_REAR_AREAS = [
   ["hamstrings", "M37 100l12 7-3 31-8 7-7-7-2-20z M63 100l-12 7 3 31 8 7 7-7 2-20z"],
   REVIEW_FRONT_AREAS[5]
 ];
+const REVIEW_MAP_AREAS = new Set([...REVIEW_FRONT_AREAS, ...REVIEW_REAR_AREAS].map(area => area[0]));
+// 旧简笔图只画到宽肌群；覆盖展示先把叶级映射回宽区（W3 换拟真肌头蒙版后删除此兼容）。
+function reviewMapAreaId(id) {
+  let cur = id;
+  for (let i = 0; cur && i < 12; i++) {
+    if (REVIEW_MAP_AREAS.has(cur)) return cur;
+    const muscle = reviewMuscle(cur);
+    cur = muscle && muscle.parent;
+  }
+  return id;
+}
 
 function reviewBodyMap(view, selection, action = "muscle") {
   const areas = view === "正面" ? REVIEW_FRONT_AREAS : REVIEW_REAR_AREAS;
@@ -169,10 +199,9 @@ function reviewBodyMap(view, selection, action = "muscle") {
 }
 
 function reviewWeekCoverage(summary) {
-  const active = new Set(Object.keys(summary.muscles).filter(id => summary.muscles[id].direct));
-  if (!active.size) return '<p class="review-note">本周暂无肌群记录</p>';
-  return '<section class="review-plate" aria-label="本周训练覆盖">' +
-    reviewBodyMap("正面", active, null) + reviewBodyMap("背面", active, null) + '</section>';
+  const active = Object.keys(summary.muscles).filter(id => summary.muscles[id].direct);
+  if (!active.length) return '<p class="review-note">本周暂无肌群记录</p>';
+  return '<section class="review-cover" aria-label="本周训练覆盖">' + atlasPairHTML(active) + '</section>';
 }
 
 function reviewMuscleLabel(id) {
@@ -195,7 +224,7 @@ function reviewBodyDataHTML(summary) {
   const stages = [
     ["训练目标", goalIds],
     ["其他肌群", otherIds]
-  ];
+  ].filter(([, ids]) => ids.length);
   return stages.map(([heading, ids]) => '<section class="glass review-section"><h2>' + heading + '</h2>' +
       (heading === "训练目标" ? '<button type="button" class="mini-btn" id="manageReviewGoals">管理目标</button>' : '') +
       ids.map(id => '<button type="button" class="review-row" data-review-muscle="' + id + '"><strong>' +
@@ -210,7 +239,7 @@ function renderReview(root, params = {}) {
   scr.innerHTML = '<div class="topbar"><span class="review-bar-side"></span><div class="title">复盘</div>' +
     '<span class="review-bar-side"></span></div>' +
     '<div class="card-list review-body"><div class="review-switch" role="group" aria-label="复盘视图">' +
-    '<button type="button" data-review-mode="week">周目标</button><button type="button" data-review-mode="trends">动作趋势</button>' +
+    '<button type="button" data-review-mode="week">周目标</button>' +
     '<button type="button" data-review-mode="stats">统计</button>' +
     '</div><div id="reviewPanel"></div></div>' + tabBarHTML("review");
   const panel = scr.querySelector("#reviewPanel");
@@ -224,23 +253,6 @@ function renderReview(root, params = {}) {
       panel.innerHTML = '<section id="statsBody" aria-label="训练统计">' + statsBodyHTML() + '</section>';
       return;
     }
-    if (mode === "trends") {
-      const recorded = new Map();
-      state.logs.forEach(log => log.entries.forEach(entry => {
-        if (entry.exerciseId && entry.sets.some(setDone) && !recorded.has(entry.exerciseId)) {
-          recorded.set(entry.exerciseId, findExercise(entry.exerciseId) || { ...entry, id: entry.exerciseId });
-        }
-      }));
-      panel.innerHTML = PARTS.map(part => {
-        const entries = [...recorded.values()].filter(ex => ex.part === part)
-          .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
-        if (!entries.length) return "";
-        return '<section class="review-section"><h2>' + part + '</h2>' + entries.map(ex =>
-          '<div class="review-trend-row"><button type="button" data-review-exercise="' + esc(ex.id) + '">' +
-          esc(ex.name) + ' <span aria-hidden="true">›</span></button></div>').join("") + '</section>';
-      }).join("") || '<p class="review-note">暂无训练趋势</p>';
-      return;
-    }
     const summary = reviewWeekStats(week);
     panel.innerHTML = '<div class="review-week" aria-label="周范围"><button type="button" class="mini-btn" data-review-week="-7" aria-label="上一周">‹</button>' +
       '<strong>' + fmtDateShort(summary.start) + ' – ' + fmtDateShort(summary.end) + '</strong>' +
@@ -249,12 +261,11 @@ function renderReview(root, params = {}) {
   }
   scr.addEventListener("click", event => {
     if (event.target.closest("#manageReviewGoals")) { navigate("reviewGoals", { week }); return; }
-    const button = event.target.closest("[data-review-mode], [data-review-week], [data-review-muscle], [data-review-exercise], [data-review-mapping]");
+    const button = event.target.closest("[data-review-mode], [data-review-week], [data-review-muscle], [data-review-mapping]");
     if (!button) return;
     if (button.dataset.reviewMode) { mode = button.dataset.reviewMode; paint(); }
     else if (button.dataset.reviewWeek) { week = reviewWeekDate(week, Number(button.dataset.reviewWeek)); paint(); }
     else if (button.dataset.reviewMuscle) navigate("muscle", { id: button.dataset.reviewMuscle, week });
-    else if (button.dataset.reviewExercise) navigate("exDetail", { id: button.dataset.reviewExercise });
     else if (button.dataset.reviewMapping) navigate("muscleMapping", { id: button.dataset.reviewMapping });
   });
   reviewBindMapKeys(scr);
@@ -273,12 +284,15 @@ function reviewBindMapKeys(scr) {
 }
 
 function reviewDetailImage(id) {
-  if (id !== "deltoid-side") return "";
-  // 遮罩沿样稿已有的肩部高亮区域绘制，只叠加主题色，保留冷灰底图的明暗。
-  return '<figure class="review-relief"><svg viewBox="198 36 454 636" role="img" aria-label="肩中束局部风格示意">' +
-    '<image class="review-relief-art" href="assets/muscle-shoulder-relief.png" width="1536" height="1024"/>' +
-    '<path class="review-relief-highlight" d="M480 119 C524 127 586 169 616 227 C643 280 640 336 621 386 C608 433 576 479 555 549 C544 586 541 630 536 653 C536 606 525 559 526 518 C523 468 516 432 502 398 C487 363 478 325 479 293 C477 239 489 178 480 119Z"/>' +
-    '</svg><figcaption>局部形态示意</figcaption></figure>';
+  const src = reliefSrcForMuscle(id);
+  if (!src) return "";
+  const mask = reliefMaskForMuscle(id);
+  const label = reviewMuscle(id) ? reviewMuscle(id).name : "";
+  // 底图是中性灰阶浮雕；主题色只叠在（后处理生成的）局部蒙版上，换主题即换高亮。
+  return '<figure class="review-relief review-relief-v52" data-relief="' + esc(id) + '">' +
+    '<div class="relief-stage"><img class="review-relief-img" src="' + esc(src) + '" alt="' + esc(label) + '局部拟真浮雕" loading="lazy">' +
+    (mask ? '<span class="review-relief-tint" style="--relief-mask:url(\'' + mask + '\')" aria-hidden="true"></span>' : "") +
+    '</div><figcaption>' + esc(label) + ' · 局部形态</figcaption></figure>';
 }
 
 function renderMuscle(root, params = {}) {
@@ -313,7 +327,7 @@ function renderMuscle(root, params = {}) {
     const muscleButton = event.target.closest("[data-review-muscle]");
     const sourceButton = event.target.closest("[data-review-date]");
     if (muscleButton && muscleButton.dataset.reviewMuscle !== id) navigate("muscle", { id: muscleButton.dataset.reviewMuscle, week: summary.start }, { replace: true });
-    if (sourceButton) navigate("day", { date: sourceButton.dataset.reviewDate });
+    if (sourceButton) navigate("day", { date: sourceButton.dataset.reviewDate }, { motion: "detail" });
   });
   scr.querySelector("#reviewGoalForm").addEventListener("submit", event => {
     event.preventDefault();
@@ -412,41 +426,87 @@ function renderMuscleMapping(root, params = {}) {
   const panel = scr.querySelector("#reviewMapping");
   root.appendChild(scr);
   if (!ex) { panel.textContent = "找不到该动作。"; return scr; }
+  const mappingKey = exerciseNameKey(ex.name) || ex.id;
   const initial = reviewExerciseMapping(ex);
   const assignments = new Map(initial.secondary.map(id => [id, "secondary"]));
   initial.primary.forEach(id => assignments.set(id, "primary"));
-  function nextAssignment(id) {
-    const current = assignments.get(id);
-    if (current === "secondary") assignments.delete(id);
-    else assignments.set(id, current === "primary" ? "secondary" : "primary");
-    paint();
+  let errorText = "";
+  const idsOf = role => [...assignments].filter(([, value]) => value === role).map(([id]) => id);
+  function optionsHTML(placeholder) {
+    const used = [...assignments.keys()];
+    const available = reviewMuscleKeys().filter(id => !used.some(other => reviewMuscleRelated(id, other)));
+    if (!available.length) return '<option value="">没有其他可添加的肌群</option>';
+    return '<option value="">' + placeholder + '</option>' + available.map(id =>
+      '<option value="' + esc(id) + '">' + reviewMuscleLabel(id) + '</option>').join("");
+  }
+  function listHTML(role, ids) {
+    if (!ids.length) return '<li class="mapping-empty">' + (role === "primary" ? "还没有主练肌群" : "没有协同肌群") + '</li>';
+    return ids.map(id => '<li class="mapping-item" data-assigned="' + esc(id) + '"><strong>' + reviewMuscleLabel(id) +
+      '</strong><span class="mapping-item-actions"><button type="button" data-move-to="' + (role === "primary" ? "secondary" : "primary") +
+      '" data-muscle="' + esc(id) + '">' + (role === "primary" ? "改为协同" : "改为主练") +
+      '</button><button type="button" data-remove-muscle="' + esc(id) + '" aria-label="移除' + reviewMuscleLabel(id) + '">移除</button></span></li>').join("");
   }
   function paint() {
-    const selected = new Set([...assignments.keys()]);
-    panel.innerHTML = '<p class="review-note">点选部位，在主目标、协同和未设置之间切换。保存后用于统计这个动作的训练记录。</p>' +
-      '<section class="review-plate">' + reviewBodyMap("正面", selected, "assignment") + reviewBodyMap("背面", selected, "assignment") + '</section>' +
-      '<section class="glass review-section"><h2>部位归属</h2>' + reviewMuscleKeys().map(id =>
-        '<button type="button" class="review-row" data-review-assignment="' + id + '"><strong>' + reviewMuscleLabel(id) +
-        '</strong><span>' + (({ primary: "主目标", secondary: "协同" })[assignments.get(id)] || "未设置") + '</span></button>').join("") +
-      '</section><div class="review-map-actions"><button type="button" class="mini-btn" id="reviewMappingReset">恢复预设</button>' +
+    const primary = idsOf("primary"), secondary = idsOf("secondary");
+    const selectedIds = [...assignments.keys()];
+    panel.innerHTML = '<p class="review-note">先定主练肌群，再把顺带参与的肌群加入协同。主练与协同互斥，同一肌群不会重复统计。</p>' +
+      '<details class="mapping-preview"><summary>全身浮雕示意（辅助显示）</summary>' + atlasPairHTML(selectedIds) + '</details>' +
+      '<section class="mapping-block"><div class="mapping-head"><h2>主练肌群</h2><span class="mapping-count">' + primary.length + ' 个</span></div>' +
+      '<p class="review-note">主要发力的肌群，可添加多个；组数记在主练名下。</p><ul class="mapping-list" data-mapping-list="primary">' +
+      listHTML("primary", primary) + '</ul><div class="mapping-add"><label for="mapPrimaryAdd">添加主练肌群</label>' +
+      '<select id="mapPrimaryAdd">' + optionsHTML("选择肌群") + '</select><button type="button" class="mini-btn" data-add-role="primary">添加</button></div></section>' +
+      '<section class="mapping-block"><div class="mapping-head"><h2>协同肌群</h2><span class="mapping-count">' + secondary.length + ' 个</span></div>' +
+      '<p class="review-note">顺带参与，只记协同组数，不计入主练目标。</p><ul class="mapping-list" data-mapping-list="secondary">' +
+      listHTML("secondary", secondary) + '</ul><div class="mapping-add"><label for="mapSecondaryAdd">添加协同肌群</label>' +
+      '<select id="mapSecondaryAdd">' + optionsHTML("选择肌群") + '</select><button type="button" class="mini-btn" data-add-role="secondary">添加</button></div></section>' +
+      '<output id="mappingError" class="mapping-error" role="alert">' + esc(errorText) + '</output>' +
+      '<div class="review-map-actions"><button type="button" class="mini-btn" id="reviewMappingReset">恢复预设</button>' +
       '<button type="button" class="ok-btn" id="reviewMappingSave">保存</button></div>';
   }
   panel.addEventListener("click", event => {
-    const button = event.target.closest("[data-review-assignment], #reviewMappingSave, #reviewMappingReset");
+    const move = event.target.closest("[data-move-to]");
+    if (move) {
+      if (assignments.has(move.dataset.muscle)) {
+        assignments.set(move.dataset.muscle, move.dataset.moveTo);
+        errorText = "";
+        paint();
+      }
+      return;
+    }
+    const remove = event.target.closest("[data-remove-muscle]");
+    if (remove) { assignments.delete(remove.dataset.removeMuscle); errorText = ""; paint(); return; }
+    const add = event.target.closest("[data-add-role]");
+    if (add) {
+      const role = add.dataset.addRole;
+      const select = panel.querySelector(role === "primary" ? "#mapPrimaryAdd" : "#mapSecondaryAdd");
+      if (!select || !select.value) { errorText = "先选择一个肌群。"; paint(); return; }
+      const id = select.value;
+      if (reviewMuscleKeys().some(other => other !== id && assignments.has(other) && reviewMuscleRelated(id, other))) {
+        errorText = "这个肌群或它的父/子肌群已经归属，不能再重复添加。"; paint(); return;
+      }
+      assignments.set(id, role); errorText = ""; paint(); return;
+    }
+    const button = event.target.closest("#reviewMappingSave, #reviewMappingReset");
     if (!button) return;
-    if (button.dataset.reviewAssignment) { nextAssignment(button.dataset.reviewAssignment); return; }
-    const data = { ...state.ui.reviewMappings };
+    const previousMappings = state.ui.reviewMappings || {};
+    const data = { ...previousMappings };
     if (button.id === "reviewMappingReset") {
       delete data[ex.id];
+      delete data[mappingKey];
+      state.ui.reviewMappings = data;
+      if (!saveState()) { state.ui.reviewMappings = previousMappings; errorText = "保存失败，请重试。"; paint(); return; }
+      back();
     } else {
-      const ids = type => [...assignments].filter(([, value]) => value === type).map(([id]) => id);
-      Object.defineProperty(data, ex.id, { value: { primary: ids("primary"), secondary: ids("secondary") }, enumerable: true, configurable: true, writable: true });
+      const primary = idsOf("primary");
+      if (!primary.length) { errorText = "至少选择一个主练肌群。"; paint(); return; }
+      const ids = role => idsOf(role);
+      delete data[ex.id];
+      Object.defineProperty(data, mappingKey, { value: { primary: ids("primary"), secondary: ids("secondary") }, enumerable: true, configurable: true, writable: true });
+      state.ui.reviewMappings = data;
+      if (!saveState()) { state.ui.reviewMappings = previousMappings; errorText = "保存失败，请重试。"; paint(); return; }
+      back();
     }
-    state.ui.reviewMappings = data;
-    saveState();
-    back();
   });
-  reviewBindMapKeys(scr);
   paint();
   return scr;
 }

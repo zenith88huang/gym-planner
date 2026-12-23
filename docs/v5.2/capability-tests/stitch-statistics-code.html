@@ -1,0 +1,318 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>复盘 · 统计 — 修身策 Form Atlas</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#14533C',
+        'on-primary': '#F6F5F0',
+        'primary-container': '#DCE7E0',
+        'on-primary-container': '#0E3B2A',
+        'surface': '#F6F5F0',
+        'surface-container-low': '#EFECE4',
+        'surface-container': '#E8E6DE',
+        'on-surface': '#1C1E1B',
+        'on-surface-variant': '#5E625D',
+        'outline': '#333632',
+        'outline-variant': '#DFDDD5',
+        'error': '#93000A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'none': '0px',
+        'xs': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'page-margin': '20px',
+        'section-sm': '24px',
+        'section-md': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Serif SC"', 'sans-serif'],
+        'headline': ['"Noto Serif SC"', 'sans-serif'],
+        'title': ['"Noto Sans SC"', 'sans-serif'],
+        'body': ['"Noto Sans SC"', 'sans-serif'],
+        'label': ['"Noto Sans SC"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['36px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0.5px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-container">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto bg-surface flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Journal Masthead & Peer Tabs -->
+    <div>
+      <header class="px-page-margin pt-gutter-lg">
+        <div class="flex items-center justify-between pb-gutter-md border-b border-outline">
+          <div class="flex items-center gap-gutter-sm">
+            <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tracking-wide">复盘</h1>
+            <span class="inline-flex items-center justify-center w-5 h-5 bg-primary text-on-primary rounded-xs font-headline text-label-sm leading-none" aria-hidden="true">策</span>
+          </div>
+          <span data-design-text-token="label-md" class="font-headline text-label-md text-on-surface tabular-nums tracking-widest">2026</span>
+        </div>
+
+        <!-- Peer Text Tabs (No pills or segmented control) -->
+        <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="pt-gutter-md">
+          <div role="tablist" aria-label="复盘视图" class="flex items-center gap-section-sm border-b border-outline-variant">
+            <button type="button" role="tab" id="tab-goals" aria-selected="false" aria-controls="panel-goals" tabindex="-1" class="pb-gutter-sm border-b-2 border-transparent font-label text-title-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="title-md">周目标</span>
+            </button>
+            <button type="button" role="tab" id="tab-stats" aria-selected="true" aria-controls="panel-stats" tabindex="0" class="pb-gutter-sm border-b-2 border-primary font-label text-title-md text-on-surface transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="title-md">统计</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Printed-Ledger Body -->
+      <main role="tabpanel" id="panel-stats" aria-labelledby="tab-stats" tabindex="0" class="px-page-margin pt-section-sm pb-section-md flex flex-col gap-section-sm">
+        <!-- Weekly Headline -->
+        <section aria-labelledby="weekly-heading" class="flex items-end justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 id="weekly-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">本周训练</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">12.21–12.27</p>
+          </div>
+          <div class="flex items-baseline gap-gutter-xs">
+            <span data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-primary tabular-nums">29</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">组</span>
+          </div>
+        </section>
+
+        <!-- Compact Factual Overview (Thin Ruled Row, Not Boxes) -->
+        <section aria-label="本周概览" class="border-t border-outline border-b border-outline-variant py-gutter-md">
+          <dl class="grid grid-cols-3 divide-x divide-outline-variant">
+            <div class="pr-gutter-sm flex flex-col gap-gutter-xs">
+              <dt data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">天训练</dt>
+              <dd class="flex items-baseline gap-gutter-xs">
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface tabular-nums">7</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">天</span>
+              </dd>
+            </div>
+            <div class="px-gutter-md flex flex-col gap-gutter-xs">
+              <dt data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">总组数</dt>
+              <dd class="flex items-baseline gap-gutter-xs">
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-primary tabular-nums">29</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">组</span>
+              </dd>
+            </div>
+            <div class="pl-gutter-md flex flex-col gap-gutter-xs">
+              <dt data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">累计时长</dt>
+              <dd>
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface tabular-nums">1h41m</span>
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- Muscle Group Distribution (Accounting-Like Ledger) -->
+        <section aria-labelledby="muscle-heading" class="flex flex-col gap-gutter-sm">
+          <div class="flex items-baseline justify-between">
+            <h2 id="muscle-heading" data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">肌群分布</h2>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">完成 / 目标</span>
+          </div>
+
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="border-t border-outline">
+            <ul class="divide-y divide-outline-variant" role="list">
+              <!-- Row 1: 胸 -->
+              <li class="py-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-baseline justify-between gap-gutter-sm">
+                  <span data-design-text-token="body-md" class="font-body text-body-md font-medium text-on-surface">胸</span>
+                  <div class="flex items-baseline gap-gutter-xs tabular-nums">
+                    <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-primary">8</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">组</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">/ 目标 12–14</span>
+                  </div>
+                </div>
+                <div class="w-full h-0.5 bg-surface-container overflow-hidden" role="progressbar" aria-valuenow="8" aria-valuemin="0" aria-valuemax="12" aria-label="胸完成进度 8 / 12 组">
+                  <div class="h-full bg-primary w-2/3"></div>
+                </div>
+              </li>
+
+              <!-- Row 2: 肩中束 -->
+              <li class="py-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-baseline justify-between gap-gutter-sm">
+                  <span data-design-text-token="body-md" class="font-body text-body-md font-medium text-on-surface">肩中束</span>
+                  <div class="flex items-baseline gap-gutter-xs tabular-nums">
+                    <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-primary">11</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">组</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">/ 目标 12–16</span>
+                  </div>
+                </div>
+                <div class="w-full h-0.5 bg-surface-container overflow-hidden" role="progressbar" aria-valuenow="11" aria-valuemin="0" aria-valuemax="12" aria-label="肩中束完成进度 11 / 12 组">
+                  <div class="h-full bg-primary w-11/12"></div>
+                </div>
+              </li>
+
+              <!-- Row 3: 肱三头肌 -->
+              <li class="py-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-baseline justify-between gap-gutter-sm">
+                  <span data-design-text-token="body-md" class="font-body text-body-md font-medium text-on-surface">肱三头肌</span>
+                  <div class="flex items-baseline gap-gutter-xs tabular-nums">
+                    <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-primary">4</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">组</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">/ 目标 6–8</span>
+                  </div>
+                </div>
+                <div class="w-full h-0.5 bg-surface-container overflow-hidden" role="progressbar" aria-valuenow="4" aria-valuemin="0" aria-valuemax="6" aria-label="肱三头肌完成进度 4 / 6 组">
+                  <div class="h-full bg-primary w-2/3"></div>
+                </div>
+              </li>
+
+              <!-- Row 4: 腹直肌 -->
+              <li class="py-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-baseline justify-between gap-gutter-sm">
+                  <span data-design-text-token="body-md" class="font-body text-body-md font-medium text-on-surface">腹直肌</span>
+                  <div class="flex items-baseline gap-gutter-xs tabular-nums">
+                    <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-primary">6</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">组</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">/ 目标 10–12</span>
+                  </div>
+                </div>
+                <div class="w-full h-0.5 bg-surface-container overflow-hidden" role="progressbar" aria-valuenow="6" aria-valuemin="0" aria-valuemax="10" aria-label="腹直肌完成进度 6 / 10 组">
+                  <div class="h-full bg-primary w-3/5"></div>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Quiet Weekly Rhythm Strip (Factual Only) -->
+        <section aria-labelledby="rhythm-heading" class="pt-gutter-xs flex flex-col gap-gutter-md">
+          <div class="flex items-baseline justify-between">
+            <h2 id="rhythm-heading" data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">本周节奏</h2>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">周三 29 组</span>
+          </div>
+
+          <div class="border-t border-outline-variant pt-gutter-md grid grid-cols-7 text-center">
+            <div class="flex flex-col items-center gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">一</span>
+              <span data-design-text-token="body-sm" class="font-headline text-body-sm text-on-surface-variant tabular-nums">21</span>
+              <span class="w-1 h-1 rounded-full bg-outline-variant" aria-hidden="true"></span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">二</span>
+              <span data-design-text-token="body-sm" class="font-headline text-body-sm text-on-surface-variant tabular-nums">22</span>
+              <span class="w-1 h-1 rounded-full bg-outline-variant" aria-hidden="true"></span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">三</span>
+              <span data-design-text-token="body-sm" class="font-headline text-body-sm text-primary tabular-nums">23</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-primary" aria-label="已记录训练"></span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">四</span>
+              <span data-design-text-token="body-sm" class="font-headline text-body-sm text-on-surface tabular-nums border-b border-outline pb-0.5">24</span>
+              <span class="w-1 h-1 rounded-full bg-outline-variant" aria-hidden="true"></span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">五</span>
+              <span data-design-text-token="body-sm" class="font-headline text-body-sm text-on-surface-variant tabular-nums">25</span>
+              <span class="w-1 h-1 rounded-full bg-outline-variant" aria-hidden="true"></span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">六</span>
+              <span data-design-text-token="body-sm" class="font-headline text-body-sm text-on-surface-variant tabular-nums">26</span>
+              <span class="w-1 h-1 rounded-full bg-outline-variant" aria-hidden="true"></span>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">日</span>
+              <span data-design-text-token="body-sm" class="font-headline text-body-sm text-on-surface-variant tabular-nums">27</span>
+              <span class="w-1 h-1 rounded-full bg-outline-variant" aria-hidden="true"></span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Quiet Footer Navigation (No CTA button) -->
+    <footer class="border-t border-outline-variant bg-surface px-gutter-sm py-gutter-sm">
+      <nav aria-label="主导航" class="grid grid-cols-5 items-center text-center">
+        <a href="#records" class="flex flex-col items-center gap-gutter-xs py-gutter-xs text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path>
+            <path d="M14 3v5h5"></path>
+            <path d="M9 13h6M9 17h4"></path>
+          </svg>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">记录</span>
+        </a>
+
+        <a href="#review" aria-current="page" class="flex flex-col items-center gap-gutter-xs py-gutter-xs text-primary">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19h16"></path>
+            <path d="M7 16v-5M12 16V7M17 16v-8"></path>
+          </svg>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm font-medium">复盘</span>
+        </a>
+
+        <a href="#start" class="flex flex-col items-center gap-gutter-xs py-gutter-xs text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"></path>
+          </svg>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">开始训练</span>
+        </a>
+
+        <a href="#library" class="flex flex-col items-center gap-gutter-xs py-gutter-xs text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <path d="M9 13h6"></path>
+          </svg>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">动作库</span>
+        </a>
+
+        <a href="#settings" class="flex flex-col items-center gap-gutter-xs py-gutter-xs text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 8h16M4 16h16"></path>
+            <circle cx="9" cy="8" r="2" fill="#F6F5F0"></circle>
+            <circle cx="15" cy="16" r="2" fill="#F6F5F0"></circle>
+          </svg>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">设置</span>
+        </a>
+      </nav>
+    </footer>
+
+  </div>
+
+
+
+</body></html>

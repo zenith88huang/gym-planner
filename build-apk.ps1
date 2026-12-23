@@ -37,7 +37,7 @@ try {
     $out = 'build/form-atlas-' + [guid]::NewGuid().ToString('N')
     $assetRoot = "$out/assets"
     New-Item -ItemType Directory -Force -Path $assetRoot, "$out/gen", "$out/classes", "$out/dex", 'dist' | Out-Null
-    $webFiles = @('index.html', 'styles.css', 'data.js', 'store.js', 'ui.js', 'interactions.js', 'screens.js',
+$webFiles = @('index.html', 'styles.css', 'data.js', 'store.js', 'ui.js', 'atlas.js', 'interactions.js', 'screens.js',
         'settings.js', 'settings.css', 'review.js', 'review.css', 'main.js')
     Copy-Item -LiteralPath $webFiles -Destination $assetRoot
     Copy-Item -LiteralPath 'assets' -Destination $assetRoot -Recurse

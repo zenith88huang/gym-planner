@@ -108,14 +108,18 @@ body::before {
     linear-gradient(180deg, var(--bg-2), var(--bg));
   will-change: transform, opacity;
 }
-.screen.enter { animation: screenIn 0.38s var(--ease-out) both; }
-.screen.exit  { animation: screenOut 0.3s ease both; }
-.screen.back-enter { animation: screenBackIn 0.38s var(--ease-out) both; }
-.screen.back-exit  { animation: screenBackOut 0.3s ease both; }
-@keyframes screenIn   { from { transform: translateX(60px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes screenOut  { from { transform: none; opacity: 1; } to { transform: translateX(-40px); opacity: 0; } }
-@keyframes screenBackIn  { from { transform: translateX(-60px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes screenBackOut { from { transform: none; opacity: 1; } to { transform: translateX(60px); opacity: 0; } }
+.screen.enter { animation: screenIn 0.22s var(--ease-out) both; }
+.screen.exit  { animation: screenOut 0.2s ease both; }
+.screen.back-enter { animation: screenBackIn 0.22s var(--ease-out) both; }
+.screen.back-exit  { animation: screenBackOut 0.2s ease both; }
+@keyframes screenIn   { from { transform: translateX(16px); opacity: .55; } to { transform: none; opacity: 1; } }
+@keyframes screenOut  { from { transform: none; opacity: 1; } to { transform: translateX(-10px); opacity: .6; } }
+@keyframes screenBackIn  { from { transform: translateX(-16px); opacity: .55; } to { transform: none; opacity: 1; } }
+@keyframes screenBackOut { from { transform: none; opacity: 1; } to { transform: translateX(10px); opacity: .6; } }
+.screen.train-enter { animation: trainIn 0.26s var(--ease-out) both; }
+@keyframes trainIn { from { transform: translateY(22px) scale(.985); opacity: .55; } to { transform: none; opacity: 1; } }
+.screen.detail-enter { animation: detailIn 0.22s var(--ease-out) both; }
+@keyframes detailIn { from { transform: translateY(10px) scale(.992); opacity: .55; } to { transform: none; opacity: 1; } }
 
 /* ---------- 通用玻璃卡片 ---------- */
 .glass {
@@ -203,22 +207,20 @@ body::before {
   right: 6px;
   width: 58px;
   min-height: 48px;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 3px;
-  background: var(--surface);
-  border: 1px solid var(--glass-border);
-  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   color: var(--text-dim);
-  font: inherit;
-  font-size: .8rem;
   opacity: 0;
   pointer-events: none;
   cursor: pointer;
   transition: opacity .14s ease-out;
 }
-.ex-delete svg { width: 16px; height: 16px; }
+.ex-delete svg { width: 20px; height: 20px; }
 .ex-delete.danger { color: var(--danger); }
 .swipe-revealed > .ex-delete { opacity: 1; pointer-events: auto; }
 .stack-card > .ex-card, .stack-card > .sess-card, .stack-card > .log-card {
@@ -517,10 +519,9 @@ body::before {
 #toast {
   position: fixed; left: 50%; bottom: 90px;
   transform: translateX(-50%) translateY(20px);
-  background: rgba(20, 30, 45, .92);
-  border: 1px solid var(--glass-border);
-  backdrop-filter: blur(14px);
-  color: var(--text);
+  background: var(--text);
+  border: 1px solid transparent;
+  color: var(--bg);
   padding: 11px 22px; border-radius: 999px;
   font-size: 13.5px;
   opacity: 0; pointer-events: none;
@@ -1078,11 +1079,13 @@ body::before {
 }
 
 .screen { background: var(--bg); }
-.screen.tab-enter { animation: tab-appear 140ms ease-out both; }
+.screen.tab-enter { animation: tab-appear 180ms var(--ease-out) both; }
 @keyframes tab-appear {
-  from { opacity: .82; }
-  to { opacity: 1; }
+  from { opacity: .68; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
 }
+.cal-body.cal-swap { animation: calSwap 180ms var(--ease-out) both; }
+@keyframes calSwap { from { opacity: .35; } to { opacity: 1; } }
 
 .journal-screen {
   --journal-number: "Times New Roman", "Noto Serif", serif;
@@ -1218,18 +1221,49 @@ body::before {
 .journal-set-count { white-space: nowrap; color: var(--accent); }
 .journal-set-count small { margin-left: 3px; }
 .journal-row .lc-check {
-  position: static;
-  width: 32px;
-  height: auto;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
+  border-radius: 0;
   background: transparent;
-  color: var(--text-faint);
+  color: transparent;
   cursor: pointer;
-  opacity: .55;
+  opacity: 1;
 }
-.journal-row .lc-check.on { color: var(--accent); opacity: 1; }
-.journal-row .lc-check svg { width: 13px; height: 13px; }
+.journal-row .lc-check::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  background: transparent;
+  transition: background .15s, border-color .15s;
+}
+.journal-row .lc-check svg {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  color: var(--on-accent);
+  opacity: 0;
+  transform: scale(.65);
+  transition: opacity .16s, transform .2s var(--ease-out);
+}
+.journal-row .lc-check.on { background: transparent; border-color: transparent; color: var(--on-accent); opacity: 1; }
+.journal-row .lc-check.on::before { background: var(--accent); border-color: var(--accent); }
+.journal-row .lc-check.on svg { opacity: 1; transform: none; }
 .journal-screen .tabbar { border-color: var(--journal-rule); }
+/* 底栏是应用壳，不应跟着记录页的正文内边距一起缩进。 */
+.journal-screen > .tabbar { margin-inline: -14px; }
+@media (max-width: 360px) {
+  .journal-screen > .tabbar { margin-inline: -10px; }
+}
 .sum-icon svg { color: var(--accent); }
 .training-pool {
   flex: none;
@@ -1307,7 +1341,8 @@ body::before {
   .journal-shoulder { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .screen.tab-enter, .screen.enter, .screen.exit, .screen.back-enter, .screen.back-exit {
+  .screen.tab-enter, .screen.enter, .screen.exit, .screen.back-enter, .screen.back-exit,
+  .screen.train-enter, .screen.detail-enter, .cal-body.cal-swap {
     animation: none;
   }
   .stack-card > .ex-delete, .stack-card > .log-card, .stack-card > .sess-card, .stack-card > .ex-card {
@@ -1487,3 +1522,106 @@ body::before {
   border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;
   -webkit-overflow-scrolling: touch;
 }
+
+/* ============================================================
+   v5.2 · A37 纯图器械选择 / A42 日详情图文块
+   ============================================================ */
+.equipment-pick {
+  display: flex; align-items: center; justify-content: center;
+  width: 64px; height: 56px; min-height: 44px; padding: 2px;
+  border: 1px solid var(--glass-border); border-radius: 8px;
+  background: var(--bg-2); color: var(--text); cursor: pointer;
+}
+.equipment-pick .equipment-art { width: 100%; height: 100%; }
+.equipment-empty-frame {
+  display: block; width: 100%; height: 100%; min-height: 40px;
+  border: 1px dashed var(--glass-border); border-radius: 6px;
+  background: transparent;
+}
+.draft-equipment { margin: 4px 0 2px; }
+.equipment-append {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 44px; margin: 4px 0 0 6px;
+}
+.equipment-append svg { width: 15px; height: 15px; }
+
+.equipment-sheet { padding: 14px 14px 12px; }
+.equipment-sheet .sheet-title { padding: 2px 0 8px; font-size: 17px; }
+.equipment-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.equipment-choice {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  min-height: 142px; padding: 10px; border: 1px solid var(--glass-border); border-radius: 12px;
+  background: var(--bg-2); color: var(--text); cursor: pointer;
+}
+.equipment-choice .equipment-art { width: 102px; height: 120px; }
+.equipment-choice .equipment-empty-frame { min-height: 118px; }
+.equipment-choice.on { border-color: var(--accent); background: var(--accent-soft); }
+.equipment-choice-check { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; color: var(--accent); }
+.equipment-sheet-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+.day-action { padding-top: 13px; }
+.day-action-head { display: flex; align-items: baseline; gap: 8px; }
+.day-action-no {
+  flex: none; font-family: "Times New Roman", Georgia, serif; font-size: 13px;
+  letter-spacing: .04em; color: var(--text-dim); font-variant-numeric: tabular-nums;
+}
+.day-action-head .la-name {
+  flex: 1; min-width: 0; padding: 0; border: 0; background: transparent;
+  color: var(--text); font-size: 17px; font-weight: 600; line-height: 1.35;
+  text-align: left; overflow-wrap: anywhere;
+}
+.day-action-head .day-exercise { cursor: pointer; }
+.day-action .la-vol { font-size: 13px; }
+.day-action .day-action-meta { margin-top: 4px; }
+.day-figures { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(96px, .65fr); gap: 10px; align-items: stretch; margin: 10px 0 2px; }
+.day-muscle-fig { min-width: 0; margin: 0; }
+.day-muscle-fig img {
+  display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover;
+  border-radius: 10px; background: var(--bg-2);
+}
+.day-muscle-fig figcaption { margin-top: 4px; color: var(--text-dim); font-size: 11px; }
+.day-equipment-fig { display: flex; align-items: stretch; justify-content: center; }
+.day-equipment-pick {
+  width: 100%; max-width: 150px; height: auto; aspect-ratio: 1 / 1.08;
+  padding: 8px; border-radius: 12px; background: var(--surface);
+}
+.day-equipment-pick .equipment-art { width: 100%; height: 100%; }
+.day-equipment-pick .equipment-empty-frame { min-height: 100%; }
+.day-muscle-fig .fig-empty { display: block; width: 100%; aspect-ratio: 3 / 2; border: 1px dashed var(--glass-border); border-radius: 10px; }
+
+/* W3-06：动作库卡片主信息 = 归属部位 + 该部位肌肉缩略图；不再把历史最大/日期/组串塞进列表。 */
+.ex-card-v52 { align-items: center; gap: 12px; padding: 10px 12px; }
+.ex-thumb {
+  flex: none; width: 84px; height: 64px; display: block; overflow: hidden;
+  border-radius: 8px; background: #0b1422;
+}
+.ex-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ex-thumb-empty {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+  color: var(--text-dim); font-family: "Songti SC", SimSun, serif; font-size: 22px;
+  border: 1px dashed var(--glass-border);
+}
+.ex-main-v52 { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.ex-card-v52 .ex-name {
+  display: block; flex: 1; width: auto; padding-right: 0; border-right: 0;
+  font-size: 15px; line-height: 1.35; overflow-wrap: anywhere;
+}
+.ex-card-v52 .ex-part { margin-top: 5px; color: var(--text-dim); font-size: 11.5px; letter-spacing: .02em; }
+.ex-chevron { flex: none; color: var(--text-faint); font-size: 19px; line-height: 1; }
+
+/* W4：年视图从 12 个空卡片改为 12 行索引；三十一天压成一条周带，年份一眼可扫。 */
+.yr-grid.yr-ledger { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--glass-border); }
+.yr-ledger .yr-cell {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) 42px; align-items: center; gap: 10px;
+  width: 100%; min-height: 46px; padding: 7px 2px; border: 0; border-bottom: 1px solid var(--glass-border);
+  border-radius: 0; background: transparent; text-align: left;
+}
+.yr-ledger .yr-cell.has { border-color: var(--glass-border); }
+.yr-ledger .yr-m { color: var(--text-dim); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.yr-ledger .yr-m small { margin-left: 1px; font-size: 10px; font-weight: 400; }
+.yr-ledger .yr-cell.has .yr-m { color: var(--text); }
+.yr-ledger .yr-mini { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 2px; align-items: center; }
+.yr-ledger .yr-mini i { display: block; width: 100%; height: 6px; border-radius: 1px; background: var(--glass-border); opacity: .55; }
+.yr-ledger .yr-mini i.on { background: var(--accent); opacity: 1; }
+.yr-ledger .yr-c { color: var(--text-dim); font-size: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.yr-ledger .yr-cell.has .yr-c { color: var(--accent); }

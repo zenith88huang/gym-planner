@@ -41,10 +41,11 @@ function navigate(name, params, opts) {
       old.remove();
     } else {
       old.classList.add("exit");
-      setTimeout(() => old.remove(), 320);
+      setTimeout(() => old.remove(), 240);
     }
   }
-  scr.classList.add(opts.tab ? "tab-enter" : "enter");
+  scr.classList.add(opts.motion === "train" ? "train-enter" :
+    opts.motion === "detail" ? "detail-enter" : opts.tab ? "tab-enter" : "enter");
   appRoot.__stack = appRoot.__stack || [];
   if (opts.resetStack) appRoot.__stack = [];
   else if (opts.replace) appRoot.__stack.pop();
@@ -59,7 +60,7 @@ function back() {
   const old = currentScreen();
   if (old) {
     old.classList.add("back-exit");
-    setTimeout(() => old.remove(), 320);
+    setTimeout(() => old.remove(), 230);
   }
   const scr = RENDERERS[prev.name](appRoot, prev.params || {});
   if (scr) {
