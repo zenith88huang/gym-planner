@@ -2,17 +2,6 @@
 // screens.js - 四个界面的渲染
 // ============================================================
 
-// ---------- 计划页动作卡：名称 + 历史最大容量 ----------
-function exStatHTML(ex) {
-  const best = exerciseMaxVolume(ex.id, ex.name);
-  if (!best) return '<div class="ex-stat-empty">还没有记录 · 练一次就有数据</div>';
-  return '<div class="ex-stat">' +
-      '<div class="es-vol">' + best.volumeText + '</div>' +
-      '<div class="es-date">' + fmtDateShort(best.date) + ' · ' + (best.isBodyweight ? "最近一次（自重）" : "历史最大") + '</div>' +
-      '<div class="es-sets">' + esc(best.setsText) + '</div>' +
-    '</div>';
-}
-
 // ============================================================
 // 界面一: 主界面
 // ============================================================

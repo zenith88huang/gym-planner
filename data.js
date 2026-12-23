@@ -4,8 +4,8 @@
 // ============================================================
 
 // ---- 应用版本（发新版只改这两处；build-apk.sh 会读它们，应用内「检查更新」也读它们）----
-const APP_VERSION = "5.2.4";
-const APP_VERSION_CODE = 24;
+const APP_VERSION = "5.2.5";
+const APP_VERSION_CODE = 25;
 // 应用内检查更新拉取的 GitHub 仓库（releases/latest）
 const APP_REPO = "zenith88huang/gym-planner";
 

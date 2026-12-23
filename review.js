@@ -317,7 +317,7 @@ function renderReviewGoals(root, params = {}) {
       '<label>最少组数<input name="lower" type="number" min="1" max="999" required></label>' +
       '<label>最多组数<input name="upper" type="number" min="1" max="999" required></label>' +
       '<button type="submit" class="mini-btn">添加</button><output role="status"></output></form>' +
-    '<button type="button" class="mini-btn" id="resetGoalList">恢复预设目标</button></div></div>');
+    '<button type="button" class="mini-btn" id="resetGoalList">恢复预设</button></div></div>');
   const repaint = () => {
     saveState();
     navigate("reviewGoals", params, { replace: true });
@@ -359,7 +359,7 @@ function renderReviewGoals(root, params = {}) {
   });
   scr.querySelector("#resetGoalList").addEventListener("click", () => openConfirmSheet({
     title: "恢复预设周目标",
-    desc: "将恢复预设目标的区间与顺序。自定义肌群和历史归属继续保留。",
+    desc: "恢复预设区间与顺序；自定义肌群与历史归属保留。",
     okText: "恢复预设",
     onOk: () => {
       state.ui.reviewGoals = {};
@@ -404,14 +404,14 @@ function renderMuscleMapping(root, params = {}) {
   function paint() {
     const primary = idsOf("primary"), secondary = idsOf("secondary");
     const selectedIds = [...assignments.keys()];
-    panel.innerHTML = '<p class="review-note">先定主练肌群，再把顺带参与的肌群加入协同。主练与协同互斥，同一肌群不会重复统计。</p>' +
-      '<details class="mapping-preview"><summary>全身浮雕示意（辅助显示）</summary>' + atlasPairHTML(selectedIds) + '</details>' +
+    panel.innerHTML = '<p class="review-note">先定主练，再把顺带参与的加入协同；同一肌群只算一次。</p>' +
+      '<details class="mapping-preview"><summary>全身浮雕示意</summary>' + atlasPairHTML(selectedIds) + '</details>' +
       '<section class="mapping-block"><div class="mapping-head"><h2>主练肌群</h2><span class="mapping-count">' + primary.length + ' 个</span></div>' +
-      '<p class="review-note">主要发力的肌群，可添加多个；组数记在主练名下。</p><ul class="mapping-list" data-mapping-list="primary">' +
+      '<p class="review-note">主要发力，可多个；组数记主练。</p><ul class="mapping-list" data-mapping-list="primary">' +
       listHTML("primary", primary) + '</ul><div class="mapping-add"><label for="mapPrimaryAdd">添加主练肌群</label>' +
       '<select id="mapPrimaryAdd">' + optionsHTML("选择肌群") + '</select><button type="button" class="mini-btn" data-add-role="primary">添加</button></div></section>' +
       '<section class="mapping-block"><div class="mapping-head"><h2>协同肌群</h2><span class="mapping-count">' + secondary.length + ' 个</span></div>' +
-      '<p class="review-note">顺带参与，只记协同组数，不计入主练目标。</p><ul class="mapping-list" data-mapping-list="secondary">' +
+      '<p class="review-note">顺带参与，只记协同，不计主练目标。</p><ul class="mapping-list" data-mapping-list="secondary">' +
       listHTML("secondary", secondary) + '</ul><div class="mapping-add"><label for="mapSecondaryAdd">添加协同肌群</label>' +
       '<select id="mapSecondaryAdd">' + optionsHTML("选择肌群") + '</select><button type="button" class="mini-btn" data-add-role="secondary">添加</button></div></section>' +
       '<output id="mappingError" class="mapping-error" role="alert">' + esc(errorText) + '</output>' +
