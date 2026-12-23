@@ -581,9 +581,8 @@ body::before {
   cursor: pointer;
   transition: color .2s;
 }
-.tab-item svg { width: 23px; height: 23px; }
+.tab-item svg { width: 23px; height: 23px; stroke-width: 1.65px; }
 .tab-item.on, .tab-item[data-tab="training"] svg { color: var(--accent); }
-.tab-item.on .nav-filled { stroke-width: 2.7; }
 .tab-item.on span { font-weight: 700; }
 .tab-item:active { opacity: .7; }
 

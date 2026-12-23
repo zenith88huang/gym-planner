@@ -5,10 +5,9 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <path android:strokeColor="#FFFAF0" android:strokeWidth="3.5"
-        android:strokeLineJoin="miter"
-        android:pathData="M32,30 H70 L78,38 V78 H30 V32 Z" />
-    <path android:strokeColor="#FFFAF0" android:strokeWidth="3.5"
-        android:strokeLineCap="square" android:strokeLineJoin="bevel"
-        android:pathData="M45,41 L36,54 M40,49 V69 M50,47 V67 M62,41 L55,51 M59,45 H71 M68,46 L56,57 M58,49 L71,55 M66,56 L59,61 M70,59 L59,66 M72,63 L60,71" />
+    <!-- W2-07：去掉方印/「修」字，改深绿底 + 纸白抽象杠铃（力量/训练联想）。
+         图形控制在 66dp 安全区内，圆形与圆角裁切均可读。 -->
+    <path android:strokeColor="#FFFAF0" android:strokeWidth="6.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M27,42 V66 M38,33 V75 M70,33 V75 M81,42 V66 M38,54 H70" />
 </vector>
