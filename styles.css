@@ -1642,3 +1642,18 @@ body::before {
   background: transparent !important; border: 0 !important;
   border-radius: 0 !important; box-shadow: none !important;
 }
+
+/* W4-Q5 触控面积：只增热区，不改结构/视觉语言（v5.2.2）。 */
+.icon-btn { min-width: 44px; min-height: 44px; }
+.part-tab { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.part-chip { min-height: 44px; }
+.ok-btn, .mini-btn { min-height: 44px; }
+.num-input { min-height: 44px; }
+.unit-seg div { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 4px 10px; }
+.cal-tabs .ct { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.cal-nav { min-width: 44px; min-height: 44px; }
+.cal-today { min-height: 44px; }
+.date-input { min-height: 44px; }
+.journal-calendar .cal-cell { height: 44px; min-height: 44px; }
+.journal-screen .cal-tabs .ct { min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; }
+.ex-delete { min-height: 44px; }

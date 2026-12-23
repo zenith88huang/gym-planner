@@ -124,7 +124,7 @@ curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/rel
 
 ## 7. 测试约定
 
-- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.2.1）：**数据层 249 项 + 界面 255 项**。
+- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.2.2）：**数据层 249 项 + 界面 255 项**。
 - 界面测试是**同步**执行：测同步路径的功能（如检查更新的原生桥分支）用 `window.AndroidBridge = {...}` stub + 直接 `.click()`；异步路径（`fetch`）在测试末尾只断言请求已发出，完整异步流程用临时探针验证后删除。
 - 新增界面测试如果会往 `state.logs` 里塞记录，**测完要清理**再继续后面的断言（后面的用例按记录条数写死了）。
 - `window.AndroidBridge = undefined` 可以模拟「网页预览 / 没有原生桥」。

@@ -1,0 +1,970 @@
+[
+  {
+    "viewport": "390x844",
+    "theme": "light",
+    "routes": {
+      "records-month": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 62,
+        "smallCount": 0,
+        "small": []
+      },
+      "records-week": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 0,
+        "small": []
+      },
+      "records-year": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 55,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-week": {
+        "cls": "screen review-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-stats": {
+        "cls": "screen review-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 7,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-goals": {
+        "cls": "screen review-screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 47,
+        "smallCount": 0,
+        "small": []
+      },
+      "muscle": {
+        "cls": "screen review-screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 11,
+        "smallCount": 0,
+        "small": []
+      },
+      "muscle-mapping": {
+        "cls": "screen review-screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 9,
+        "smallCount": 0,
+        "small": []
+      },
+      "plan": {
+        "cls": "screen library-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 0,
+        "small": []
+      },
+      "exdetail": {
+        "cls": "screen exdetail-screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 5,
+        "smallCount": 0,
+        "small": []
+      },
+      "settings": {
+        "cls": "screen atlas-settings tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "input",
+            "cls": "",
+            "text": "",
+            "w": 19,
+            "h": 19
+          },
+          {
+            "tag": "input",
+            "cls": "",
+            "text": "",
+            "w": 19,
+            "h": 19
+          }
+        ]
+      },
+      "start-picker": {
+        "cls": "screen train-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 19,
+        "smallCount": 0,
+        "small": []
+      },
+      "add": {
+        "cls": "screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 4,
+        "smallCount": 0,
+        "small": []
+      },
+      "day": {
+        "cls": "screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 19,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "input",
+            "cls": "day-rail day-rail-left",
+            "text": "左侧动作定位",
+            "w": 24,
+            "h": 136
+          },
+          {
+            "tag": "input",
+            "cls": "day-rail day-rail-right",
+            "text": "右侧动作定位",
+            "w": 24,
+            "h": 136
+          }
+        ]
+      },
+      "session": {
+        "cls": "screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 8,
+        "smallCount": 0,
+        "small": []
+      },
+      "summary": {
+        "cls": "screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 1,
+        "smallCount": 0,
+        "small": []
+      }
+    },
+    "errs": []
+  },
+  {
+    "viewport": "390x844",
+    "theme": "dark",
+    "routes": {
+      "records-month": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 62,
+        "smallCount": 0,
+        "small": []
+      },
+      "records-week": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 0,
+        "small": []
+      },
+      "records-year": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 55,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-week": {
+        "cls": "screen review-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-stats": {
+        "cls": "screen review-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 7,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-goals": {
+        "cls": "screen review-screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 47,
+        "smallCount": 0,
+        "small": []
+      },
+      "muscle": {
+        "cls": "screen review-screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 11,
+        "smallCount": 0,
+        "small": []
+      },
+      "muscle-mapping": {
+        "cls": "screen review-screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 9,
+        "smallCount": 0,
+        "small": []
+      },
+      "plan": {
+        "cls": "screen library-screen tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 0,
+        "small": []
+      },
+      "exdetail": {
+        "cls": "screen exdetail-screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 5,
+        "smallCount": 0,
+        "small": []
+      },
+      "settings": {
+        "cls": "screen atlas-settings tab-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "input",
+            "cls": "",
+            "text": "",
+            "w": 19,
+            "h": 19
+          },
+          {
+            "tag": "input",
+            "cls": "",
+            "text": "",
+            "w": 19,
+            "h": 19
+          }
+        ]
+      },
+      "start-picker": {
+        "cls": "screen train-enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 19,
+        "smallCount": 0,
+        "small": []
+      },
+      "add": {
+        "cls": "screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 4,
+        "smallCount": 0,
+        "small": []
+      },
+      "day": {
+        "cls": "screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 19,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "input",
+            "cls": "day-rail day-rail-left",
+            "text": "左侧动作定位",
+            "w": 24,
+            "h": 136
+          },
+          {
+            "tag": "input",
+            "cls": "day-rail day-rail-right",
+            "text": "右侧动作定位",
+            "w": 24,
+            "h": 136
+          }
+        ]
+      },
+      "session": {
+        "cls": "screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 8,
+        "smallCount": 0,
+        "small": []
+      },
+      "summary": {
+        "cls": "screen enter",
+        "sw": 390,
+        "iw": 390,
+        "overflow": false,
+        "targets": 1,
+        "smallCount": 0,
+        "small": []
+      }
+    },
+    "errs": []
+  },
+  {
+    "viewport": "320x700",
+    "theme": "light",
+    "routes": {
+      "records-month": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 62,
+        "smallCount": 31,
+        "small": [
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月1日",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day has",
+            "text": "12月2日，有训练",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月3日",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day has",
+            "text": "12月4日，有训练",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月5日",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day has",
+            "text": "12月6日，有训练",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月7日",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月8日",
+            "w": 42,
+            "h": 44
+          }
+        ]
+      },
+      "records-week": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 7,
+        "small": [
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月21日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月22日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day has",
+            "text": "12月23日，有训练",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day sel today",
+            "text": "12月24日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月25日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月26日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月27日",
+            "w": 39,
+            "h": 44
+          }
+        ]
+      },
+      "records-year": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 55,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-week": {
+        "cls": "screen review-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-stats": {
+        "cls": "screen review-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 7,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-goals": {
+        "cls": "screen review-screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 47,
+        "smallCount": 0,
+        "small": []
+      },
+      "muscle": {
+        "cls": "screen review-screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 11,
+        "smallCount": 0,
+        "small": []
+      },
+      "muscle-mapping": {
+        "cls": "screen review-screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 9,
+        "smallCount": 0,
+        "small": []
+      },
+      "plan": {
+        "cls": "screen library-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "button",
+            "cls": "ex-delete danger",
+            "text": "从动作库移除",
+            "w": 55,
+            "h": 41
+          },
+          {
+            "tag": "button",
+            "cls": "ex-delete danger",
+            "text": "从动作库移除",
+            "w": 50,
+            "h": 38
+          }
+        ]
+      },
+      "exdetail": {
+        "cls": "screen exdetail-screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 5,
+        "smallCount": 0,
+        "small": []
+      },
+      "settings": {
+        "cls": "screen atlas-settings tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "input",
+            "cls": "",
+            "text": "",
+            "w": 19,
+            "h": 19
+          },
+          {
+            "tag": "input",
+            "cls": "",
+            "text": "",
+            "w": 19,
+            "h": 19
+          }
+        ]
+      },
+      "start-picker": {
+        "cls": "screen train-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 19,
+        "smallCount": 0,
+        "small": []
+      },
+      "add": {
+        "cls": "screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 4,
+        "smallCount": 0,
+        "small": []
+      },
+      "day": {
+        "cls": "screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 19,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "input",
+            "cls": "day-rail day-rail-left",
+            "text": "左侧动作定位",
+            "w": 24,
+            "h": 136
+          },
+          {
+            "tag": "input",
+            "cls": "day-rail day-rail-right",
+            "text": "右侧动作定位",
+            "w": 24,
+            "h": 136
+          }
+        ]
+      },
+      "session": {
+        "cls": "screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 8,
+        "smallCount": 0,
+        "small": []
+      },
+      "summary": {
+        "cls": "screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 1,
+        "smallCount": 0,
+        "small": []
+      }
+    },
+    "errs": []
+  },
+  {
+    "viewport": "320x700",
+    "theme": "dark",
+    "routes": {
+      "records-month": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 62,
+        "smallCount": 31,
+        "small": [
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月1日",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day has",
+            "text": "12月2日，有训练",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月3日",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day has",
+            "text": "12月4日，有训练",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月5日",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day has",
+            "text": "12月6日，有训练",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月7日",
+            "w": 42,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月8日",
+            "w": 42,
+            "h": 44
+          }
+        ]
+      },
+      "records-week": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 7,
+        "small": [
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月21日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月22日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day has",
+            "text": "12月23日，有训练",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day sel today",
+            "text": "12月24日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月25日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月26日",
+            "w": 39,
+            "h": 44
+          },
+          {
+            "tag": "button",
+            "cls": "cal-cell cal-day",
+            "text": "12月27日",
+            "w": 39,
+            "h": 44
+          }
+        ]
+      },
+      "records-year": {
+        "cls": "screen journal-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 55,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-week": {
+        "cls": "screen review-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-stats": {
+        "cls": "screen review-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 7,
+        "smallCount": 0,
+        "small": []
+      },
+      "review-goals": {
+        "cls": "screen review-screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 47,
+        "smallCount": 0,
+        "small": []
+      },
+      "muscle": {
+        "cls": "screen review-screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 11,
+        "smallCount": 0,
+        "small": []
+      },
+      "muscle-mapping": {
+        "cls": "screen review-screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 9,
+        "smallCount": 0,
+        "small": []
+      },
+      "plan": {
+        "cls": "screen library-screen tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "button",
+            "cls": "ex-delete danger",
+            "text": "从动作库移除",
+            "w": 55,
+            "h": 41
+          },
+          {
+            "tag": "button",
+            "cls": "ex-delete danger",
+            "text": "从动作库移除",
+            "w": 50,
+            "h": 38
+          }
+        ]
+      },
+      "exdetail": {
+        "cls": "screen exdetail-screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 5,
+        "smallCount": 0,
+        "small": []
+      },
+      "settings": {
+        "cls": "screen atlas-settings tab-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 20,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "input",
+            "cls": "",
+            "text": "",
+            "w": 19,
+            "h": 19
+          },
+          {
+            "tag": "input",
+            "cls": "",
+            "text": "",
+            "w": 19,
+            "h": 19
+          }
+        ]
+      },
+      "start-picker": {
+        "cls": "screen train-enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 19,
+        "smallCount": 0,
+        "small": []
+      },
+      "add": {
+        "cls": "screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 4,
+        "smallCount": 0,
+        "small": []
+      },
+      "day": {
+        "cls": "screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 19,
+        "smallCount": 2,
+        "small": [
+          {
+            "tag": "input",
+            "cls": "day-rail day-rail-left",
+            "text": "左侧动作定位",
+            "w": 24,
+            "h": 136
+          },
+          {
+            "tag": "input",
+            "cls": "day-rail day-rail-right",
+            "text": "右侧动作定位",
+            "w": 24,
+            "h": 136
+          }
+        ]
+      },
+      "session": {
+        "cls": "screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 8,
+        "smallCount": 0,
+        "small": []
+      },
+      "summary": {
+        "cls": "screen enter",
+        "sw": 320,
+        "iw": 320,
+        "overflow": false,
+        "targets": 1,
+        "smallCount": 0,
+        "small": []
+      }
+    },
+    "errs": []
+  }
+]

@@ -116,8 +116,12 @@
 }
 .goal-management-row [data-move],
 .goal-management-row [data-remove] {
-  border: 0; background: transparent; border-radius: 0; min-width: 42px; min-height: 44px;
+  border: 0; background: transparent; border-radius: 0; min-width: 44px; min-height: 44px;
   padding: 0 5px; color: var(--text-dim); font-size: 12px;
 }
 .goal-management-row [data-remove] { min-width: 60px; }
 .goal-management-row [data-move]:disabled { opacity: .35; }
+.review-goal-edit summary { min-height: 44px; display: flex; align-items: center; }
+.review-goal-edit input { min-height: 44px; }
+.mapping-item-actions button { min-width: 44px; }
+#reviewAddGoal select, #reviewAddGoal input { min-height: 44px; }
