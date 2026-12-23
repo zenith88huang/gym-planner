@@ -162,42 +162,6 @@ function reviewWeekStats(value) {
   return { start, end, muscles, unattributed, noGoal };
 }
 
-const REVIEW_FRONT_AREAS = [
-  ["deltoid", "M39 28l-13 6-7 13 10 6 10-10 6-10z M61 28l13 6 7 13-10 6-10-10-6-10z"],
-  ["chest", "M45 34l4 3v20l-9 3-11-7 10-12z M55 34l-4 3v20l9 3 11-7-10-12z"],
-  ["biceps", "M19 49l10 5-4 20-8 3-5-5z M81 49l-10 5 4 20 8 3 5-5z"],
-  ["abs", "M40 61l10-2 10 2 4 21-4 14-10 4-10-4-4-14z"],
-  ["quads", "M37 100l12 7-3 31-8 7-7-7-2-20z M63 100l-12 7 3 31 8 7 7-7 2-20z"],
-  ["calves", "M33 145l8 4-2 20-4 11-5-1-1-13z M67 145l-8 4 2 20 4 11 5-1 1-13z"]
-];
-const REVIEW_REAR_AREAS = [
-  REVIEW_FRONT_AREAS[0],
-  ["back", "M44 33l6 5 6-5 11 12 2 9-7 21-12 15-12-15-7-21 2-9z"],
-  ["triceps", "M19 49l10 5-4 20-8 3-5-5z M81 49l-10 5 4 20 8 3 5-5z"],
-  ["hamstrings", "M37 100l12 7-3 31-8 7-7-7-2-20z M63 100l-12 7 3 31 8 7 7-7 2-20z"],
-  REVIEW_FRONT_AREAS[5]
-];
-const REVIEW_MAP_AREAS = new Set([...REVIEW_FRONT_AREAS, ...REVIEW_REAR_AREAS].map(area => area[0]));
-// 旧简笔图只画到宽肌群；覆盖展示先把叶级映射回宽区（W3 换拟真肌头蒙版后删除此兼容）。
-function reviewMapAreaId(id) {
-  let cur = id;
-  for (let i = 0; cur && i < 12; i++) {
-    if (REVIEW_MAP_AREAS.has(cur)) return cur;
-    const muscle = reviewMuscle(cur);
-    cur = muscle && muscle.parent;
-  }
-  return id;
-}
-
-function reviewBodyMap(view, selection, action = "muscle") {
-  const areas = view === "正面" ? REVIEW_FRONT_AREAS : REVIEW_REAR_AREAS;
-  return '<figure class="review-figure"><svg viewBox="0 0 100 190" aria-label="' + view + '肌群位置示意">' +
-    '<path class="review-silhouette" d="M40 13l4-7h12l4 7-2 9 15 7 10 9 9 35-6 12-7-2-8-19-4 16 8 31-4 31 2 26-3 18h-9l-4-21-6-47-6 47-4 21h-9l-3-18 2-26-4-31 8-31-4-16-8 19-7 2-6-12 9-35 10-9 15-7z"/>' +
-    areas.map(([id, shape]) => '<path d="' + shape + '" class="review-region' + (selection.has(id) ? ' on' : '') +
-      '"' + (action ? ' data-review-' + action + '="' + id + '" role="button" tabindex="0" aria-label="' +
-        reviewMuscleLabel(id) + '"' : '') + '/>').join("") + '</svg><figcaption>' + view + '</figcaption></figure>';
-}
-
 function reviewWeekCoverage(summary) {
   const active = Object.keys(summary.muscles).filter(id => summary.muscles[id].direct);
   if (!active.length) return '<p class="review-note">本周暂无肌群记录</p>';
@@ -268,19 +232,10 @@ function renderReview(root, params = {}) {
     else if (button.dataset.reviewMuscle) navigate("muscle", { id: button.dataset.reviewMuscle, week });
     else if (button.dataset.reviewMapping) navigate("muscleMapping", { id: button.dataset.reviewMapping });
   });
-  reviewBindMapKeys(scr);
   paint();
   bindTabBar(scr);
   root.appendChild(scr);
   return scr;
-}
-
-function reviewBindMapKeys(scr) {
-  scr.addEventListener("keydown", event => {
-    if (!event.target.matches(".review-region") || !["Enter", " "].includes(event.key)) return;
-    event.preventDefault();
-    event.target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
 }
 
 function reviewDetailImage(id) {

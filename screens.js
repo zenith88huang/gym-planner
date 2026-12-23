@@ -332,19 +332,6 @@ function setsTableHTML(sets, unit) {
   return '<table class="la-tbl"><tbody>' + head + wRow + rRow + rirRow + '</tbody></table>';
 }
 
-function equipmentSelectHTML(entry, attributes) {
-  const options = equipmentOptions(entry);
-  if (!options.length) return "";
-  const value = entry.equipmentId || "";
-  const choices = [{ id: "", name: "器械未记录" }, ...options];
-  if (value && !options.some(item => item.id === value)) {
-    choices.push({ id: value, name: "已记录的器械（目录未收录）" });
-  }
-  return '<label class="equipment-field">' + equipmentArtHTML(value) + '<span>器械</span><select ' + attributes + '>' +
-    choices.map(item => '<option value="' + esc(item.id) + '"' + (item.id === value ? ' selected' : '') + '>' +
-      esc(item.name) + '</option>').join("") + '</select></label>';
-}
-
 // A37：选项只显示器械图；无图留中性空框，不把器械名放到界面上。
 function equipmentPickHTML(entry, attributes, extraClass) {
   const value = entry.equipmentId || "";
@@ -1503,7 +1490,7 @@ function renderDay(root, params) {
     '</div>' +
     '<div class="card-list">' +
       (day
-        ? '<div class="log-card glass day-view">' + daySessionsHTML(day) + '<div class="lc-foot">' + dayFootText(day) + '</div></div>'
+        ? '<div class="log-card glass day-view day-view-v52">' + daySessionsHTML(day) + '<div class="lc-foot">' + dayFootText(day) + '</div></div>'
         : '<div class="empty-hint">这一天没有训练记录</div>') +
     '</div>';
   scr.querySelector("#dayBack").addEventListener("click", () => { haptic("tap"); back(); });
@@ -1890,7 +1877,7 @@ function renderExDetail(root, params) {
   const histDays = exerciseHistoryDays(ex.id, ex.name);   // 新→旧，一天一块
   const unit = ex.unit || "kg";
 
-  const scr = el('<div class="screen"></div>');
+  const scr = el('<div class="screen exdetail-screen"></div>');
   scr.innerHTML =
     '<div class="topbar">' +
       '<button class="icon-btn" id="edBack">' + ICONS.back + '</button>' +

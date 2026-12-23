@@ -4,7 +4,7 @@
 
 - 纯前端（原生 JS + CSS，无框架、无后端、无外部依赖），数据存本机 `localStorage` / 原生桥接
 - Android 壳为单 Activity WebView，使用 PowerShell 或 Bash 直接构建 APK。
-- 当前版本 **v5.2.0**（versionCode 20）。[下载 APK](https://github.com/zenith88huang/gym-planner/releases/latest)
+- 当前版本 **v5.2.1**（versionCode 21）。[下载 APK](https://github.com/zenith88huang/gym-planner/releases/latest)
 - 旧版 GymPlanner 可通过应用内更新覆盖安装，沿用原应用 ID 和签名。
 
 ## 界面一览
@@ -26,7 +26,7 @@
 
 > 这些截图记录 v4.6 的操作。v5.1 的设计规则与验收场景见 [设计文档](docs/v5.1/README.md)。
 >
-> **v5.2.0 更新**：月度题图换成 12 张不同肌肉/动作的素描；周覆盖/肌群归属/肌群详情改用拟真浮雕 + 按主题色叠加的叶级蒙版；日详情加入左局部肌图、右器械大图；动作库改为肌肉缩略卡；新增纯图器械选择、年索引、同动作名称统一、同机同单位 PR 与更完整的写失败回滚。验收记录见 [docs/v5.2/README.md](docs/v5.2/README.md)，发版与 SHA-256 见 [09-发版记录](docs/v5.2/09-发版记录.md)。
+> **v5.2.1 补丁**：动作详情（原 5 卡）与日详情外层改为无框账页式分节；移除旧平涂肌群 SVG 与旧器械下拉的死代码；测试基线 249/255。v5.2.0 的主要更新：月度题图 12 张不同素描；周覆盖/肌群归属/肌群详情改用拟真浮雕 + 按主题色叠加的叶级蒙版；日详情左局部肌图、右器械大图；动作库肌肉缩略卡；纯图器械选择、年索引、同动作名称统一、同机同单位 PR 与更完整的写失败回滚。验收记录见 [docs/v5.2/README.md](docs/v5.2/README.md)，发版与 SHA-256 见 [09-发版记录](docs/v5.2/09-发版记录.md) 与 [11-v5.2.1 补丁记录](docs/v5.2/11-v5.2.1补丁记录.md)。
 
 ## 功能概览
 

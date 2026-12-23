@@ -1625,3 +1625,20 @@ body::before {
 .yr-ledger .yr-mini i.on { background: var(--accent); opacity: 1; }
 .yr-ledger .yr-c { color: var(--text-dim); font-size: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .yr-ledger .yr-cell.has .yr-c { color: var(--accent); }
+
+/* W4 续：动作详情 5 卡 → 账页式无框分节；日详情外层大卡 → 无框。 */
+.exdetail-screen .card-list > .set-card.glass,
+.exdetail-screen .card-list > .chart-card.glass {
+  margin: 0 !important; padding: 14px 0 12px !important;
+  background: transparent !important; border: 0 !important;
+  border-top: 1px solid var(--glass-border) !important;
+  border-radius: 0 !important; box-shadow: none !important;
+}
+.exdetail-screen .card-list > :first-child { border-top: 0 !important; padding-top: 4px !important; }
+.exdetail-screen .chart-card { padding-bottom: 8px !important; }
+.exdetail-screen .history-name { font-weight: 500; }
+.day-view-v52 {
+  margin: 0 !important; padding: 16px 16px 14px !important;
+  background: transparent !important; border: 0 !important;
+  border-radius: 0 !important; box-shadow: none !important;
+}

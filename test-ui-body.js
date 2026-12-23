@@ -179,6 +179,7 @@ const quickCard = curAll(".log-card")[0];
 ok(!quickCard.querySelector(".la-tbl") && quickCard.querySelector(".journal-set-count strong")?.textContent === "1", "记录首页应压缩成组数摘要");
 quickCard.querySelector(".lc-open").click();
 const card0 = cur(".day-view");
+ok(card0.classList.contains("day-view-v52"), "日详情外层应为无框版式");
 ok(!!card0.querySelector(".la-tbl"), "当天详情未显示完整组表");
 ok(!!card0.querySelector(".la-name"), "动作名未单独成行");
 ok(/480 kg/.test(card0.querySelector(".la-vol").textContent), "动作行尾未显示本次总容量: " + card0.querySelector(".la-vol").textContent);
@@ -234,6 +235,7 @@ ok(/胸/.test(planTxt) && !/480 kg|11月20日|历史最大/.test(planTxt),
 
 // 16. 动作详情：三种单位 + 改单位全局生效
 curAll(".ex-card")[0].click();
+ok(currentScreen().classList.contains("exdetail-screen"), "动作详情应使用无框账页分节");
 ok(curAll("#unitSeg div").length === 3, "单位应有 kg/lbs/片 三种: " + curAll("#unitSeg div").length);
 ok(/历史最大容量/.test(currentScreen().textContent), "详情页缺少历史最大容量");
 ok(/至少 2 次/.test(currentScreen().textContent), "只有一次记录时应提示无法画趋势");
