@@ -5,9 +5,8 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- W2-07：去掉方印/「修」字，改深绿底 + 纸白抽象杠铃（力量/训练联想）。
-         图形控制在 66dp 安全区内，圆形与圆角裁切均可读。 -->
-    <path android:strokeColor="#FFFAF0" android:strokeWidth="6.5"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M27,42 V66 M38,33 V75 M70,33 V75 M81,42 V66 M38,54 H70" />
+    <!-- v5.3：短杠铃；炭墨底 + 暖象牙 #FFF3DC；与页眉/底栏短杠铃记号统一。
+         图形在 66dp 安全区内，圆角/圆形裁切均可读。 -->
+    <path android:fillColor="#FFF3DC"
+        android:pathData="M24,46 L27,43 H31 V65 H27 L24,62 Z M35,36 L38,33 H44 V50 H64 V33 H70 L73,36 V72 L70,75 H64 V58 H44 V75 H38 L35,72 Z M77,43 H81 L84,46 V62 L81,65 H77 Z" />
 </vector>

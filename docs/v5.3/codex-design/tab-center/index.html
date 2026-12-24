@@ -1,0 +1,55 @@
+<meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>修身策 · Form Atlas</title><script src="../theme.js"></script><style>*{box-sizing:border-box}body{margin:auto;max-width:480px;background:var(--bg);color:var(--text);font:15px "Microsoft YaHei",sans-serif}button,input,select{font:inherit;color:inherit;background:none;border:0;padding:0}button{cursor:pointer}</style><style>.tabbar {
+  flex: none;
+  display: flex;
+  border-top: 1px solid var(--glass-border);
+  background: var(--bg);
+  padding: 4px 0 calc(4px + env(safe-area-inset-bottom));
+}
+.tab-item {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  justify-content: center;
+  padding: 6px 0;
+  color: var(--text);
+  font: inherit;
+  font-size: .76rem;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color .2s;
+}
+.tab-item svg { width: 23px; height: 23px; stroke-width: 1.65px; }
+.tab-item.on, .tab-item[data-tab="training"] svg { color: var(--accent); }
+.tab-item.on span { font-weight: 700; }
+.tab-item:active { opacity: .7; }</style><link rel=stylesheet href=center.css><main></main><script>const SVG_HEAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
+const ICONS={
+  journal: SVG_HEAD + '<path d="M5 6.5h14M5 12h14M5 17.5h9"/></svg>',
+  review: SVG_HEAD + '<path d="M19.2 10.7A7.6 7.6 0 1 0 19.4 13"/><path d="M19.5 5.2v5.3h-5.3"/></svg>',
+  train: SVG_HEAD + '<path d="M3 9.5v5M6.2 7.5v9M17.8 7.5v9M21 9.5v5M6.2 12h11.6"/></svg>',
+  library: SVG_HEAD + '<rect x="4" y="4" width="6.4" height="6.4" rx="2"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="2"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="2"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="2"/></svg>',
+  sliders: SVG_HEAD + '<path d="M4 7h5M13 7h7M4 12h11M19 12h1M4 17h2M10 17h10"/><circle cx="11" cy="7" r="1.9"/><circle cx="17" cy="12" r="1.9"/><circle cx="8" cy="17" r="1.9"/></svg>',
+  back:      SVG_HEAD + '<path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+};
+function tabBarHTML(active) {
+  const tabs = [
+    ["records", "记录", ICONS.journal],
+    ["review", "复盘", ICONS.review],
+    ["training", state.draft ? "继续训练" : "开始训练", ICONS.train, "startBtn"],
+    ["plan", "动作库", ICONS.library],
+    ["settings", "设置", ICONS.sliders, "rGear"]
+  ];
+  return '<nav class="tabbar" aria-label="主导航">' + tabs.map(([tab, label, icon, id]) =>
+    '<button type="button" class="tab-item' + (active === tab ? ' on" aria-current="page' : '') +
+    '" data-tab="' + tab + '"' + (id ? ' id="' + id + '"' : '') + '>' +
+    icon + '<span>' + label + '</span></button>'
+  ).join("") + '</nav>';
+}
+
+
+const state={draft:false},main=document.querySelector('main')
+function show(id){main.innerHTML=tabBarHTML(id)}
+show('records')
+main.onclick=e=>{const t=e.target.closest('button');if(t){if(t.id==='startBtn')state.draft=!state.draft;show(t.dataset.tab)}}
+</script>

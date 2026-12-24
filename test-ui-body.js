@@ -219,6 +219,11 @@ back();
   ok(action.getAttribute("aria-hidden") === "true" && action.tabIndex === -1, "收起时删除操作应退出焦点顺序");
   row.querySelector(".log-card").dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 220 }));
   window.dispatchEvent(new MouseEvent("pointermove", { clientX: 130 }));
+  ok(row.classList.contains("swipe-revealed") && row.querySelector(".log-card").style.getPropertyValue("--swipe-space") === "64px",
+    "v5.3 左滑一开始就应切到完整露出删除位的第二状态（64px）");
+  window.dispatchEvent(new MouseEvent("pointermove", { clientX: 40 }));
+  ok(row.querySelector(".log-card").style.getPropertyValue("--swipe-space") === "64px",
+    "v5.3 删除按钮完全露出后继续左滑不应再多滑一截");
   window.dispatchEvent(new MouseEvent("pointerup", { clientX: 130 }));
   ok(row.classList.contains("swipe-revealed") && action.getAttribute("aria-hidden") === "false" &&
     action.getAttribute("aria-label") === "删除这一天的记录" && !action.querySelector("span") &&
@@ -248,7 +253,7 @@ tapTab("plan");
 state.ui.part = "胸";
 refreshMain();
 const planTxt = curAll(".ex-card").map(c => c.textContent).join(" ");
-ok(!!cur(".ex-card .ex-thumb img") && cur(".ex-card .ex-thumb img").getAttribute("src") === "assets/v5.2/relief-chest.png",
+ok(!!cur(".ex-card .ex-thumb img") && cur(".ex-card .ex-thumb img").getAttribute("src") === "assets/v5.3/relief-chest.png",
   "计划卡应显示该动作的局部肌肉缩略图: " + (cur(".ex-card .ex-thumb img") && cur(".ex-card .ex-thumb img").getAttribute("src")));
 ok(/胸/.test(planTxt) && !/480 kg|11月20日|历史最大/.test(planTxt),
   "计划卡不应再展示历史最大/日期/组串: " + planTxt.slice(0, 120));
@@ -256,6 +261,9 @@ ok(/胸/.test(planTxt) && !/480 kg|11月20日|历史最大/.test(planTxt),
 // 16. 动作详情：三种单位 + 改单位全局生效
 curAll(".ex-card")[0].click();
 ok(currentScreen().classList.contains("exdetail-screen"), "动作详情应使用无框账页分节");
+ok(!!cur(".ex-mapping-card") && !!cur("#editMuscleMapping") && !!cur(".ex-map-fig img") &&
+  cur("#editMuscleMapping").closest(".ex-mapping-card") === cur(".ex-mapping-card"),
+  "v5.3 动作详情应有独立肌群归属格（目标肌群图 + 调整入口）");
 ok(curAll("#unitSeg div").length === 3, "单位应有 kg/lbs/片 三种: " + curAll("#unitSeg div").length);
 ok(/历史最大容量/.test(currentScreen().textContent), "详情页缺少历史最大容量");
 ok(/至少 2 次/.test(currentScreen().textContent), "只有一次记录时应提示无法画趋势");
@@ -487,6 +495,26 @@ ok(!!cur(".cal-day.today"), "今天按钮应回到本月");
 cur("#rCal").click();
 ok(!!cur("#recList") && journalDate === null, "日历快捷按钮应回到最近记录");
 
+// 24.1 v5.3 日历左右滑切周期（月视图切月 / 周视图切周）
+{
+  const mBefore = cur("#calTitle").textContent;
+  const body = cur(".cal-body");
+  body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 230, clientY: 500 }));
+  window.dispatchEvent(new MouseEvent("pointermove", { clientX: 120, clientY: 505 }));
+  window.dispatchEvent(new MouseEvent("pointermove", { clientX: 70, clientY: 505 }));
+  window.dispatchEvent(new MouseEvent("pointerup", { clientX: 70, clientY: 505 }));
+  ok(mBefore !== cur("#calTitle").textContent, "月视图左滑应切到下个月: " + mBefore + "→" + cur("#calTitle").textContent);
+  curAll(".ct").find(t => t.dataset.v === "week").click();
+  const wBefore = cur("#calTitle").textContent;
+  const wb = cur(".cal-body");
+  wb.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 80, clientY: 500 }));
+  window.dispatchEvent(new MouseEvent("pointermove", { clientX: 200, clientY: 500 }));
+  window.dispatchEvent(new MouseEvent("pointerup", { clientX: 200, clientY: 500 }));
+  ok(wBefore !== cur("#calTitle").textContent, "周视图右滑应切到上一周: " + wBefore + "→" + cur("#calTitle").textContent);
+  cur("#calToday").click();
+  curAll(".ct").find(t => t.dataset.v === "month").click();
+}
+
 // 25. 统计视图（有数据）
 tapTab("review");
 cur('[data-review-mode="stats"]').click();
@@ -651,8 +679,9 @@ window.fetch = undefined;
   cur('[data-review-muscle="deltoid-side"]').click();
   ok(!!cur(".review-relief img") && /relief-deltoid-side\.png/.test(cur(".review-relief img").getAttribute("src")) &&
     curAll("[data-review-date]").length === 2, "细分肌群应显示新局部浮雕与组数来源");
-  ok(!!cur(".review-relief .review-relief-tint") && /local-deltoid-side\.png/.test(cur(".review-relief-tint").getAttribute("style")),
-    "局部浮雕高亮应由独立蒙版叠主题色");
+ok(!!cur(".review-relief .review-relief-tint") && /local-deltoid-side\.png/.test(cur(".review-relief-tint").getAttribute("style")),
+  "局部浮雕高亮应由独立蒙版叠主题色");
+ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应有 color + normal 两层叠色");
   navigate("settings", null, { replace: true });
   cur('[data-mode="light"]').click();
   cur('[data-palette="clay"]').click();
@@ -739,6 +768,62 @@ window.fetch = undefined;
     curAll(".set-row")[0].classList.contains("done"), "D-14 恢复写入后应能正常确认该组");
   state = savedState;
   saveState();
+}
+
+// 27.1 v5.3 训练页「放弃本次训练」：取消保留草稿；确认后不保存草稿、不进入记录
+{
+  const savedState = state;
+  state = defaultState();
+  const ex = addExercise("胸", "杠铃卧推").ex;
+  state.draft = createDraft(["胸"], fmtDateFull(Date.now()));
+  activateDraftEntry(state.draft, state.draft.entries.find(e => e.exerciseId === ex.id).id);
+  saveState();
+  navigate("session", null, { replace: true });
+  ok(!!cur("#sDiscard"), "v5.3 训练页应有放弃本次按钮");
+  const logsBefore = state.logs.length;
+  cur("#sDiscard").click();
+  ok(!!document.querySelector("#cfOk"), "放弃本次训练应先确认");
+  const realSetTimeout = window.setTimeout;
+  window.setTimeout = (fn, ms) => (ms <= 500 ? (fn(), 0) : realSetTimeout(fn, ms));
+  document.querySelector("#cfCancel").click();
+  window.setTimeout = realSetTimeout;
+  ok(!!state.draft && !!cur("#sessList"), "点取消不应放弃草稿");
+  cur("#sDiscard").click();
+  window.setTimeout = (fn, ms) => (ms <= 500 ? (fn(), 0) : realSetTimeout(fn, ms));
+  document.querySelector("#cfOk").click();
+  window.setTimeout = realSetTimeout;
+  ok(state.draft === null && state.logs.length === logsBefore, "确认放弃应清掉草稿且不新增记录");
+  ok(!cur("#sessList") && !!cur("#recList"), "放弃后应回到记录页");
+  state = savedState;
+  saveState();
+  navigate("records", null, { replace: true, resetStack: true });
+}
+
+// 27.2 v5.3 周目标页：年鉴版式；默认只读、整理模式才露出排序/停止追踪；添加自定义目标
+{
+  const savedState = state;
+  state = defaultState();
+  state.ui.reviewGoals = {};
+  navigate("reviewGoals", { week: "2026-12-24" });
+  ok(currentScreen().id === "reviewGoals" && curAll(".goal-management-row").length === 10, "v5.3 周目标页应有 10 条预设目标");
+  ok(curAll("#reviewGoals .tools").every(t => t.hidden), "默认浏览态不应露出排序/停止追踪");
+  ok(curAll(".goal-management-row .rail i").length === 10, "目标行应显示区间刻度");
+  const idsBefore = curAll(".goal-management-row").map(r => r.dataset.goal);
+  cur("#organize").click();
+  ok(curAll("#reviewGoals .tools").every(t => !t.hidden), "点整理应显示整理操作");
+  curAll(".goal-management-row")[0].querySelector('[data-move="1"]').click();
+  const idsAfter = curAll(".goal-management-row").map(r => r.dataset.goal);
+  ok(idsAfter[0] === idsBefore[1] && idsAfter[1] === idsBefore[0], "整理模式下移应正确换序");
+  const addForm = cur("#reviewAddGoal");
+  addForm.elements.name.value = "测试新肌群";
+  addForm.elements.lower.value = "5";
+  addForm.elements.upper.value = "7";
+  addForm.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  ok(curAll(".goal-management-row").length === 11 && curAll(".goal-management-row strong").some(x => x.textContent === "测试新肌群"),
+    "v5.3 周目标页应能添加自定义肌群");
+  state = savedState;
+  saveState();
+  navigate("records", null, { replace: true, resetStack: true });
 }
 
 // 28. W3-04 月度素描：12 个月各自不同，随当前月份切换

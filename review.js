@@ -246,7 +246,8 @@ function reviewDetailImage(id) {
   // 底图是中性灰阶浮雕；主题色只叠在（后处理生成的）局部蒙版上，换主题即换高亮。
   return '<figure class="review-relief review-relief-v52" data-relief="' + esc(id) + '">' +
     '<div class="relief-stage"><img class="review-relief-img" src="' + esc(src) + '" alt="' + esc(label) + '局部拟真浮雕" loading="lazy">' +
-    (mask ? '<span class="review-relief-tint" style="--relief-mask:url(\'' + mask + '\')" aria-hidden="true"></span>' : "") +
+    (mask ? '<span class="review-relief-tint" style="--relief-mask:url(\'' + mask + '\')" aria-hidden="true"></span>' +
+      '<span class="review-relief-tint review-relief-tint-soft" style="--relief-mask:url(\'' + mask + '\')" aria-hidden="true"></span>' : "") +
     '</div><figcaption>' + esc(label) + ' · 局部形态</figcaption></figure>';
 }
 
@@ -300,27 +301,50 @@ function renderMuscle(root, params = {}) {
   return scr;
 }
 
+// v5.3：周目标页按首页年鉴语言升级（Codex B 方案：题字 + 横线 + 衬线区间 + 刻度 + 整理模式）。
+// 交互 hook 保持：#reviewBack、[data-goal]/[data-edit]/[data-move]/[data-remove]、
+// #reviewAddGoal（muscle/name/lower/upper/output）、#resetGoalList、#reviewGoalForm（详情页）。
 function renderReviewGoals(root, params = {}) {
-  const ids = reviewGoalIds();
-  const remaining = reviewMuscleKeys().filter(id => !reviewGoal(id));
-  const scr = el('<div class="screen review-screen"><div class="topbar"><button type="button" class="icon-btn" id="reviewBack" aria-label="返回">' +
-    ICONS.back + '</button><div class="title">管理周目标</div></div><div class="card-list review-body">' +
-    ids.map((id, index) => '<div class="goal-management-row" data-goal="' + esc(id) + '">' +
-      '<button type="button" class="mini-btn" data-edit>' + reviewMuscleLabel(id) + '　' + reviewGoal(id).join("–") + ' 组</button>' +
-      '<button type="button" class="mini-btn" data-move="-1" aria-label="上移"' + (index ? '' : ' disabled') + '>↑</button>' +
-      '<button type="button" class="mini-btn" data-move="1" aria-label="下移"' + (index < ids.length - 1 ? '' : ' disabled') + '>↓</button>' +
-      '<button type="button" class="mini-btn" data-remove>停止追踪</button></div>').join("") +
-    '<form id="reviewAddGoal" class="review-section"><h2>添加目标</h2>' +
-      '<label>肌群<select name="muscle"><option value="">自定义肌群</option>' + remaining.map(id =>
-        '<option value="' + esc(id) + '">' + reviewMuscleLabel(id) + '</option>').join("") + '</select></label>' +
-      '<label>自定义名称<input name="name" maxlength="24"></label>' +
-      '<label>最少组数<input name="lower" type="number" min="1" max="999" required></label>' +
-      '<label>最多组数<input name="upper" type="number" min="1" max="999" required></label>' +
-      '<button type="submit" class="mini-btn">添加</button><output role="status"></output></form>' +
-    '<button type="button" class="mini-btn" id="resetGoalList">恢复预设</button></div></div>');
+  const ids = reviewGoalIds(), remaining = reviewMuscleKeys().filter(id => !reviewGoal(id));
+  const limit = Math.ceil(Math.max(16, ...ids.map(id => reviewGoal(id)[1])) / 4) * 4;
+  const scr = el(`<div id="reviewGoals" class="screen review-screen">
+    <header><button id="reviewBack" aria-label="返回">${ICONS.back}复盘</button><button id="organize" aria-pressed="${!!params.organize}">${params.organize ? '完成' : '整理'}</button></header>
+    <div class="card-list folio">
+    <div class="mast"><h1>管理周目标</h1><button id="jumpAdd">＋ 添加目标</button></div>
+    <div class="key ${limit >= 100 ? 'large' : ''}"><span>肌群 · ${ids.length}</span><div class="scale">${[0, 1, 2, 3, 4].map(n => '<span>' + n * limit / 4 + '</span>').join('')}</div><span>每周组数</span></div>
+    ${ids.map((id, i) => {
+      const [a, b] = reviewGoal(id);
+      return `<div class="goal-management-row" data-goal="${esc(id)}">
+      <button type="button" data-edit><strong>${reviewMuscleLabel(id)}</strong>
+      <span class="rail" aria-hidden="true"><i style="left:${100 * a / limit}%;width:${100 * (b - a) / limit}%"></i></span>
+      <span class="interval ${b > 99 ? 'wide' : ''}">${a}–${b}<small>组</small></span></button>
+      <div class="tools" ${params.organize ? '' : 'hidden'}><button data-move="-1" aria-label="上移" ${i ? '' : 'disabled'}>↑</button>
+      <button data-move="1" aria-label="下移" ${i < ids.length - 1 ? '' : 'disabled'}>↓</button><button data-remove>停止追踪</button></div></div>`;
+    }).join('') || '<p>暂无追踪肌群</p>'}
+    <form id="reviewAddGoal"><h2>添加目标</h2>
+    <label>肌群<select name="muscle"><option value="">自定义肌群</option>${remaining.map(id => '<option value="' + esc(id) + '">' + reviewMuscleLabel(id) + '</option>').join("")}</select></label>
+    <label>自定义名称<input name="name" maxlength="24" placeholder="输入肌群名称"></label>
+    <div class="bounds">${atlasBounds()}</div>
+    <output role="status"></output><button type="submit">添加</button></form>
+    <button id="resetGoalList">恢复预设</button></div></div>`);
+  const paper = scr.querySelector('.folio');
+  scr.querySelector('#organize').onclick = e => {
+    params = { ...params, organize: !params.organize };
+    e.currentTarget.textContent = params.organize ? '完成' : '整理';
+    e.currentTarget.setAttribute('aria-pressed', String(params.organize));
+    scr.querySelectorAll('.tools').forEach(t => { t.hidden = !params.organize; });
+  };
+  const add = scr.querySelector('#reviewAddGoal');
+  scr.querySelector('#jumpAdd').onclick = () => {
+    add.scrollIntoView({ block: 'start' });
+    add.elements.muscle.focus({ preventScroll: true });
+  };
+  add.elements.muscle.onchange = () => { add.elements.name.parentElement.hidden = !!add.elements.muscle.value; };
+  requestAnimationFrame(() => { paper.scrollTop = params.pos || 0; });
+
   const repaint = () => {
     saveState();
-    navigate("reviewGoals", params, { replace: true });
+    navigate("reviewGoals", { ...params, pos: paper.scrollTop }, { replace: true });
   };
   scr.querySelector("#reviewBack").addEventListener("click", back);
   scr.querySelectorAll("[data-goal]").forEach(row => {
@@ -369,6 +393,10 @@ function renderReviewGoals(root, params = {}) {
   }));
   root.appendChild(scr);
   return scr;
+}
+
+function atlasBounds() {
+  return ['lower', 'upper'].map((key, i) => '<label>' + (i ? '最多' : '最少') + '组数<input type="number" required inputmode="numeric" min="1" max="999" name="' + key + '"></label>').join("");
 }
 
 function renderMuscleMapping(root, params = {}) {

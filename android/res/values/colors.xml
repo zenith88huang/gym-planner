@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#075548</color>
+ <!-- v5.3：launcher 不再绑死孔雀绿；炭墨 #25272B + 暖象牙 #FFF3DC 呼应纸面并兼容六套主题。 -->
+ <color name="ic_launcher_background">#25272B</color>
 </resources>

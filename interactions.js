@@ -28,7 +28,8 @@ function attachSwipeDelete(container, opts) {
   container.__swipeOpts = opts;
   if (container.__swipeAttached) return;
   container.__swipeAttached = true;
-  const OPEN_X = -72;
+  // 只露到删除按钮完全可见：按钮宽 58 + 右边距 6 = 64px；不再多滑一截。
+  const OPEN_X = -64;
 
   function reveal(wrap, shown, interactive) {
     wrap.classList.toggle("swipe-revealed", shown);
@@ -65,17 +66,26 @@ function attachSwipeDelete(container, opts) {
 
     const content = wrap.querySelector(o.contentSelector);
     const baseX = wrap.__open ? OPEN_X : 0;
-    let curX = baseX, decided = false, locked = false, moved = false;
+    let curX = baseX, decided = false, locked = false, moved = false, activated = false;
 
     function onMove(x, y) {
       if (container.__gesture === "drag") { cleanup(); return; }
       const dx = x - sx, dy = y - sy;
       if (!decided) {
         if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          // 关闭态右滑没有意义，交还给页面；左滑/已打开态才进入左滑交互
+          if (!wrap.__open && dx > 0) { cleanup(); return; }
           if (!lockGesture(container, "swipe")) { cleanup(); return; }
           locked = true;
           decided = true;
-          content.style.transition = "none";
+          // v5.3：文本只做两个状态——手势一确定就切到“已让出删除位”的状态并平滑过渡，
+          // 不再跟随手指逐像素 reflow，也不会在按钮完全露出后继续多滑。
+          if (!wrap.__open) {
+            content.style.transition = "margin-inline-end .22s var(--ease-out)";
+            content.style.setProperty("--swipe-space", (-OPEN_X) + "px");
+            reveal(wrap, true, false);
+          }
+          activated = true;
         } else if (Math.abs(dy) > 12) {
           cleanup();
           return;
@@ -84,21 +94,19 @@ function attachSwipeDelete(container, opts) {
       moved = true;
       wrap.__moved = true;
       curX = Math.max(OPEN_X, Math.min(0, baseX + dx));
-      reveal(wrap, curX < -6, false);
-      content.style.setProperty("--swipe-space", -curX + "px");
     }
 
     function end() {
       cleanup();
-      if (!decided) return;
+      if (!decided || !activated) return;
       content.style.transition = "margin-inline-end .22s var(--ease-out)";
       const open = curX < OPEN_X / 2;
       wrap.__open = open;
       reveal(wrap, open, open);
       content.style.setProperty("--swipe-space", (open ? -OPEN_X : 0) + "px");
+      if (moved) swallowNextClick(container);
       if (open) {
         haptic("toggle");
-        swallowNextClick(container);
         container.querySelectorAll(o.wrapSelector).forEach(w => {
           if (w !== wrap && w.__open) closeWrap(w);
         });

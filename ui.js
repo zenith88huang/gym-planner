@@ -4,8 +4,8 @@
 
 const SVG_HEAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">';
 
-const SEAL_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M0 0h20l4 4v20H0z"/>' +
-  '<path fill="none" stroke="var(--on-accent)" stroke-width="1.6" stroke-linecap="square" d="M8 5 4 11m2-2v10m4-12v11m4-12-2 4m2-2h6m-6 2 5 2m-1 1-4 2m5 0-6 4m7-2-5 3"/></svg>';
+// v5.3：替换“方印 + 修”的旧 SEAL_MARK；短杠铃成为页眉/已保存页/launcher/底栏同一套力量记号。
+const SEAL_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M0 9l1-1h2v8H1l-1-1zM4.5 5l1-1H8v6.5h8V4h2.5l1 1v14l-1 1H16v-6.5H8V20H5.5l-1-1zM21 8h2l1 1v6l-1 1h-2z"/></svg>';
 
 const ICONS = {
   // W2-07：底栏五枚为统一的抽象几何记号（账线 / 回环 / 杠铃 / 四格 / 三轨），不再强塞叙事插画。

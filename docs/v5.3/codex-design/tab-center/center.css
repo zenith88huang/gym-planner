@@ -1,0 +1,6 @@
+.tabbar{background:var(--bg)}
+.tabbar .tab-item{min-height:56px;padding:2px 0;gap:2px;font-size:clamp(12px,.76rem,14px);white-space:nowrap}
+.tabbar .tab-item:not([data-tab="training"]) svg{margin-block:5px}
+.tabbar .tab-item[data-tab="training"] svg{box-sizing:border-box;width:50px;height:33px;padding:2px 9px;background:var(--accent);color:var(--on-accent);border-radius:12px;stroke-width:2.05px}
+.tabbar [data-tab="training"] span{color:var(--accent);font-weight:700}
+.tabbar [data-tab="training"].on span{text-decoration:underline;text-underline-offset:3px}.tabbar .tab-item[data-tab="training"]{margin:0;border-radius:0;background:none;box-shadow:none;color:var(--accent)}

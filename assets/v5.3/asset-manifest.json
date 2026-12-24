@@ -1,0 +1,251 @@
+[
+  {
+    "filename": "relief-abs.png",
+    "group": "local",
+    "target": "腹直肌",
+    "view": "正面腹部",
+    "source": "v5.2/relief-abs.png",
+    "mask": [
+      "masks/local-abs.png"
+    ],
+    "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-back.png",
+    "group": "local",
+    "target": "背部",
+    "view": "正后上背",
+    "source": "v5.2/relief-back.png",
+    "mask": [
+      "masks/local-back.png"
+    ],
+    "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-biceps.png",
+    "group": "local",
+    "target": "肱二头肌",
+    "view": "屈肘侧位",
+    "source": "reliefs-candidates/biceps/candidate-1.png",
+    "mask": [
+      "masks/local-biceps.png"
+    ],
+    "notes": "RGBA · 原生透明。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-chest.png",
+    "group": "local",
+    "target": "胸大肌",
+    "view": "前斜位胸廓",
+    "source": "v5.2/relief-chest.png",
+    "mask": [
+      "masks/local-chest.png"
+    ],
+    "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-deltoid-front.png",
+    "group": "local",
+    "target": "肩前束",
+    "view": "锁骨前外侧",
+    "source": "v5.2/relief-deltoid-front.png",
+    "mask": [
+      "masks/local-deltoid-front.png"
+    ],
+    "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-deltoid-rear.png",
+    "group": "local",
+    "target": "肩后束",
+    "view": "后斜位肩胛冈",
+    "source": "reliefs-candidates/deltoid-rear/candidate-1.png",
+    "mask": [
+      "masks/local-deltoid-rear.png"
+    ],
+    "notes": "RGBA · 原生透明。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-deltoid-side.png",
+    "group": "local",
+    "target": "肩中束",
+    "view": "外侧抬臂",
+    "source": "reliefs-candidates/deltoid-side/candidate-1.png",
+    "mask": [
+      "masks/local-deltoid-side.png"
+    ],
+    "notes": "RGBA · 原生透明。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-full-back.png",
+    "group": "full",
+    "target": "全身背面",
+    "view": "背面至小腿",
+    "source": "v5.2/relief-full-back.png",
+    "mask": [
+      "masks/back-back.png",
+      "masks/back-calves.png",
+      "masks/back-deltoid-rear.png",
+      "masks/back-hamstrings.png",
+      "masks/back-triceps.png"
+    ],
+    "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-full-front.png",
+    "group": "full",
+    "target": "全身正面",
+    "view": "正面至小腿",
+    "source": "v5.2/relief-full-front.png",
+    "mask": [
+      "masks/front-abs.png",
+      "masks/front-biceps.png",
+      "masks/front-chest.png",
+      "masks/front-deltoid-front.png",
+      "masks/front-deltoid-side.png",
+      "masks/front-quads.png"
+    ],
+    "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-hamstrings.png",
+    "group": "local",
+    "target": "腘绳肌",
+    "view": "双膝正后方",
+    "source": "reliefs-candidates/hamstrings/candidate-1.png",
+    "mask": [
+      "masks/local-hamstrings.png"
+    ],
+    "notes": "RGBA · 原生透明。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-quads.png",
+    "group": "local",
+    "target": "股四头肌",
+    "view": "大腿前外侧",
+    "source": "v5.2/relief-quads.png",
+    "mask": [
+      "masks/local-quads.png"
+    ],
+    "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "relief-triceps.png",
+    "group": "local",
+    "target": "肱三头肌",
+    "view": "后外侧伸肘",
+    "source": "reliefs-candidates/triceps/candidate-1.png",
+    "mask": [
+      "masks/local-triceps.png"
+    ],
+    "notes": "RGBA · 原生透明。灰度蒙版按亮度读取。"
+  },
+  {
+    "filename": "sketches/sketch-01-chest-side.png",
+    "group": "sketch",
+    "target": "chest-side",
+    "view": "原版月题图",
+    "source": "v5.2/sketch-01-chest-side.png",
+    "mask": [],
+    "notes": "保留月图，目录内已有副本与 v5.2 字节一致，未重制。"
+  },
+  {
+    "filename": "sketches/sketch-02-back-lats.png",
+    "group": "sketch",
+    "target": "back-lats",
+    "view": "原版月题图",
+    "source": "v5.2/sketch-02-back-lats.png",
+    "mask": [],
+    "notes": "保留月图，目录内已有副本与 v5.2 字节一致，未重制。"
+  },
+  {
+    "filename": "sketches/sketch-03-deltoid-front.png",
+    "group": "sketch",
+    "target": "肩前束",
+    "view": "侧位持片前平举",
+    "source": "sketches-candidates/03/candidate-3.png",
+    "mask": [],
+    "notes": "A34 暖纸色阶统一。原构图"
+  },
+  {
+    "filename": "sketches/sketch-04-deltoid-side.png",
+    "group": "sketch",
+    "target": "肩中束",
+    "view": "前斜位单臂侧平举",
+    "source": "sketches-candidates/04/candidate-6.png",
+    "mask": [],
+    "notes": "A34 暖纸色阶统一。裁切 0,36,1464,1012"
+  },
+  {
+    "filename": "sketches/sketch-05-deltoid-rear.png",
+    "group": "sketch",
+    "target": "肩后束",
+    "view": "后斜位双臂背展",
+    "source": "sketches-candidates/05/candidate-4.png",
+    "mask": [],
+    "notes": "A34 暖纸色阶统一。原构图"
+  },
+  {
+    "filename": "sketches/sketch-06-biceps.png",
+    "group": "sketch",
+    "target": "biceps",
+    "view": "原版月题图",
+    "source": "v5.2/sketch-06-biceps.png",
+    "mask": [],
+    "notes": "保留月图，目录内已有副本与 v5.2 字节一致，未重制。"
+  },
+  {
+    "filename": "sketches/sketch-07-triceps.png",
+    "group": "sketch",
+    "target": "triceps",
+    "view": "原版月题图",
+    "source": "v5.2/sketch-07-triceps.png",
+    "mask": [],
+    "notes": "保留月图，目录内已有副本与 v5.2 字节一致，未重制。"
+  },
+  {
+    "filename": "sketches/sketch-08-abs.png",
+    "group": "sketch",
+    "target": "abs",
+    "view": "原版月题图",
+    "source": "v5.2/sketch-08-abs.png",
+    "mask": [],
+    "notes": "保留月图，目录内已有副本与 v5.2 字节一致，未重制。"
+  },
+  {
+    "filename": "sketches/sketch-09-quads.png",
+    "group": "sketch",
+    "target": "quads",
+    "view": "原版月题图",
+    "source": "v5.2/sketch-09-quads.png",
+    "mask": [],
+    "notes": "保留月图，目录内已有副本与 v5.2 字节一致，未重制。"
+  },
+  {
+    "filename": "sketches/sketch-10-hamstrings.png",
+    "group": "sketch",
+    "target": "腘绳肌",
+    "view": "后斜位哑铃硬拉",
+    "source": "sketches-candidates/10/candidate-5.png",
+    "mask": [],
+    "notes": "A34 暖纸色阶统一。裁切 0,36,1482,1024"
+  },
+  {
+    "filename": "sketches/sketch-11-forearms.png",
+    "group": "sketch",
+    "target": "forearms",
+    "view": "原版月题图",
+    "source": "v5.2/sketch-11-forearms.png",
+    "mask": [],
+    "notes": "保留月图，目录内已有副本与 v5.2 字节一致，未重制。"
+  },
+  {
+    "filename": "sketches/sketch-12-shoulder-back.png",
+    "group": "sketch",
+    "target": "shoulder-back",
+    "view": "原版月题图",
+    "source": "v5.2/sketch-12-shoulder-back.png",
+    "mask": [],
+    "notes": "保留月图，目录内已有副本与 v5.2 字节一致，未重制。"
+  }
+]

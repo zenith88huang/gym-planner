@@ -1,10 +1,11 @@
 // ============================================================
-// atlas.js · v5.2 视觉资产映射
+// atlas.js · v5.3 视觉资产映射（12 张素描 + 12 张透明底浮雕 + 21 张叶级 mask）
 // 素描 12 个月 + 正/背全身浮雕 + 各训练部位局部浮雕。
 // 新图均为中性灰阶/暖纸素描；主题高亮在界面层叠加，不烤进底图。
 // ============================================================
 
-const V52_ART_BASE = "assets/v5.2/";
+const V52_ART_BASE = "assets/v5.3/";
+const V52_SKETCH_BASE = V52_ART_BASE + "sketches/";
 
 // 1–11 月：本轮生成的 11 张局部素描；12 月：用户认可的 Instant 肩背局部。
 const V52_MONTH_SKETCHES = [
@@ -25,7 +26,7 @@ const V52_MONTH_SKETCHES = [
 
 function journalSketchForMonth(month) {
   const item = V52_MONTH_SKETCHES[Number(month)];
-  return item ? V52_ART_BASE + item.file : "";
+  return item ? V52_SKETCH_BASE + item.file : "";
 }
 
 function journalSketchTitle(month) {
@@ -77,7 +78,8 @@ function atlasFigureHTML(view, ids, caption) {
   const masks = atlasMasksFor(view, ids);
   return '<figure class="atlas-figure atlas-' + view + '"><div class="atlas-stage">' +
     '<img class="atlas-base" src="' + src + '" alt="' + esc(caption) + '全身拟真浮雕">' +
-    masks.map(key => '<span class="atlas-tint" style="--atlas-mask:url(\'' + V52_MASK_BASE + key + '.png\')" aria-hidden="true"></span>').join("") +
+    masks.map(key => '<span class="atlas-tint" style="--atlas-mask:url(\'' + V52_MASK_BASE + key + '.png\')" aria-hidden="true"></span>' +
+      '<span class="atlas-tint atlas-tint-soft" style="--atlas-mask:url(\'' + V52_MASK_BASE + key + '.png\')" aria-hidden="true"></span>').join("") +
     '</div><figcaption>' + esc(caption) + '</figcaption></figure>';
 }
 

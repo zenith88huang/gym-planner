@@ -1,0 +1,46 @@
+#reviewGoals{display:flex;flex-direction:column;height:100%;background:var(--bg);--rule:color-mix(in srgb,var(--text) 20%,transparent);--num:"Times New Roman",serif;--song:"Songti SC",SimSun,serif;--g:clamp(15px,5vw,23px)}
+#reviewGoals button,#reviewGoals input,#reviewGoals select{box-sizing:border-box;font:inherit;min-width:44px;min-height:44px;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+#reviewGoals header,#reviewGoals .mast,#reviewGoals .tools:not([hidden]){display:flex;align-items:center;justify-content:space-between}
+#reviewGoals header{margin:0 var(--g);padding-top:env(safe-area-inset-top);height:auto;min-height:54px}
+#reviewGoals header button{display:flex;align-items:center;gap:4px;color:var(--accent);font-size:15px}
+#reviewGoals header svg{width:20px;height:20px}
+#reviewGoals #organize{justify-content:flex-end}
+#reviewGoals .folio{flex:1;overflow:auto;scrollbar-width:none;padding:0 var(--g) calc(24px + env(safe-area-inset-bottom))}
+#reviewGoals .mast{padding:16px 0 22px;border-bottom:1.5px solid var(--text)}
+#reviewGoals h1,#reviewGoals h2{font:700 clamp(25px,7.6vw,32px) var(--song);letter-spacing:.04em;margin:0}
+#reviewGoals #jumpAdd{font-size:14px;color:var(--accent);font-weight:600}
+#reviewGoals .goal-management-row{display:block;padding:0;border-bottom:1px solid var(--rule)}
+#reviewGoals [data-edit],#reviewGoals .key{display:grid;grid-template-columns:29% 1fr 32%;align-items:center;width:100%;min-height:59px;text-align:left}
+#reviewGoals .key{font-size:12px;color:var(--text-dim);min-height:39px;border-bottom:1px solid var(--rule)}
+#reviewGoals .key>span:last-child{text-align:right}
+#reviewGoals .scale{display:flex;justify-content:space-between;font:14px var(--num)}
+#reviewGoals strong{font-size:clamp(15px,4.3vw,17px);overflow-wrap:anywhere;padding:8px 5px 8px 0}
+#reviewGoals .rail{position:relative;height:1px;background:var(--rule);margin:0 5px}
+#reviewGoals .rail:before{content:"";position:absolute;inset:-3px -1px -3px 0;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 25%);border-right:1px solid var(--rule)}
+#reviewGoals i{position:absolute;top:-1px;height:3px;background:var(--accent)}
+#reviewGoals i:before,#reviewGoals i:after{content:"";position:absolute;background:inherit;width:3px;height:9px;top:-3px;left:-1px;border-radius:1px}
+#reviewGoals i:after{left:auto;right:-1px}
+#reviewGoals .interval{text-align:right;color:var(--accent);font:600 clamp(20px,6vw,25px) var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+#reviewGoals small{font:12px "Microsoft YaHei",sans-serif;margin-left:4px;color:var(--text-dim)}
+#reviewGoals .tools{color:var(--accent);font-size:22px}
+#reviewGoals [data-remove]{margin-left:auto;font-size:14px;color:var(--danger)}
+#reviewGoals button:disabled{opacity:.28}
+#reviewGoals button:active{background:var(--accent-soft)}
+#reviewGoals h2{font-size:22px;overflow-wrap:anywhere;margin:26px 0 12px}
+#reviewGoals label:not([hidden]){display:flex;align-items:center;justify-content:space-between;min-height:56px;font-size:14px;color:var(--text-dim);border-bottom:1px solid var(--rule)}
+#reviewGoals input,#reviewGoals select{width:64%;font-size:16px;color:var(--text);text-align:right;text-align-last:right;background:var(--bg)}
+#reviewGoals .bounds{display:flex;gap:24px;margin:18px 0}
+#reviewGoals .bounds label{display:block;flex:1;min-width:0}
+#reviewGoals .bounds input{display:block;width:100%;text-align:left;text-align-last:left;font:26px var(--num);color:var(--accent);appearance:textfield}
+#reviewGoals output{display:block;color:var(--danger);font-size:14px}
+#reviewGoals button[type=submit]{margin-top:8px;background:var(--accent);color:var(--on-accent);width:100%;border-radius:9px}
+#reviewGoals #resetGoalList{display:block;margin:12px auto;color:var(--text-dim);font-size:14px}
+#reviewGoals dialog{background:var(--bg);color:var(--text);border:none;border-radius:14px;width:min(90%,370px);padding:22px}
+#reviewGoals dialog::backdrop{background:#10181766}
+#reviewGoals dialog h2{margin-top:0}
+#reviewGoals p{font-size:14px;color:var(--text-dim);line-height:1.6}
+#reviewGoals dialog button{width:100%}
+@media(max-width:350px){#reviewGoals .interval{font-size:19px}#reviewGoals [data-edit],#reviewGoals .key{min-height:54px}#reviewGoals .key{min-height:36px}}
+
+#reviewGoals .interval.wide{font-size:18px}#reviewGoals .scale span{flex:1;text-align:center}#reviewGoals .scale{margin:0 5px;position:relative;height:16px}#reviewGoals .scale span{position:absolute;transform:translateX(-50%)}#reviewGoals .scale span:nth-child(2){left:25%}#reviewGoals .scale span:nth-child(3){left:50%}#reviewGoals .scale span:nth-child(4){left:75%}#reviewGoals .scale span:nth-child(5){left:100%}
+#reviewGoals .scale:has(span:nth-child(5)) span{white-space:nowrap}#reviewGoals .key.large .scale span:nth-child(even){display:none}#reviewGoals .goal-management-row [data-edit]{padding:0}#reviewGoals [data-edit]:active{background:var(--accent-soft)}

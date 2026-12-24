@@ -41,6 +41,9 @@ $webFiles = @('index.html', 'styles.css', 'data.js', 'store.js', 'ui.js', 'atlas
         'settings.js', 'settings.css', 'review.js', 'review.css', 'main.js')
     Copy-Item -LiteralPath $webFiles -Destination $assetRoot
     Copy-Item -LiteralPath 'assets' -Destination $assetRoot -Recurse
+    # v5.3: all app refs now point at assets/v5.3; keep v5.2 in the repo only, not in the APK.
+    $legacyV52 = Join-Path $out 'assets/assets/v5.2'
+    if (Test-Path -LiteralPath $legacyV52) { Remove-Item -LiteralPath $legacyV52 -Recurse -Force }
 
     Invoke-BuildTool $aapt2 @('compile', '--dir', 'android/res', '-o', "$out/res.zip")
     Invoke-BuildTool $aapt2 @('link', '-o', "$out/base.apk", '-I', $platform, '--manifest', 'android/AndroidManifest.xml',

@@ -1085,6 +1085,10 @@ body::before {
 }
 .cal-body.cal-swap { animation: calSwap 180ms var(--ease-out) both; }
 @keyframes calSwap { from { opacity: .35; } to { opacity: 1; } }
+.cal-body.cal-swap-next { animation: calSwapNext 200ms var(--ease-out) both; }
+.cal-body.cal-swap-prev { animation: calSwapPrev 200ms var(--ease-out) both; }
+@keyframes calSwapNext { from { opacity: .35; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes calSwapPrev { from { opacity: .35; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 
 .journal-screen {
   --journal-number: "Times New Roman", "Noto Serif", serif;
@@ -1341,7 +1345,8 @@ body::before {
 }
 @media (prefers-reduced-motion: reduce) {
   .screen.tab-enter, .screen.enter, .screen.exit, .screen.back-enter, .screen.back-exit,
-  .screen.train-enter, .screen.detail-enter, .cal-body.cal-swap {
+  .screen.train-enter, .screen.detail-enter, .cal-body.cal-swap,
+  .cal-body.cal-swap-next, .cal-body.cal-swap-prev {
     animation: none;
   }
   .stack-card > .ex-delete, .stack-card > .log-card, .stack-card > .sess-card, .stack-card > .ex-card {
@@ -1676,3 +1681,69 @@ body::before {
 .sess-undo-btn:active { transform: scale(.94); }
 @keyframes sessUndoIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .sess-undo { animation: none; } }
+
+/* v5.3：记录页月份箭头固定位置——标题占固定插槽，1 位/2 位月份不再推动箭头。 */
+.journal-screen .cal-title { display: flex; align-items: baseline; }
+.journal-screen[data-calendar-view="month"] .cal-title,
+.journal-screen[data-calendar-view="year"] .cal-title { width: 108px; }
+.journal-screen[data-calendar-view="week"] .cal-title { width: 172px; font-size: 14px; }
+.journal-screen .cal-today[hidden] { display: inline-block; visibility: hidden; pointer-events: none; }
+
+/* v5.3：底栏中央「开始训练」= 只包住杠铃的 50×33 实心主题色圆角色块（图标反白），
+   四字标签独立、五栏同基线；选中训练时标签加下划线，避免与常驻主操作混淆。
+   采用 Codex B 的最终方案（design/tab-center/center.css）。 */
+.tabbar { background: var(--bg); }
+.tabbar .tab-item { min-height: 56px; padding: 2px 0; gap: 2px; font-size: clamp(12px, .76rem, 14px); white-space: nowrap; }
+.tabbar .tab-item:not([data-tab="training"]) svg { margin-block: 5px; }
+.tabbar .tab-item[data-tab="training"] svg {
+  box-sizing: border-box; width: 50px; height: 33px; padding: 2px 9px;
+  background: var(--accent); color: var(--on-accent); border-radius: 12px; stroke-width: 2.05px;
+}
+.tabbar [data-tab="training"] span { color: var(--accent); font-weight: 700; }
+.tabbar [data-tab="training"].on span { text-decoration: underline; text-underline-offset: 3px; }
+.tabbar .tab-item[data-tab="training"] { margin: 0; border-radius: 0; background: none; box-shadow: none; color: var(--accent); }
+
+/* v5.3：日详情——左肌图/右器械等宽占位（实画面积器械不小于肌肉）；有器械时去掉方框。 */
+.day-figures { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.day-equipment-fig { align-items: flex-start; }
+.day-equipment-pick { width: 100%; max-width: none; }
+.day-equipment-pick.has-art {
+  border: 0; background: transparent; padding: 0; border-radius: 0;
+  aspect-ratio: 84 / 102;
+}
+.day-equipment-pick.has-art .equipment-art { width: 100%; height: 100%; }
+.day-equipment-pick:not(.has-art) { aspect-ratio: 1 / 1; }
+
+/* v5.3：动作详情独立「肌群归属」格：目标肌群图 + 主题高亮 + 简短调整入口。 */
+.ex-mapping-edit {
+  border: 0; background: transparent; color: var(--accent); cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; min-height: 44px; min-width: 44px; padding: 0 4px;
+}
+.ex-map-figs { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.ex-map-fig { flex: 1 1 140px; min-width: 0; max-width: 240px; margin: 0; }
+.ex-map-stage { position: relative; overflow: hidden; aspect-ratio: 3 / 2; border-radius: 10px; background: #0b1422; }
+.ex-map-stage img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ex-map-tint {
+  position: absolute; inset: 0; pointer-events: none;
+  background: var(--accent); opacity: .64; mix-blend-mode: color;
+  -webkit-mask-image: var(--ex-map-mask); mask-image: var(--ex-map-mask);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.ex-map-fig figcaption { display: flex; justify-content: space-between; gap: 8px; padding-top: 4px; color: var(--text-dim); font-size: 11px; }
+.ex-map-fig figcaption small { color: var(--text-faint); font-size: 10.5px; }
+
+/* v5.3：训练页顶部新增「放弃本次训练」（不保存草稿、不进记录；先确认）。 */
+.sess-top-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.sess-discard { color: var(--danger); }
+
+/* v5.3：新品牌短杠铃标记（替代旧“方印+修”）；页眉 18px、已保存页 56px 无框。 */
+.journal-brand svg { width: 18px; height: 18px; color: var(--accent); }
+.sum-icon, .sum-icon svg { width: 56px; height: 56px; background: none; border: 0; color: var(--accent); margin: 0 auto; border-radius: 0; }
+
+/* v5.3 动效：一级 tab 进入只动正文、不动底栏（Codex B anim/enter.css，165ms）。 */
+@media (prefers-reduced-motion: no-preference) {
+  .screen.tab-enter { animation: none; }
+  .screen.tab-enter > :not(.tabbar) { animation: atlasLeaf 165ms cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes atlasLeaf { from { opacity: .55; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+}

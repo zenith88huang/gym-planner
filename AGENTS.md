@@ -58,8 +58,9 @@ summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
 - 关键函数：`createDraft(parts, date)`、`activateDraftEntry/deactivateDraftEntry/reorderActiveEntries`、`addSetToEntry/removeSetFromEntry`、`poolItemsOf(draft)`（候选池按上次训练排序，同次训练按记录里的训练顺序）、`groupLogsByDate/mergeDayEntries/dayStats`、`recalcPRs()`（按 `date` 从旧到新整表重算）、`setExerciseUnit`、`autoBackup()`、`buildLogsText()`。
 - 激活/编辑/保存统一走 `saveState()`；训练页每个写入口用 `renderSessionBody` 内的 `saveDraft()` 在上次成功落盘上做回滚；结束训练在 `finishSession()`：`finalizeDraft → state.logs.unshift → sort(logDate desc, openedAt desc) → recalcPRs → saveState → autoBackup → summary`。
 - **v5.2 数据口径**：同名即同动作（trim 后）；PR key = 动作名 + equipmentId(空也算) + 单位，同机同单位才比；`lastEntryFor` 按同单位过滤；未标器械独立成组；补选器械/改单位后重算 PR；同日多场按 `openedAt`（不是 `startAt`）。改这些规则必须跑 `test.js` 的 W1 组。
-- **v5.2 资产/高亮**：`assets/v5.2/` 为内容图与 masks；高亮不能烤进底图——用 `atlas.js` 的 `V52_FRONT_MASKS/V52_BACK_MASKS` 或 `local-*` masks，在 CSS 以 `var(--accent)` + `mix-blend-mode: color` 叠色（`review.css` 的 `.atlas-tint` / `.review-relief-tint`）；换主题时高亮自动跟随。新增图片要同步 `atlas.js`、`assets/v5.2/asset-manifest.json`、`assets.sha256`。
+- **v5.3 资产/高亮**：`assets/v5.3/` 是唯一打包的内容图 + masks（`sketches/` 12 张、12 张 RGBA 透明底浮雕、`masks/` 21 张、`asset-manifest.json`、`assets.sha256`）；`assets/v5.2/` 留仓库作历史，构建脚本从 APK 里排除。高亮不能烤进底图：`atlas.js` 的 `V52_*` 常量已指向 v5.3，mask 在 CSS 叠两层（`color` 0.773 保体积 + `normal` 0.2 保低饱和主题可辨；`.atlas-tint*` / `.review-relief-tint*` / `.ex-map-tint*`）。**mask 源文件由 Codex 以 L 灰度交付；接入时已转成白 RGB + alpha（`assets.sha256` 记录转换后文件），CSS 走默认 alpha，不依赖 `mask-mode`**。换主题高亮自动跟随；新增图要同步 `atlas.js`、manifest、sha256。构建/真机若换图，别把旧 v5.2 加回 `assets/`。
 - **v5.2 新界面**：日详情左局部肌图 + 右器械纯图位（`equipmentPickHTML/openEquipmentSheet`，不可见器械名）；动作库卡片为肌肉缩略图 + 名称 + 部位/肌群；年视图为 12 行年索引 ledger；周覆盖正/背浮雕+叶级 mask；归属页为主练/协同两区块。
+- **v5.3 新界面/交互**：日历标题固定插槽 + 月/周横滑（`bindCalendarSwipe/calStep/calMoveDir`）；记录卡左滑两态（`OPEN_X=-64`，`swipe-revealed`/`--swipe-space`）；底栏中央仅杠铃 50×33 色块；日详情等宽双列且 `has-art` 去框；动作详情 `.ex-mapping-card`（`#editMuscleMapping` 保留跳转）；训练页 `#sDiscard` 确认后清稿（`openConfirmSheet`，写失败回滚）；周目标页 `#reviewGoals`（整理才显示排序/停止追踪，`atlasBounds()`，保留 `#reviewAddGoal` 等旧 hooks）；品牌 `SEAL_MARK` 为短杠铃；launcher 炭墨 `#25272B` + `#FFF3DC`。唯一测试真源是 `test.js` / `test-ui.js`，当前基线见 §7。
 
 ## 4. 检查更新（v4.8.0 起）
 
@@ -124,7 +125,7 @@ curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/rel
 
 ## 7. 测试约定
 
-- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.2.7）：**数据层 256 项 + 界面 263 项**。
+- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.3.0）：**数据层 256 项 + 界面 280 项**。
 - 界面测试是**同步**执行：测同步路径的功能（如检查更新的原生桥分支）用 `window.AndroidBridge = {...}` stub + 直接 `.click()`；异步路径（`fetch`）在测试末尾只断言请求已发出，完整异步流程用临时探针验证后删除。
 - 新增界面测试如果会往 `state.logs` 里塞记录，**测完要清理**再继续后面的断言（后面的用例按记录条数写死了）。
 - `window.AndroidBridge = undefined` 可以模拟「网页预览 / 没有原生桥」。

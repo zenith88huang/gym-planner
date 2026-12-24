@@ -722,7 +722,10 @@ function renderSession(root) {
   const scr = el('<div class="screen"></div>');
   scr.innerHTML =
     '<div class="topbar">' +
-      '<button class="icon-btn" id="sExit" title="暂存并离开">' + ICONS.x + '</button>' +
+      '<div class="sess-top-actions">' +
+        '<button class="icon-btn" id="sExit" title="暂存并离开" aria-label="暂存并离开">' + ICONS.x + '</button>' +
+        '<button class="icon-btn sess-discard" id="sDiscard" title="放弃本次训练" aria-label="放弃本次训练">' + ICONS.trash + '</button>' +
+      '</div>' +
       '<div class="title">' + fmtDateShort(d.date) + '<div class="subtitle">' + esc(d.parts.join(" + ")) + '</div></div>' +
       '<button class="icon-btn accent" id="sFinish" title="结束训练">' + ICONS.check + '</button>' +
     '</div>' +
@@ -775,6 +778,25 @@ function renderSession(root) {
       toast("已暂存");
       back();
     }
+  });
+  scr.querySelector("#sDiscard").addEventListener("click", () => {
+    if (!state.draft) return;
+    openConfirmSheet({
+      title: "放弃本次训练？",
+      desc: "本次草稿不会保存，也不会进入记录。",
+      okText: "放弃本次",
+      danger: true,
+      onOk: () => {
+        const before = state.draft;
+        state.draft = null;
+        sessOpen = null;
+        sessSetUndo = null;
+        if (sessUndoTimer) { clearTimeout(sessUndoTimer); sessUndoTimer = null; }
+        if (!saveState()) { state.draft = before; return; }
+        haptic("del");
+        navigate("records", null, { replace: true, resetStack: true });
+      }
+    });
   });
   scr.querySelector("#sFinish").addEventListener("click", () => finishSession(scr));
 
@@ -1282,6 +1304,7 @@ function finishSession(scr) {
 // 首页训练日历（年 / 月 / 周）
 // ============================================================
 let calView = { view: "month", date: null };    // date 为 "YYYY-MM-DD"，null = 今天
+let calMoveDir = 0;                             // 月/周切换方向：+1 下一周期，-1 上一周期，0 淡入
 
 function calSelDate() { return calView.date || fmtDateFull(Date.now()); }
 function calShiftDate(dateStr, days) {
@@ -1325,6 +1348,25 @@ function bindCalendarControls(scr) {
     renderRecordsBody(scr);
     renderCalendarBody(scr);
   });
+  bindCalendarSwipe(scr);
+}
+
+// v5.3：日历上左右滑切周期（月视图切月、周视图切周）；点日期/箭头仍保持原有语义。
+function bindCalendarSwipe(scr) {
+  const cal = scr.querySelector(".journal-calendar");
+  if (!cal || cal.__calSwipeAttached) return;
+  cal.__calSwipeAttached = true;
+  bindHorizontal(cal, {
+    ignore: target => !!(target.closest("#calPrev, #calNext, #calTabs .ct, #calToday")),
+    onMove: () => {},
+    onEnd: dx => {
+      if (Math.abs(dx) < 42) return;
+      if (calView.view !== "month" && calView.view !== "week") return;
+      haptic("select");
+      swallowNextClick(cal);
+      calStep(scr, dx < 0 ? 1 : -1);
+    }
+  });
 }
 
 // 上一个/下一个：年视图翻年、月视图翻月、周视图翻周
@@ -1337,6 +1379,7 @@ function calStep(scr, dir) {
   else next = calShiftDate(cur, dir * 7);
   calView.date = next;
   journalDate = null;
+  calMoveDir = dir;
   renderCalendarBody(scr);
   renderRecordsBody(scr);
 }
@@ -1350,9 +1393,11 @@ function renderCalendarBody(scr) {
   const artEl = scr.querySelector(".journal-shoulder");
   const monthArt = calView.view === "month" ? journalSketchForMonth(d.getMonth() + 1) : "";
   if (artEl && monthArt) {
-    artEl.style.backgroundImage = 'url("' + monthArt + '")';
-    artEl.style.backgroundSize = "cover";
-    artEl.style.backgroundPosition = "58% 24%";
+  artEl.style.backgroundImage = 'url("' + monthArt + '")';
+  artEl.style.backgroundSize = "cover";
+  // v5.3：4/10 月新素描是“头→髋/手”的完整动作叙事，横幅取景上移到 0% 保留头部与姿态；
+  // 其余月份沿用 v5.2 已认可的 58% 24%。
+  artEl.style.backgroundPosition = ({ 4: "58% 0%", 10: "58% 0%" })[d.getMonth() + 1] || "58% 24%";
     artEl.style.backgroundRepeat = "no-repeat";
     artEl.dataset.art = monthArt;
   }
@@ -1423,9 +1468,11 @@ function renderCalendarBody(scr) {
 
   sub.textContent = subTxt;
   body.innerHTML = html;
-  body.classList.remove("cal-swap");
+  const moveDir = calMoveDir;
+  calMoveDir = 0;
+  body.classList.remove("cal-swap", "cal-swap-next", "cal-swap-prev");
   void body.offsetWidth;                 // 重启动画：翻月/切周只动日历局部，不整屏滑入
-  body.classList.add("cal-swap");
+  body.classList.add(moveDir > 0 ? "cal-swap-next" : moveDir < 0 ? "cal-swap-prev" : "cal-swap");
 
   // 点日期 → 看当天的训练记录
   body.querySelectorAll("[data-date]").forEach(cell => {
@@ -1913,6 +1960,29 @@ function equipmentHistoryHTML(ex) {
   }).join("");
 }
 
+// v5.3：动作详情的肌群归属独立格——显示目标肌群细节图（带主题高亮）与「调整」入口。
+function exMappingCardHTML(ex, canEdit) {
+  const mapping = reviewExerciseMapping(ex);
+  const ids = (mapping.primary.length ? mapping.primary : mapping.secondary).slice(0, 2);
+  const figs = ids.map(id => {
+    const src = reliefSrcForMuscle(id);
+    if (!src) return "";
+    const mask = reliefMaskForMuscle(id);
+    const label = (reviewMuscle(id) && reviewMuscle(id).name) || id;
+    const role = mapping.primary.indexOf(id) >= 0 ? "主练" : "协同";
+    return '<figure class="ex-map-fig"><div class="ex-map-stage"><img src="' + esc(src) + '" alt="' + esc(label) + '目标肌群局部浮雕">' +
+      (mask ? '<span class="ex-map-tint" style="--ex-map-mask:url(\'' + mask + '\')" aria-hidden="true"></span>' +
+        '<span class="ex-map-tint ex-map-tint-soft" style="--ex-map-mask:url(\'' + mask + '\')" aria-hidden="true"></span>' : "") +
+      '</div><figcaption><span>' + esc(label) + '</span><small>' + role + '</small></figcaption></figure>';
+  }).join("");
+  return '<div class="set-card glass ex-mapping-card">' +
+    '<div class="sd-row"><span class="sd-label">肌群归属</span>' +
+      (canEdit ? '<button type="button" class="ex-mapping-edit" id="editMuscleMapping" aria-label="调整肌群归属">调整 ›</button>' : '') +
+    '</div>' +
+    (figs ? '<div class="ex-map-figs">' + figs + '</div>' : '<div class="sd-note">尚未配置肌群</div>') +
+    '</div>';
+}
+
 function renderExDetail(root, params) {
   const liveExercise = findExercise(params.id);
   const history = !liveExercise && entriesOfExercise(params.id).find(entry => entry.exerciseId === params.id);
@@ -1938,9 +2008,9 @@ function renderExDetail(root, params) {
           '</div>' +
         '</div>' +
         '<div class="sd-note">改单位对该动作<b>全局生效</b>：历史记录一起换成新单位，数值不换算</div>' +
-        '<button type="button" class="mini-btn" id="editMuscleMapping">配置肌肉归属</button>' +
         (unit === "片" ? '<div class="sd-note">按片记录时容量记作「片次」，不与 kg 相加</div>' : '') +
       '</div>' : '') +
+      exMappingCardHTML(ex, !!liveExercise) +
       (best
         ? '<div class="set-card glass">' +
             '<div class="sd-row"><span class="sd-label">' + (best.isBodyweight ? "最近一次（自重）" : "历史最大容量") + '</span>' +
