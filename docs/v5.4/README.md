@@ -5,7 +5,7 @@
 > Release：[v5.4.0](https://github.com/zenith88huang/gym-planner/releases/tag/v5.4.0) · [发版记录](01-发版记录.md)  
 > 更新弹窗的 Codex 精修：[02-Codex-brief-更新进度弹窗.md](02-Codex-brief-更新进度弹窗.md)（本版为主线程第一版；Codex 设计产出后接下一版）。
 >
-> **v5.4.1 已接 Codex 精修弹窗**：见 [03-Codex-弹窗设计落地.md](03-Codex-弹窗设计落地.md)、`codex-progress-design/`；Release [v5.4.1](https://github.com/zenith88huang/gym-planner/releases/tag/v5.4.1)。
+> **v5.4.1 已接 Codex 精修弹窗**：见 [03-Codex-弹窗设计落地.md](03-Codex-弹窗设计落地.md)、[04-v5.4.1 发布记录](04-v5.4.1发布记录.md)、`codex-progress-design/`；Release [v5.4.1](https://github.com/zenith88huang/gym-planner/releases/tag/v5.4.1)。
 
 ![v5.4.0 总览](evidence/overview.jpg)
 
