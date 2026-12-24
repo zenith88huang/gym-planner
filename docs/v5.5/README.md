@@ -3,6 +3,8 @@
 > 2026-12-24 · versionCode 31 · 上一版 v5.4.1 / 30  
 > 用户要求：一次细节更新，解决小问题；成本/时间收紧、质感保持高标准。  
 > 这次没有外包设计、没有引入新依赖或构建步骤；复用现有浮雕 + Canvas 高亮管线，只新增 8 张轻量派生蒙版，APK 61,552,239 → **61,729,100 字节**（+176,861 B）。
+>
+> Release：[v5.5.0](https://github.com/zenith88huang/gym-planner/releases/tag/v5.5.0) · [v5.5.0 发布记录](01-v5.5.0发布记录.md) · [直接下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.5.0/FormAtlas-v5.5.0.apk)（SHA-256 `f49a6a41…18ff`）。
 
 ## 一条一条对应
 
