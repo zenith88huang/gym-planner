@@ -646,7 +646,7 @@ document.querySelectorAll(".update-progress-sheet, .update-progress-mask").forEa
   window.__atlasUpdateProgress({ phase: "cancelled" });
   ok(/已取消更新/.test(s.querySelector("#upgTitle").textContent) && !!s.querySelector("#upgRetry"), "v5.4 取消后应显示已取消与重新下载");
   window.__atlasUpdateProgress({ phase: "error", message: "HTTP 403" });
-  ok(/更新失败/.test(s.querySelector("#upgTitle").textContent) && /HTTP 403/.test(s.querySelector("#upgSub").textContent), "v5.4 下载失败应显示原因: " + s.querySelector("#upgSub").textContent);
+  ok(/更新失败/.test(s.querySelector("#upgTitle").textContent) && /HTTP 403/.test(s.querySelector("#upgSub").textContent) && /服务器拒绝/.test(s.querySelector("#upgSub").textContent), "v5.4 下载失败应显示可读原因: " + s.querySelector("#upgSub").textContent);
   s.querySelector("#upgClose").click();
   document.querySelectorAll(".update-progress-sheet, .update-progress-mask").forEach(n => n.remove());
 }

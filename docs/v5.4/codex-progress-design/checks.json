@@ -1,0 +1,7413 @@
+{
+  "engine": {
+    "protocolVersion": "1.3",
+    "product": "Edg/159.0.4402.78",
+    "revision": "@61046c966d521af1a09faa023fb22cbcbb7fe70e",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "jsVersion": "15.9.17.7"
+  },
+  "errors": [],
+  "actions": {
+    "preparing": true,
+    "permission": true,
+    "downloading": true,
+    "verifying": true,
+    "installer": true,
+    "cancelling": true,
+    "cancelled": true,
+    "error": true
+  },
+  "tests": {
+    "motion": true,
+    "unknown": {
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    "fallback": true,
+    "stable": true,
+    "cancel": true,
+    "retry": true,
+    "continue": true,
+    "reinstall": true,
+    "zero": {
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "0",
+      "pct": "0",
+      "animations": 0
+    },
+    "keyboard": true,
+    "longError": {
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.39,
+      "height": 366,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    "stress": {
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 448,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "99",
+      "pct": "99",
+      "animations": 0
+    },
+    "panel": "模拟回调　permission",
+    "app": [
+      {
+        "w": 360,
+        "phase": "preparing",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgCancel",
+            300,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 6.18,
+        "height": 379,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": null,
+        "pct": "…",
+        "animations": 0
+      },
+      {
+        "w": 360,
+        "phase": "permission",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgClose",
+            84,
+            48
+          ],
+          [
+            "upgContinue",
+            206,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 254,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 360,
+        "phase": "downloading",
+        "pointer": true,
+        "buttons": [
+          [
+            "upgCancel",
+            300,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 6.18,
+        "height": 397,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 360,
+        "phase": "verifying",
+        "pointer": true,
+        "buttons": [],
+        "min": null,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 331,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "100",
+        "pct": "100",
+        "animations": 0
+      },
+      {
+        "w": 360,
+        "phase": "installer",
+        "pointer": true,
+        "buttons": [
+          [
+            "upgClose",
+            84,
+            48
+          ],
+          [
+            "upgReinstall",
+            206,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 420,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "100",
+        "pct": "100",
+        "animations": 0
+      },
+      {
+        "w": 360,
+        "phase": "cancelling",
+        "pointer": null,
+        "buttons": [],
+        "min": null,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 184,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": null,
+        "pct": "…",
+        "animations": 0
+      },
+      {
+        "w": 360,
+        "phase": "cancelled",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgClose",
+            84,
+            48
+          ],
+          [
+            "upgRetry",
+            206,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 254,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 360,
+        "phase": "error",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgClose",
+            84,
+            48
+          ],
+          [
+            "upgRetry",
+            206,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 7.11,
+        "height": 254,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 320,
+        "phase": "preparing",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgCancel",
+            264,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 6.18,
+        "height": 379,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": null,
+        "pct": "…",
+        "animations": 0
+      },
+      {
+        "w": 320,
+        "phase": "permission",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgClose",
+            74,
+            48
+          ],
+          [
+            "upgContinue",
+            180,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 254,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 320,
+        "phase": "downloading",
+        "pointer": true,
+        "buttons": [
+          [
+            "upgCancel",
+            264,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 6.18,
+        "height": 389,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 320,
+        "phase": "verifying",
+        "pointer": true,
+        "buttons": [],
+        "min": null,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 323,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "100",
+        "pct": "100",
+        "animations": 0
+      },
+      {
+        "w": 320,
+        "phase": "installer",
+        "pointer": true,
+        "buttons": [
+          [
+            "upgClose",
+            74,
+            48
+          ],
+          [
+            "upgReinstall",
+            180,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 412,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "100",
+        "pct": "100",
+        "animations": 0
+      },
+      {
+        "w": 320,
+        "phase": "cancelling",
+        "pointer": null,
+        "buttons": [],
+        "min": null,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 184,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": null,
+        "pct": "…",
+        "animations": 0
+      },
+      {
+        "w": 320,
+        "phase": "cancelled",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgClose",
+            74,
+            48
+          ],
+          [
+            "upgRetry",
+            180,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 254,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 320,
+        "phase": "error",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgClose",
+            74,
+            48
+          ],
+          [
+            "upgRetry",
+            180,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 7.11,
+        "height": 254,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 390,
+        "phase": "preparing",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgCancel",
+            322,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 6.18,
+        "height": 387,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": null,
+        "pct": "…",
+        "animations": 0
+      },
+      {
+        "w": 390,
+        "phase": "permission",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgClose",
+            90,
+            48
+          ],
+          [
+            "upgContinue",
+            222,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 262,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 390,
+        "phase": "downloading",
+        "pointer": true,
+        "buttons": [
+          [
+            "upgCancel",
+            322,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 6.18,
+        "height": 414,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 390,
+        "phase": "verifying",
+        "pointer": true,
+        "buttons": [],
+        "min": null,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 348,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "100",
+        "pct": "100",
+        "animations": 0
+      },
+      {
+        "w": 390,
+        "phase": "installer",
+        "pointer": true,
+        "buttons": [
+          [
+            "upgClose",
+            90,
+            48
+          ],
+          [
+            "upgReinstall",
+            222,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 437,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "100",
+        "pct": "100",
+        "animations": 0
+      },
+      {
+        "w": 390,
+        "phase": "cancelling",
+        "pointer": null,
+        "buttons": [],
+        "min": null,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 191,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": null,
+        "pct": "…",
+        "animations": 0
+      },
+      {
+        "w": 390,
+        "phase": "cancelled",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgClose",
+            90,
+            48
+          ],
+          [
+            "upgRetry",
+            222,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 8.27,
+        "height": 262,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      },
+      {
+        "w": 390,
+        "phase": "error",
+        "pointer": null,
+        "buttons": [
+          [
+            "upgClose",
+            90,
+            48
+          ],
+          [
+            "upgRetry",
+            222,
+            48
+          ]
+        ],
+        "min": 48,
+        "clipped": [],
+        "contrast": 7.11,
+        "height": 262,
+        "overflow": 0,
+        "scroll": 0,
+        "aria": "65",
+        "pct": "65",
+        "animations": 0
+      }
+    ],
+    "appClose": true
+  },
+  "sets": [
+    {
+      "name": "320-light-teal-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-teal-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-teal-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-light-teal-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-teal-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-teal-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-teal-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-teal-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-teal-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.39,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-teal-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-teal-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-teal-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-teal-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-teal-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-teal-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-teal-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-teal-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-teal-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.11,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-graphite-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.78,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-graphite-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-graphite-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.78,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-light-graphite-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.78,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-graphite-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-graphite-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-graphite-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-graphite-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-graphite-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.25,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-graphite-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.25,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-graphite-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-graphite-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.25,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-graphite-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.25,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-graphite-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-graphite-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-graphite-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-graphite-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-graphite-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.53,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-clay-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.07,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-clay-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-clay-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.07,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-light-clay-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.07,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-clay-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-clay-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-clay-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-clay-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-clay-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-clay-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.03,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-clay-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-clay-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.03,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-clay-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.03,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-clay-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-clay-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-clay-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-clay-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-clay-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.24,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-olive-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.38,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-olive-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-olive-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.38,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-light-olive-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.38,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-olive-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-olive-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-olive-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-olive-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-olive-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-olive-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.49,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-olive-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-olive-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.49,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-olive-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.49,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-olive-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-olive-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-olive-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-olive-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-olive-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.85,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-slate-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.72,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-slate-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-slate-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.72,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-light-slate-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.72,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-slate-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-slate-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-slate-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-slate-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-slate-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-slate-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.1,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-slate-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-slate-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.1,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-slate-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.1,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-slate-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-slate-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-slate-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-slate-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-slate-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.86,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-indigo-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-indigo-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-indigo-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-light-indigo-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-indigo-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-indigo-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-light-indigo-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-light-indigo-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-light-indigo-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.2,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-indigo-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.87,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-indigo-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgContinue",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-indigo-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.87,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-indigo-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          264,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.87,
+      "height": 389,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-indigo-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 323,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-indigo-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgReinstall",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 412,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-indigo-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-indigo-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "320-dark-indigo-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          74,
+          48
+        ],
+        [
+          "upgRetry",
+          180,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.94,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-teal-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-teal-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-teal-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-light-teal-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-teal-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-teal-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-teal-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-teal-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-teal-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.39,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-teal-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-teal-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-teal-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-teal-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-teal-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-teal-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-teal-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-teal-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-teal-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.11,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-graphite-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.78,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-graphite-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-graphite-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.78,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-light-graphite-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.78,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-graphite-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-graphite-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-graphite-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-graphite-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-graphite-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.25,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-graphite-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.25,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-graphite-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-graphite-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.25,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-graphite-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.25,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-graphite-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-graphite-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-graphite-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-graphite-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-graphite-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.53,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-clay-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.07,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-clay-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-clay-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.07,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-light-clay-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.07,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-clay-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-clay-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-clay-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-clay-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-clay-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-clay-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.03,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-clay-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-clay-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.03,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-clay-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.03,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-clay-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-clay-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-clay-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-clay-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-clay-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.24,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-olive-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.38,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-olive-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-olive-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.38,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-light-olive-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.38,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-olive-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-olive-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-olive-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-olive-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-olive-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-olive-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.49,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-olive-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-olive-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.49,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-olive-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.49,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-olive-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-olive-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-olive-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-olive-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-olive-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.85,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-slate-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.72,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-slate-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-slate-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.72,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-light-slate-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.72,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-slate-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-slate-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-slate-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-slate-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-slate-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-slate-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.1,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-slate-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-slate-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.1,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-slate-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.1,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-slate-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-slate-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-slate-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-slate-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-slate-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.86,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-indigo-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-indigo-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-indigo-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-light-indigo-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-indigo-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-indigo-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-light-indigo-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-light-indigo-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-light-indigo-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.2,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-indigo-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.87,
+      "height": 379,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-indigo-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgContinue",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-indigo-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.87,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-indigo-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          300,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.87,
+      "height": 397,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-indigo-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 331,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-indigo-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgReinstall",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 420,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-indigo-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 184,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-indigo-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "360-dark-indigo-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          84,
+          48
+        ],
+        [
+          "upgRetry",
+          206,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.94,
+      "height": 254,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-teal-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-teal-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-teal-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-light-teal-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.89,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-teal-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-teal-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-teal-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-teal-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-teal-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.39,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-teal-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-teal-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-teal-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-teal-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-teal-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-teal-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-teal-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-teal-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.27,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-teal-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.11,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-graphite-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.78,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-graphite-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-graphite-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.78,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-light-graphite-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.78,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-graphite-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-graphite-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-graphite-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-graphite-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.31,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-graphite-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.25,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-graphite-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.25,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-graphite-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-graphite-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.25,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-graphite-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.25,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-graphite-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-graphite-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-graphite-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-graphite-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.26,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-graphite-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.53,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-clay-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.07,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-clay-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-clay-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.07,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-light-clay-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.07,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-clay-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-clay-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-clay-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-clay-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-clay-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.12,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-clay-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.03,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-clay-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-clay-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.03,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-clay-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.03,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-clay-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-clay-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-clay-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-clay-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-clay-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.24,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-olive-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.38,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-olive-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-olive-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.38,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-light-olive-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.38,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-olive-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-olive-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-olive-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-olive-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-olive-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.48,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-olive-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.49,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-olive-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-olive-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.49,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-olive-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.49,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-olive-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-olive-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-olive-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-olive-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.46,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-olive-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.85,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-slate-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.72,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-slate-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-slate-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.72,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-light-slate-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.72,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-slate-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-slate-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-slate-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-slate-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-slate-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.93,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-slate-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.1,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-slate-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-slate-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.1,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-slate-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.1,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-slate-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-slate-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-slate-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-slate-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 8.2,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-slate-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.86,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-indigo-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-indigo-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-indigo-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-light-indigo-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.18,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-indigo-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-indigo-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-light-indigo-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-light-indigo-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.55,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-light-indigo-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.2,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-indigo-preparing",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.87,
+      "height": 387,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-indigo-permission",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgContinue",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-indigo-downloading35",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.87,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "35",
+      "pct": "35",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-indigo-downloading65",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgCancel",
+          322,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 5.87,
+      "height": 414,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-indigo-verifying",
+      "pointer": true,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 348,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-indigo-installer",
+      "pointer": true,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgReinstall",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 437,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "100",
+      "pct": "100",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-indigo-cancelling",
+      "pointer": null,
+      "buttons": [],
+      "min": null,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 191,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": null,
+      "pct": "…",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-indigo-cancelled",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 7.8,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    },
+    {
+      "name": "390-dark-indigo-error",
+      "pointer": null,
+      "buttons": [
+        [
+          "upgClose",
+          90,
+          48
+        ],
+        [
+          "upgRetry",
+          222,
+          48
+        ]
+      ],
+      "min": 48,
+      "clipped": [],
+      "contrast": 6.94,
+      "height": 262,
+      "overflow": 0,
+      "scroll": 0,
+      "aria": "65",
+      "pct": "65",
+      "animations": 0
+    }
+  ]
+}

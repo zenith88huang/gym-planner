@@ -4,6 +4,8 @@
 
 > Release：[v5.4.0](https://github.com/zenith88huang/gym-planner/releases/tag/v5.4.0) · [发版记录](01-发版记录.md)  
 > 更新弹窗的 Codex 精修：[02-Codex-brief-更新进度弹窗.md](02-Codex-brief-更新进度弹窗.md)（本版为主线程第一版；Codex 设计产出后接下一版）。
+>
+> **v5.4.1 已接 Codex 精修弹窗**：见 [03-Codex-弹窗设计落地.md](03-Codex-弹窗设计落地.md)、`codex-progress-design/`；Release [v5.4.1](https://github.com/zenith88huang/gym-planner/releases/tag/v5.4.1)。
 
 ![v5.4.0 总览](evidence/overview.jpg)
 
@@ -44,7 +46,7 @@
 |---|---|
 | `node test.js` | **256 通过 / 0 失败** |
 | `node test-ui.js` | **294 通过 / 0 失败**（+14：更新弹窗进度/校验/安装器/重开/返回/权限/取消/失败；rCal 移除与再点取消） |
-| 浏览器 QA（Edge 无头） | 390×844 / 320×700 × 浅/深 × 16 路由（v5.3 基线）：0 溢出/0 pageerror；本轮补充 360px 导航对比、进度弹窗 390/320/浅深、堆叠浅/深、CSS mask 禁用、file://、映射 details 展开 |
+| 浏览器 QA（Edge 无头） | v5.4 代码全路由：390×844 / 320×700 × 浅/深 × 16 路由 = 64 条，**0 溢出 / 0 pageerror**；另补 360px 导航对比、进度弹窗 390/320/浅深、堆叠浅/深、CSS mask 禁用、file://、映射 details 展开 |
 | APK | `dist/FormAtlas-v5.4.0.apk` **61,552,239 字节**；versionCode 29；v2+v3 签名（同证书）；dex 含 `cancelUpdateDownload`/`installDownloadedApk`/`updateSession`；web 资源已包含进度弹窗、Canvas 高亮与 rCal 移除 |
 
 ## 未验证 / 局限

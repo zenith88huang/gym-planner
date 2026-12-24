@@ -66,6 +66,7 @@ summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
   - 浅色主题下 `attachEdgeStack` 不再 `brightness()` 压黑（改 `opacity 1→.9`），深色主题保留 `brightness(1-.45p)`；`document.documentElement.dataset.atlasMode` 是依据。底栏/记录页断点：`journal-screen` 的 `padding-inline:10px` 与 `.journal-screen > .tabbar` 的 `margin-inline:-10px` 都只在 `max-width:345px` 生效（原来 tabbar 是 360、正文是 345，346–360 宽度底栏会缩进 4px）。
   - 选中日期后不再出现 `#rCal`「回到X月」按钮；再点日历里已选中的同一天即取消筛选（`calView.date = cell.dataset.date; journalDate = journalDate === calView.date ? null : calView.date`）。**`#rCal` 已删除，别再往测试/页面里加回**。
   - **更新进度**：`screens.js` 的 `openUpdateProgress/upgRender/handleAtlasUpdateProgress`（`window.__atlasUpdateProgress`）驱动 `.update-progress-sheet`；原生 `Bridge.downloadAndInstall` 通过 `emitUpdateState` 回传 `preparing/permission/downloading/verifying/installer/cancelled/error`（JSON 字段 phase/bytes/total/speed/message/fileName/versionName）。`cancelUpdateDownload` 用 `updateSession` + `update-<session>.tmp` 作废旧线程，`installDownloadedApk` 重开安装器；`downloadingUpdate/updateConn/updateThread` 等是 MainActivity 级 volatile 字段。返回键：`main.js __androidBack` 在下载中吞掉，在可关闭态点 `#upgClose`。进度弹窗只在**新版本 JS + 新版本原生**之间工作：5.3→5.4 仍走旧 5.3 的旧弹层，5.4 之后的下一次更新才看得到进度。
+  - **v5.4.1 Codex 精修弹窗**：`screens.js` 进度函数已替换为 `docs/v5.4/codex-progress-design/screens.progress.js`（横向刻度尺；`#upgPct/#upgBytes/#upgSpeed/.upg-eta`；`st.app.inert` + 焦点循环；`data-phase` 驱动；忽略取消后的迟到 downloading）；`styles.css` 末尾是 `progress.css`（旧 v5.4 样式块已删除）。额外加了 `upgReadableError()`（HTTP 403→“服务器拒绝了下载请求”，保留 HTTP 状态）。别把旧版 `.upg-pct/.upg-rail/.upg-stats` 样式或 `#upgBadge` 文本当标题加回去；现在 `#upgBadge` 是品牌眉栏、`#upgSub` 是状态、`.upg-eta` 是估时。
 
 ## 4. 检查更新（v4.8.0 起）
 
@@ -130,7 +131,7 @@ curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/rel
 
 ## 7. 测试约定
 
-- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.4.0）：**数据层 256 项 + 界面 294 项**。
+- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.4.1）：**数据层 256 项 + 界面 294 项**。
 - 界面测试是**同步**执行：测同步路径的功能（如检查更新的原生桥分支）用 `window.AndroidBridge = {...}` stub + 直接 `.click()`；异步路径（`fetch`）在测试末尾只断言请求已发出，完整异步流程用临时探针验证后删除。
 - 新增界面测试如果会往 `state.logs` 里塞记录，**测完要清理**再继续后面的断言（后面的用例按记录条数写死了）。
 - `window.AndroidBridge = undefined` 可以模拟「网页预览 / 没有原生桥」。

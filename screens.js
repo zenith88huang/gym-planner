@@ -1759,11 +1759,28 @@ function upgFmtEta(seconds) {
   return "约 " + Math.floor(s / 60) + " 分 " + String(s % 60).padStart(2, "0") + " 秒";
 }
 
+// 把原生异常翻成用户能执行的一句话；保留 HTTP 状态方便排查。
+function upgReadableError(message) {
+  const m = String(message || "").trim();
+  if (!m) return "未能完成更新，请重试。";
+  if (/^HTTP\s*403\b/i.test(m)) return "HTTP 403 · 服务器拒绝了下载请求。";
+  if (/^HTTP\s*404\b/i.test(m)) return "HTTP 404 · 安装包不存在。";
+  if (/^HTTP\s*\d+\b/i.test(m)) return m + " · 服务器暂时无法响应，请稍后重试。";
+  if (/timeout|timed out|connect|resolve|network|failed to connect|unable to resolve/i.test(m)) return "网络连接失败，请检查网络后重试。";
+  if (/安装包不完整/.test(m)) return "安装包不完整，请重新下载。";
+  if (/安装包大小不一致/.test(m)) return "安装包大小不一致，请重新下载。";
+  return m;
+}
+
 function closeUpdateProgress() {
   const st = updateProgress;
   if (!st) return;
   updateProgress = null;
   if (st.cancelTimer) { clearTimeout(st.cancelTimer); st.cancelTimer = null; }
+  st.sheet.removeAttribute("aria-modal");
+  st.sheet.inert = true;
+  if(st.app && !st.wasInert) st.app.inert = false;
+  if(st.origin && st.origin.isConnected) st.origin.focus({preventScroll:true});
   closeSheetEl(st.mask, st.sheet);
 }
 
@@ -1772,74 +1789,44 @@ function upgActionsHTML(actions) {
 }
 
 function upgRender(st) {
-  const phase = st.phase;
-  const info = st.info;
-  const total = st.total > 0 ? st.total : (Number(info.apkSize) || 0);
-  const pct = phase === "verifying" || phase === "installer" ? 100
-    : (total > 0 ? Math.min(100, Math.floor(st.bytes * 100 / total)) : 0);
-  const el = st.el;
-  st.sheet.dataset.phase = phase;
-
-  const heads = {
-    preparing: ["正在更新", "正在更新", "准备下载 v" + info.version + (total ? " · " + fmtSizeText(total) : "")],
-    permission: ["安装权限", "需要安装权限", "请允许「修身策」安装未知应用"],
-    downloading: ["正在更新", "正在更新", "v" + info.version + (total ? " · " + fmtSizeText(total) : "")],
-    verifying: ["正在更新", "正在校验安装包", "v" + info.version + " · 马上打开系统安装器"],
-    installer: ["下载完成", "请完成安装", "在系统安装器里点「安装」即可升级到 v" + info.version],
-    cancelling: ["正在更新", "正在取消…", "正在停止下载"],
-    cancelled: ["已取消", "已取消更新", "本次下载已停止，没有安装任何内容"],
-    error: ["更新未完成", "更新失败", st.message || "下载未完成，请检查网络后重试"]
-  };
-  const head = heads[phase] || heads.preparing;
-  el.badge.textContent = head[0];
-  el.title.textContent = head[1];
-  el.sub.textContent = head[2];
-
-  const showMeter = phase === "preparing" || phase === "downloading" || phase === "verifying" || phase === "installer";
-  el.meter.hidden = !showMeter;
-  if (showMeter) {
-    const numeric = phase !== "preparing" && (phase === "verifying" || phase === "installer" || total > 0);
-    el.pct.hidden = !numeric;
-    el.pctUnit.hidden = !numeric;
-    if (numeric) el.pct.textContent = String(pct);
-    el.rail.classList.toggle("is-indet", !numeric);
-    el.fill.style.width = numeric ? pct + "%" : "";
-    el.rail.setAttribute("aria-valuenow", numeric ? String(pct) : "0");
-    el.rail.setAttribute("aria-valuetext", numeric ? pct + "%" : "正在准备下载");
-    if (phase === "preparing") {
-      el.bytes.textContent = "正在连接更新服务器…";
-      el.speed.textContent = "";
-    } else if (phase === "verifying") {
-      el.bytes.textContent = (total ? upgFmtBytes(total) + " 已下载" : "下载完成");
-      el.speed.textContent = "";
-    } else if (phase === "installer") {
-      el.bytes.textContent = (total ? upgFmtBytes(total) + " 已下载" : "下载完成");
-      el.speed.textContent = "";
-    } else {
-      el.bytes.textContent = total > 0
-        ? "已下载 " + upgFmtBytes(Math.min(st.bytes, total)) + " / " + upgFmtBytes(total)
-        : "已下载 " + upgFmtBytes(st.bytes);
-      let speedText = "";
-      if (st.speed > 0) {
-        speedText = upgFmtSpeed(st.speed);
-        if (total > st.bytes) speedText += " · 剩余" + upgFmtEta((total - st.bytes) / st.speed);
-      }
-      el.speed.textContent = speedText || "正在获取下载速度…";
-    }
-  }
-
-  const notes = {
-    preparing: "下载完成后将自动打开系统安装器，请勿关闭 App。",
-    permission: "允许后返回这里，点「继续更新」即可开始下载。",
-    downloading: "下载完成后将自动打开系统安装器，请勿关闭 App。",
-    verifying: "正在校验下载结果，马上打开系统安装器…",
-    installer: "如果安装器已关闭，可重新打开；安装完成后打开 App 即是最新版本。",
-    cancelling: "正在停止下载，不会安装任何内容。",
-    cancelled: "当前版本不受影响，可以随时重新更新。",
-    error: "本次没有安装任何内容，当前版本不受影响。"
-  };
-  el.note.textContent = notes[phase] || "";
-
+  const {phase, el:e, sheet} = st;
+  const total = st.total > 0 ? st.total : Math.max(0, +st.info.apkSize || 0);
+  const done = phase === "verifying" || phase === "installer";
+  const active = phase === "downloading";
+  const busy = phase === "preparing" || phase === "cancelling" || (active && !total);
+  const pct = done ? 100 : total ? Math.min(100,Math.max(0,Math.floor(st.bytes*100/total))) : 0;
+  const size = total ? upgFmtBytes(total) : "";
+  const next = "下载并校验后自动打开系统安装器。";
+  const copy = {
+    preparing:["正在更新","准备下载",next],
+    downloading:["正在更新","下载中",next],
+    verifying:["正在校验安装包","下载完成","校验通过后将打开系统安装器。"],
+    installer:["请完成安装","下载完成","请在系统安装器中点「安装」。\n如已关闭，可重新打开。"],
+    cancelling:["正在取消…","正在停止下载","请稍候。"],
+    permission:["需要安装权限","请允许「修身策」安装未知应用。","授权后返回，点「继续更新」。"],
+    cancelled:["已取消更新","本次没有安装任何内容。","当前版本不受影响。"],
+    error:["更新失败",st.message || "未能完成更新，请重试。","当前版本不受影响。"]
+  }[phase];
+  if (!copy) return;
+  const changed = sheet.dataset.phase !== phase;
+  sheet.dataset.phase = phase;
+  const put = (node,value) => { if(node.textContent !== value) node.textContent = value; };
+  put(e.title,copy[0]); put(e.sub,copy[1]); put(e.note,copy[2]);
+  e.meter.hidden = !(busy || active || done);
+  put(e.pct,busy ? "…" : String(pct));
+  put(e.pctUnit,busy ? "" : "%");
+  const bytes = active ? upgFmtBytes(total ? Math.min(st.bytes,total) : st.bytes) : "";
+  put(e.bytes,active ? bytes + (size ? " / " + size : " 已下载") : size ? (done ? "已下载 " : "安装包 ") + size : "");
+  put(e.speed,active ? (st.speed > 0 ? upgFmtSpeed(st.speed) : "速度待测") : "");
+  const eta = active && total > st.bytes && st.speed > 0 ? (total-st.bytes)/st.speed : 0;
+  put(sheet.querySelector(".upg-eta"),eta ? "剩余" + (eta>=3600 ? "约 " + Math.ceil(eta/3600) + " 小时" : upgFmtEta(eta)) : "");
+  e.rail.classList.toggle("is-indet",busy);
+  e.fill.style.width = busy ? "" : pct + "%";
+  if (busy) e.rail.removeAttribute("aria-valuenow");
+  else e.rail.setAttribute("aria-valuenow",String(pct));
+  if (!changed) return;
+  put(sheet.querySelector(".upg-live"),copy[0]+"。"+copy[1]+" "+copy[2]);
+  const hadFocus = e.actions.contains(document.activeElement);
   const actions = [];
   if (phase === "permission") {
     actions.push({ id: "upgClose", label: "关闭", onClick: closeUpdateProgress });
@@ -1853,11 +1840,12 @@ function upgRender(st) {
     actions.push({ id: "upgClose", label: "关闭", onClick: closeUpdateProgress });
     actions.push({ id: "upgRetry", label: phase === "error" ? "重试" : "重新下载", primary: true, onClick: () => upgStartDownload(st) });
   }
-  el.actions.innerHTML = upgActionsHTML(actions);
+  e.actions.innerHTML = upgActionsHTML(actions);
   actions.forEach(a => {
-    const btn = el.actions.querySelector("#" + a.id);
+    const btn = e.actions.querySelector("#" + a.id);
     if (btn) btn.addEventListener("click", () => { haptic("tap"); a.onClick(); });
   });
+  if (hadFocus) sheet.focus({preventScroll:true});
   st.closable = phase === "permission" || phase === "error" || phase === "cancelled" || phase === "installer";
 }
 
@@ -1917,20 +1905,27 @@ function upgStartDownload(st) {
 function openUpdateProgress(info) {
   if (updateProgress) closeUpdateProgress();
   hideToast();
-  const sheet = el(
-    '<div class="sheet glass update-progress-sheet" data-update-progress="true" role="dialog" aria-modal="true" aria-labelledby="upgTitle">' +
-      '<div class="upg-top"><span class="upg-badge" id="upgBadge">正在更新</span><span class="upg-version">v' + esc(info.version) + '</span></div>' +
-      '<div class="upg-title" id="upgTitle">正在更新</div>' +
-      '<div class="upg-sub" id="upgSub" aria-live="polite"></div>' +
-      '<div class="upg-meter" id="upgMeter">' +
-        '<div class="upg-pct"><b id="upgPct">0</b><em id="upgPctUnit">%</em></div>' +
-        '<div class="upg-rail" id="upgRail" role="progressbar" aria-label="更新下载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="upg-fill" id="upgFill"></i></div>' +
-        '<div class="upg-stats"><span id="upgBytes"></span><span id="upgSpeed"></span></div>' +
-      '</div>' +
-      '<div class="upg-note" id="upgNote"></div>' +
-      '<div class="sheet-actions upg-actions" id="upgActions"></div>' +
-    '</div>'
-  );
+  const ticks = Array.from({length:41},(_,i)=>'<i style="left:'+i*2.5+'%"></i>').join("");
+  const sheet = el(`
+    <div class="sheet glass update-progress-sheet" data-update-progress="true" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="upgTitle" aria-describedby="upgSub upgNote">
+      <div class="upg-head"><span id="upgBadge">${SEAL_MARK}修身策</span><b></b><span>v${esc(info.version)}</span></div>
+      <div id="upgTitle"></div>
+      <div class="upg-line"><span id="upgSub"></span><span class="upg-eta"></span></div>
+      <div id="upgMeter">
+        <div class="upg-read">
+          <div aria-hidden="true"><span id="upgPct"></span><span id="upgPctUnit"></span></div>
+          <div><div id="upgBytes"></div><div id="upgSpeed"></div></div>
+        </div>
+        <div id="upgRail" role="progressbar" aria-label="安装包下载进度" aria-valuemin="0" aria-valuemax="100">
+          <div class="upg-ticks" aria-hidden="true">${ticks}</div>
+          <i class="upg-fill" id="upgFill"></i>
+          <div class="upg-scale" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+        </div>
+      </div>
+      <div id="upgNote"></div>
+      <div class="sheet-actions upg-actions" id="upgActions"></div>
+      <div class="upg-live" role="status" aria-live="polite" aria-atomic="true"></div>
+    </div>`);
   const mask = el('<div class="sheet-mask update-progress-mask"></div>');
   document.body.appendChild(mask);
   document.body.appendChild(sheet);
@@ -1947,9 +1942,24 @@ function openUpdateProgress(info) {
     }
   };
   updateProgress = st;
+  st.app = document.getElementById("app");
+  st.origin = document.activeElement;
+  if(st.app) { st.wasInert = st.app.inert; st.app.inert = true; }
+  sheet.addEventListener("keydown", ev => {
+    if(ev.key === "Escape") {
+      ev.preventDefault(); ev.stopPropagation();
+      if(st.closable) closeUpdateProgress();
+    }
+    if(ev.key === "Tab") {
+      const buttons = Array.from(sheet.querySelectorAll("button"));
+      ev.preventDefault();
+      const i = buttons.indexOf(document.activeElement);
+      (buttons[i<0 ? (ev.shiftKey ? buttons.length-1 : 0) : (i+(ev.shiftKey?-1:1)+buttons.length)%buttons.length] || sheet).focus();
+    }
+  });
   mask.addEventListener("click", () => { if (st.closable) closeUpdateProgress(); });
   upgRender(st);
-  requestAnimationFrame(() => { mask.classList.add("show"); sheet.classList.add("show"); });
+  requestAnimationFrame(() => { if(updateProgress !== st) return; mask.classList.add("show"); sheet.classList.add("show"); sheet.focus({preventScroll:true}); });
   upgStartDownload(st);
   return st;
 }
@@ -1959,18 +1969,21 @@ function handleAtlasUpdateProgress(raw) {
   if (typeof p === "string") { try { p = JSON.parse(p); } catch (e) { return; } }
   const st = updateProgress;
   if (!st || !p || !p.phase) return;
+  if (!["preparing","downloading","verifying","installer","permission","cancelled","cancelling","error"].includes(p.phase)) return;
+  if (["cancelling","cancelled"].includes(st.phase) && ["downloading","preparing"].includes(p.phase)) return;
   const prev = st.phase;
   if (p.phase === "downloading") {
     const now = Date.now();
     if (p.bytes != null) st.bytes = Math.max(0, Number(p.bytes) || 0);
     if (p.total != null && Number(p.total) > 0) st.total = Number(p.total) || 0;
     let speed = Number(p.speed) || 0;
-    if (!(speed > 0)) {
+    if (p.speed == null) {
       if (st.lastAt && now > st.lastAt && st.bytes >= st.lastBytes) {
         speed = (st.bytes - st.lastBytes) * 1000 / (now - st.lastAt);
       }
     }
     if (speed > 0) st.speed = st.speed > 0 ? st.speed * 0.55 + speed * 0.45 : speed;
+    else st.speed = 0;
     st.lastAt = now;
     st.lastBytes = st.bytes;
   } else {
@@ -1978,7 +1991,7 @@ function handleAtlasUpdateProgress(raw) {
     if (p.total != null && Number(p.total) > 0) st.total = Number(p.total) || 0;
     if ((p.phase === "verifying" || p.phase === "installer") && st.total > 0) st.bytes = st.total;
   }
-  if (p.message) st.message = String(p.message);
+  if (p.message) st.message = upgReadableError(p.message);
   if (p.fileName) st.fileName = String(p.fileName);
   st.phase = p.phase;
   if (st.cancelTimer && p.phase !== "cancelling") { clearTimeout(st.cancelTimer); st.cancelTimer = null; }

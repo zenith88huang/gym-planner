@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>修身策 · 更新</title>
+<style>*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui}main{padding:26px 20px}header{text-align:center;font-weight:bold}h2{font:700 24px SimSun,serif;margin:32px 0 10px}section{padding:18px 0;border-bottom:1px solid var(--glass-border)}small{float:right;font-size:14px;color:var(--text-dim)}#again{min-height:48px;width:100%;border:0;background:var(--accent);color:var(--on-accent);border-radius:12px;margin-top:24px}</style>
+<link rel="stylesheet" href="progress.css"><script src="theme.js"></script>
+<main id="app"><header>设置</header><h2>外观</h2><section>显示模式<small id="mode"></small></section><section>主题色<small id="color"></small></section><section>重量单位<small>千克　›</small></section><h2>备份与恢复</h2><section>自动备份<small>已开启</small></section><section>导出备份<small>›</small></section><section>恢复备份<small>›</small></section><h2>关于</h2><section>修身策<small>v5.3.0</small></section><button id="again">重新演示更新</button></main>
+<script src="demo-base.js"></script><script src="screens.progress.js"></script>
+<script>
+function el(s){const t=document.createElement("template");t.innerHTML=s.trim();return t.content.firstElementChild}
+function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML}
+function hideToast(){} function haptic(){}
+let timer,config={},size=61552239;
+function log(msg){parent.postMessage({msg,phase:updateProgress?.phase||"closed"},"*")}
+function send(phase){const {p,s,unknown}=config;handleAtlasUpdateProgress({phase,total:unknown?0:size,bytes:Math.ceil(p*size/100),speed:s*1048576,message:phase==="error"?"HTTP 403 · 服务器拒绝了下载请求。":""});log(phase)}
+const closeDemo=closeSheetEl;
+closeSheetEl=(...args)=>{closeDemo(...args);log("已关闭")};
+window.AndroidBridge={
+ downloadAndInstall(){log("请求下载");if(!config.manual)timer=setTimeout(()=>{config.p=0;send("downloading")},800)},
+ cancelUpdateDownload(){clearTimeout(timer);log("请求取消");timer=setTimeout(()=>send("cancelled"),850)},
+ installDownloadedApk(){log("已模拟重新打开系统安装器")}
+};
+function show(c){
+ clearTimeout(timer);
+ config={...c,manual:true};
+ q.set("p",c.palette);q.set("m",c.mode);applyAppTheme();
+ document.querySelector("#mode").textContent=c.mode==="dark"?"深色":"浅色";
+ document.querySelector("#color").textContent=ATLAS_PALETTES[c.palette].name;
+ if(!updateProgress){document.querySelectorAll(".update-progress-mask,.update-progress-sheet").forEach(x=>x.remove());openUpdateProgress({version:"5.4.0",apkSize:size,apkName:"FormAtlas.apk"})}
+ config.manual=false;
+ const st=updateProgress;st.info.apkSize=st.total=c.unknown?0:size;st.speed=0;st.lastAt=0;
+ send(c.phase)
+}
+onmessage=e=>{if(e.source!==parent)return;if(e.data.back){window.__androidBack();log(updateProgress?"返回已拦截":"已关闭")}else if(e.data.palette)show(e.data)};
+again.onclick=()=>show({...config,phase:"downloading"});
+show({p:65,s:2.4,phase:"downloading",mode:"light",palette:"teal"});
+</script></html>
