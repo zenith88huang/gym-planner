@@ -42,6 +42,8 @@ const V52_MASK_BASE = V52_ART_BASE + "masks/";
 // 边界羽化后只给形体叠主题色（不烤死蓝色/绿色）。缺小腿/未生成头部局部不冒充。
 const V52_FRONT_MASKS = {
   chest: ["front-chest"],
+  "chest-upper": ["front-chest-upper"],
+  "chest-mid": ["front-chest-mid"],
   deltoid: ["front-deltoid-front", "front-deltoid-side"],
   "deltoid-front": ["front-deltoid-front"],
   "deltoid-side": ["front-deltoid-side"],
@@ -55,6 +57,10 @@ const V52_FRONT_MASKS = {
 };
 const V52_BACK_MASKS = {
   back: ["back-back"],
+  "back-lats": ["back-back-lats"],
+  "back-rhomboids": ["back-back-rhomboids"],
+  "back-traps": ["back-back"],
+  "back-erectors": ["back-back"],
   deltoid: ["back-deltoid-rear"],
   "deltoid-rear": ["back-deltoid-rear"],
   triceps: ["back-triceps"],
@@ -102,6 +108,12 @@ const V52_LOCAL_RELIEFS = {
 };
 const V52_LOCAL_FALLBACK = {
   deltoid: "deltoid-side",
+  "chest-upper": "chest",
+  "chest-mid": "chest",
+  "back-lats": "back",
+  "back-rhomboids": "back",
+  "back-traps": "back",
+  "back-erectors": "back",
   "biceps-long": "biceps",
   "biceps-short": "biceps",
   "triceps-long": "triceps",
@@ -109,6 +121,15 @@ const V52_LOCAL_FALLBACK = {
   "triceps-medial": "triceps",
   core: "abs",
   legs: "quads"
+};
+
+// v5.5：胸上/中束、背阔/菱形肌的局部蒙版（由 v5.3 的整块胸/背蒙版按解剖分区羽化派生；
+// 底图仍复用 relief-chest / relief-back，蒙版独立，避免“细分为胸上束却亮整块胸”）。
+const V52_LOCAL_MASKS = {
+  "chest-upper": "local-chest-upper.png",
+  "chest-mid": "local-chest-mid.png",
+  "back-lats": "local-back-lats.png",
+  "back-rhomboids": "local-back-rhomboids.png"
 };
 
 function reliefSrcForMuscle(id) {
@@ -119,6 +140,7 @@ function reliefSrcForMuscle(id) {
 
 // 前景图（可选）：由后处理以纯黑底 / 白色目标肌群生成，供 CSS mask 叠主题色。
 function reliefMaskForMuscle(id) {
+  if (V52_LOCAL_MASKS[id]) return V52_ART_BASE + "masks/" + V52_LOCAL_MASKS[id];
   const key = V52_LOCAL_RELIEFS[id] ? id : V52_LOCAL_FALLBACK[id];
   if (!key || !V52_LOCAL_RELIEFS[key]) return "";
   return V52_ART_BASE + "masks/local-" + key + ".png";
@@ -138,14 +160,11 @@ let __hlResizeTimer = null;
 const __hlMaskCache = new Map();
 
 function __hlMaskUrls(stage) {
-  let spans, prop;
-  if (stage.classList.contains("atlas-stage")) {
-    spans = stage.querySelectorAll(".atlas-tint");
-    prop = "--atlas-mask";
-  } else if (stage.classList.contains("relief-stage")) {
+  let spans = stage.querySelectorAll(".atlas-tint"), prop = "--atlas-mask";
+  if (!spans.length && stage.classList.contains("relief-stage")) {
     spans = stage.querySelectorAll(".review-relief-tint");
     prop = "--relief-mask";
-  } else {
+  } else if (!spans.length) {
     spans = stage.querySelectorAll(".ex-map-tint");
     prop = "--ex-map-mask";
   }
@@ -276,7 +295,7 @@ function __hlQueueStage(stage) {
 
 function paintHighlightSurfaces(root) {
   const scope = root || document;
-  scope.querySelectorAll(".atlas-stage, .review-relief-v52 .relief-stage, .ex-map-stage").forEach(__hlQueueStage);
+  scope.querySelectorAll(".atlas-stage, .review-relief-v52 .relief-stage, .ex-map-stage, .ex-thumb, .day-muscle-stage").forEach(__hlQueueStage);
 }
 
 function __hlQueuePaint() {

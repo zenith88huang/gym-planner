@@ -462,7 +462,8 @@ ok(!!cur("#mainList"), "从统计切换到动作库失败");
 tapTab("records");
 ok(!!cur("#calTabs") && !cur("#rCal"), "记录首页应直接提供日历，未筛选时无清除按钮");
 ok(curAll(".ct").map(t => t.textContent).join("") === "年月周", "日历视图切换应含 年/月/周");
-ok(curAll(".cal-day").length >= 28, "月视图日期格数量不足: " + curAll(".cal-day").length);
+ok(currentScreen().dataset.calendarView === "week" && curAll(".journal-week .cal-day").length === 7,
+  "v5.5 记录首页应默认进入周视图: " + currentScreen().dataset.calendarView + " / " + curAll(".cal-day").length);
 ok(curAll(".cal-day.has").length === 0, "空数据不应有标记");
 
 // 造一条今天的记录，切视图触发重绘
@@ -472,6 +473,8 @@ state.logs = [
     entries: [{ id: "ce1", exerciseId: exCurl.id, name: "哑铃弯举", part: "肱二", unit: "kg",
       sets: [{ setNo: 1, weight: 20, reps: 10, rir: 1, done: true }] }] }
 ];
+curAll(".ct").find(t => t.dataset.v === "month").click();
+ok(curAll(".cal-day").length >= 28, "月视图日期格数量不足: " + curAll(".cal-day").length);
 curAll(".ct").find(t => t.dataset.v === "week").click();
 ok(curAll(".journal-week .cal-day").length === 7, "周视图应有 7 个日期");
 ok(!!cur('.journal-week [data-date="' + TODAY + '"].has'), "周视图未标出今天的训练");
@@ -845,9 +848,13 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   state = defaultState();
   state.ui.reviewGoals = {};
   navigate("reviewGoals", { week: "2026-12-24" });
-  ok(currentScreen().id === "reviewGoals" && curAll(".goal-management-row").length === 10, "v5.3 周目标页应有 10 条预设目标");
+  ok(currentScreen().id === "reviewGoals" && curAll(".goal-management-row").length === 12,
+    "v5.5 周目标页应有 12 条预设目标（含胸上束/胸中束/背阔肌/菱形肌）: " + curAll(".goal-management-row").length);
+  const goalIdsNow = curAll(".goal-management-row").map(r => r.dataset.goal);
+  ok(["chest-upper", "chest-mid", "back-lats", "back-rhomboids"].every(id => goalIdsNow.includes(id)),
+    "v5.5 细分目标缺失: " + goalIdsNow.join(","));
   ok(curAll("#reviewGoals .tools").every(t => t.hidden), "默认浏览态不应露出排序/停止追踪");
-  ok(curAll(".goal-management-row .rail i").length === 10, "目标行应显示区间刻度");
+  ok(curAll(".goal-management-row .rail i").length === 12, "目标行应显示区间刻度");
   const idsBefore = curAll(".goal-management-row").map(r => r.dataset.goal);
   cur("#organize").click();
   ok(curAll("#reviewGoals .tools").every(t => !t.hidden), "点整理应显示整理操作");
@@ -859,7 +866,7 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   addForm.elements.lower.value = "5";
   addForm.elements.upper.value = "7";
   addForm.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  ok(curAll(".goal-management-row").length === 11 && curAll(".goal-management-row strong").some(x => x.textContent === "测试新肌群"),
+  ok(curAll(".goal-management-row").length === 13 && curAll(".goal-management-row strong").some(x => x.textContent === "测试新肌群"),
     "v5.3 周目标页应能添加自定义肌群");
   state = savedState;
   saveState();
@@ -883,6 +890,128 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   ok(currentScreen().dataset.calendarView === "week", "周视图应隐藏月题图（仅月视图使用）");
   calView.view = savedView.view; calView.date = savedView.date; journalDate = savedJournal;
   state = savedState;
+  navigate("records", null, { replace: true, resetStack: true });
+}
+
+// 29. v5.5 细节更新：精细肌群/协同预设、卡片与日详情高亮、去重排版、周视图默认、管理目标图标
+{
+  const savedState = state;
+  state = defaultState();
+  state.logs = [];
+
+  ok(REVIEW_MUSCLES["chest-upper"] && REVIEW_MUSCLES["chest-upper"].name === "胸上束" &&
+    REVIEW_MUSCLES["chest-upper"].parent === "chest" && REVIEW_MUSCLES["chest-mid"].name === "胸中束",
+    "v5.5 胸肌应细分为胸上束/胸中束");
+  ok(REVIEW_MUSCLES["back-lats"] && REVIEW_MUSCLES["back-lats"].name === "背阔肌" &&
+    REVIEW_MUSCLES["back-rhomboids"] && REVIEW_MUSCLES["back-rhomboids"].name === "菱形肌" &&
+    REVIEW_MUSCLES["back-traps"] && REVIEW_MUSCLES["back-erectors"],
+    "v5.5 背肌应细分为背阔肌/菱形肌/斜方肌/竖脊肌");
+
+  const mIncline = reviewExerciseMapping({ part: "胸", name: "哑铃上斜卧推" });
+  ok(mIncline.source === "预设" && mIncline.primary.join(",") === "chest-upper" &&
+    mIncline.secondary.join(",") === "deltoid-front,triceps",
+    "上斜哑铃卧推预设应=胸上束主练 + 肩前束/肱三头肌协同: " + JSON.stringify(mIncline));
+  const mFlat = reviewExerciseMapping({ part: "胸", name: "杠铃平板卧推" });
+  ok(mFlat.primary.join(",") === "chest-mid" && mFlat.secondary.includes("deltoid-front") &&
+    mFlat.secondary.includes("triceps"), "平板卧推预设应=胸中束 + 肩前束/肱三头肌协同: " + JSON.stringify(mFlat));
+  const mRow = reviewExerciseMapping({ part: "背", name: "开肘器械划船" });
+  ok(mRow.source === "预设" && mRow.primary.join(",") === "back-rhomboids" &&
+    mRow.secondary.includes("deltoid-rear") && mRow.secondary.includes("back-traps") &&
+    !mRow.primary.includes("back-lats") && !mRow.secondary.includes("back-lats"),
+    "开肘器械划船预设应以菱形肌为主练、不再归背阔肌: " + JSON.stringify(mRow));
+  const mPulldown = reviewExerciseMapping({ part: "背", name: "对握高位下拉" });
+  ok(mPulldown.primary.join(",") === "back-lats" && mPulldown.secondary.includes("biceps"),
+    "高位下拉预设应为背阔肌 + 肱二头肌协同: " + JSON.stringify(mPulldown));
+  const mCurl = reviewExerciseMapping({ part: "肱二", name: "锤式弯举" });
+  ok(mCurl.primary.join(",") === "biceps" && mCurl.secondary.length === 0,
+    "弯举类应归到可计周目标的肱二头肌: " + JSON.stringify(mCurl));
+  const mY = reviewExerciseMapping({ part: "肩", name: "单臂龙门架Y举" });
+  ok(mY.primary.join(",") === "deltoid-side" && mY.secondary.join(",") === "back-traps",
+    "Y举预设应带斜方肌协同: " + JSON.stringify(mY));
+
+  const exInclineRow = addExercise("胸", "哑铃上斜卧推").ex;
+  const exFlatRow = addExercise("胸", "杠铃平板卧推").ex;
+  const exRow = addExercise("背", "开肘器械划船").ex;
+  const mkSets = n => Array.from({ length: n }, (_, i) => ({ setNo: i + 1, weight: 18, reps: 10, rir: 1, done: true }));
+  const v55Log = {
+    id: "v55l1", date: TODAY, startAt: Date.now(), openedAt: Date.now(), durationMin: 30, parts: ["胸", "背"],
+    entries: [
+      { id: "v55e1", exerciseId: exInclineRow.id, name: "哑铃上斜卧推", part: "胸", unit: "kg", sets: mkSets(4) },
+      { id: "v55e2", exerciseId: exFlatRow.id, name: "杠铃平板卧推", part: "胸", unit: "kg", sets: mkSets(2) },
+      { id: "v55e3", exerciseId: exRow.id, name: "开肘器械划船", part: "背", unit: "kg", sets: mkSets(3) }
+    ]
+  };
+  state.logs = [v55Log];
+  const v55Summary = reviewWeekStats(TODAY);
+  ok(v55Summary.muscles["chest-upper"].direct === 4 && v55Summary.muscles["chest-mid"].direct === 2 &&
+    v55Summary.muscles.chest.direct === 0, "v5.5 胸上束/胸中束应分别计数且不重复计到父级");
+  ok(v55Summary.muscles["back-rhomboids"].direct === 3 && v55Summary.muscles["back-lats"].direct === 0,
+    "v5.5 开肘划船应只计菱形肌直接组");
+  ok(v55Summary.muscles["deltoid-front"].assisted === 6 && v55Summary.muscles.triceps.assisted === 6 &&
+    v55Summary.muscles.biceps.assisted === 3 && v55Summary.muscles["back-traps"].assisted === 3,
+    "v5.5 推胸/划船协同组数应归到肩前束/肱三头肌/肱二头肌/斜方肌");
+  ok(v55Summary.noGoal === 0 && v55Summary.unattributed === 0,
+    "v5.5 精细预设的主练都应有周目标: " + JSON.stringify({ noGoal: v55Summary.noGoal, unattributed: v55Summary.unattributed }));
+
+  // 动作库卡片：胸上束/胸中束缩略图各自高亮；开肘划船亮菱形肌。
+  state.ui.part = "胸";
+  navigate("main", null, { replace: true, resetStack: true });
+  const libIncline = Array.from(curAll(".ex-card-wrap")).find(w => w.querySelector(".ex-name").textContent === "哑铃上斜卧推");
+  ok(!!libIncline && /胸上束/.test(libIncline.querySelector(".ex-part").textContent) &&
+    libIncline.querySelectorAll(".ex-thumb .atlas-tint").length === 2 &&
+    /local-chest-upper\.png/.test(libIncline.querySelector(".ex-thumb .atlas-tint").style.getPropertyValue("--atlas-mask")),
+    "v5.5 动作库卡片缩略图应叠胸上束高亮蒙版");
+  const libFlat = Array.from(curAll(".ex-card-wrap")).find(w => w.querySelector(".ex-name").textContent === "杠铃平板卧推");
+  ok(!!libFlat && /local-chest-mid\.png/.test(libFlat.querySelector(".ex-thumb .atlas-tint").style.getPropertyValue("--atlas-mask")),
+    "v5.5 平板卧推卡片应亮胸中束");
+  state.ui.part = "背";
+  navigate("main", null, { replace: true, resetStack: true });
+  const libRow = Array.from(curAll(".ex-card-wrap")).find(w => w.querySelector(".ex-name").textContent === "开肘器械划船");
+  ok(!!libRow && /菱形肌/.test(libRow.querySelector(".ex-part").textContent) &&
+    /local-back-rhomboids\.png/.test(libRow.querySelector(".ex-thumb .atlas-tint").style.getPropertyValue("--atlas-mask")),
+    "v5.5 开肘划船卡片应亮菱形肌并标出细分名称");
+
+  // 动作详情肌群归属格也应使用新的细分蒙版。
+  navigate("exDetail", { id: exInclineRow.id }, { replace: true });
+  const mapMasks = curAll(".ex-map-tint").map(n => n.style.getPropertyValue("--ex-map-mask"));
+  ok(mapMasks.length === 2 && mapMasks.every(m => /local-chest-upper\.png/.test(m)) &&
+    /胸上束/.test(cur(".ex-mapping-card").textContent), "v5.5 动作详情应亮胸上束局部蒙版");
+
+  // 训练记录详情：去重复文字、组数在动作名旁、图注和 meta 行移除；肌图/器械带高亮。
+  navigate("day", { date: TODAY }, { replace: true });
+  const dayActs = curAll(".day-action");
+  ok(dayActs.length === 3 && curAll(".day-action .day-action-meta").length === 0 &&
+    curAll(".day-action figcaption").length === 0,
+    "v5.5 记录详情应去掉部位组数行与肌图下方重复图注");
+  const dayFirst = dayActs[0];
+  ok(dayFirst.querySelector(".day-action-title .la-name").textContent === "哑铃上斜卧推" &&
+    /4\s*组/.test(dayFirst.querySelector(".day-action-title .day-action-sets").textContent) &&
+    dayFirst.querySelector(".day-action-head").textContent.indexOf("哑铃上斜卧推") <
+      dayFirst.querySelector(".day-action-head").textContent.indexOf("4 组"),
+    "v5.5 组数应紧跟动作名并保留重量容量");
+  ok(dayFirst.querySelectorAll(".day-muscle-stage .atlas-tint").length === 2 &&
+    /local-chest-upper\.png/.test(dayFirst.querySelector(".day-muscle-stage .atlas-tint").style.getPropertyValue("--atlas-mask")) &&
+    /胸上束/.test(dayFirst.querySelector(".day-muscle-stage img").alt),
+    "v5.5 记录详情哑铃上斜卧推应亮胸上束");
+  const dayRow = dayActs[2];
+  ok(/local-back-rhomboids\.png/.test(dayRow.querySelector(".day-muscle-stage .atlas-tint").style.getPropertyValue("--atlas-mask")) &&
+    /菱形肌/.test(dayRow.querySelector(".day-muscle-stage img").alt),
+    "v5.5 记录详情开肘划船应亮菱形肌");
+  ok(dayFirst.querySelectorAll(".day-figures > *").length === 2 && !!dayFirst.querySelector(".day-equipment-fig"),
+    "v5.5 记录详情仍保留肌图 + 器械图两栏");
+
+  // 复盘：管理目标改为训练目标旁的主题色小扳手图标，点击仍进入目标管理。
+  navigate("review", { week: TODAY }, { replace: true });
+  const manage = cur("#manageReviewGoals");
+  ok(!!manage && manage.closest("h2.review-goal-heading") && manage.getAttribute("aria-label") === "管理周目标" &&
+    !!manage.querySelector("svg") && manage.textContent.trim() === "",
+    "v5.5 管理目标应为训练目标旁的无文字图标按钮");
+  ok(!/管理目标/.test(cur(".review-section").textContent), "v5.5 训练目标旁不应再出现文字方框按钮");
+  manage.click();
+  ok(currentScreen().id === "reviewGoals", "v5.5 点小扳手应进入周目标管理页");
+
+  state = savedState;
+  saveState();
   navigate("records", null, { replace: true, resetStack: true });
 }
 

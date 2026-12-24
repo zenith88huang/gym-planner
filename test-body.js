@@ -560,7 +560,7 @@ ok(raw.version === 4, "持久化版本错误");
 
 // 23. 应用更新：版本比较 / release 解析 / 当前版本读取
 {
-ok(APP_VERSION === "5.4.1" && APP_VERSION_CODE === 30, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+ok(APP_VERSION === "5.5.0" && APP_VERSION_CODE === 31, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
   ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
   ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
   ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");

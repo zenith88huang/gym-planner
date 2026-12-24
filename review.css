@@ -199,3 +199,16 @@
 
 /* W4-Q4 对比度：`.review-body button { color: inherit }` 曾把主按钮压成深字压深绿。 */
 .review-body .ok-btn { color: var(--on-accent); font-weight: 700; }
+
+/* v5.5：训练目标标题旁的小扳手管理入口（44px 触控、随主题 accent 变色，不再用文字方框按钮）。 */
+.review-section h2.review-goal-heading { display: flex; align-items: center; gap: 5px; }
+.review-goal-manage {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; margin: -12px 0 -12px -6px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--accent);
+  cursor: pointer; transition: background .18s, transform .18s var(--spring);
+}
+.review-goal-manage svg { width: 17px; height: 17px; }
+.review-body .review-goal-manage { color: var(--accent); }
+.review-goal-manage:active { background: var(--accent-soft); transform: scale(.92); }
+.review-goal-manage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -67,6 +67,12 @@ summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
   - 选中日期后不再出现 `#rCal`「回到X月」按钮；再点日历里已选中的同一天即取消筛选（`calView.date = cell.dataset.date; journalDate = journalDate === calView.date ? null : calView.date`）。**`#rCal` 已删除，别再往测试/页面里加回**。
   - **更新进度**：`screens.js` 的 `openUpdateProgress/upgRender/handleAtlasUpdateProgress`（`window.__atlasUpdateProgress`）驱动 `.update-progress-sheet`；原生 `Bridge.downloadAndInstall` 通过 `emitUpdateState` 回传 `preparing/permission/downloading/verifying/installer/cancelled/error`（JSON 字段 phase/bytes/total/speed/message/fileName/versionName）。`cancelUpdateDownload` 用 `updateSession` + `update-<session>.tmp` 作废旧线程，`installDownloadedApk` 重开安装器；`downloadingUpdate/updateConn/updateThread` 等是 MainActivity 级 volatile 字段。返回键：`main.js __androidBack` 在下载中吞掉，在可关闭态点 `#upgClose`。进度弹窗只在**新版本 JS + 新版本原生**之间工作：5.3→5.4 仍走旧 5.3 的旧弹层，5.4 之后的下一次更新才看得到进度。
   - **v5.4.1 Codex 精修弹窗**：`screens.js` 进度函数已替换为 `docs/v5.4/codex-progress-design/screens.progress.js`（横向刻度尺；`#upgPct/#upgBytes/#upgSpeed/.upg-eta`；`st.app.inert` + 焦点循环；`data-phase` 驱动；忽略取消后的迟到 downloading）；`styles.css` 末尾是 `progress.css`（旧 v5.4 样式块已删除）。额外加了 `upgReadableError()`（HTTP 403→“服务器拒绝了下载请求”，保留 HTTP 状态）。别把旧版 `.upg-pct/.upg-rail/.upg-stats` 样式或 `#upgBadge` 文本当标题加回去；现在 `#upgBadge` 是品牌眉栏、`#upgSub` 是状态、`.upg-eta` 是估时。
+  - **v5.5 细节更新**：
+    - 动作库卡片 `.ex-thumb` 与日详情 `.day-muscle-stage` 都成为 Canvas 高亮 stage：底图 `<img>` + `.atlas-tint` spans（`--atlas-mask`），`__hlMaskUrls` 先读 `.atlas-tint`；`reliefMaskForMuscle` 先查 `V52_LOCAL_MASKS`。新增 8 张派生蒙版（`local/front-chest-upper|mid`、`local/back-back-lats|rhomboids`）在 `assets/v5.3/masks/`，manifest/sha 已更新。**以后再加细分主练，必须在 `atlas.js` 补 local/front/back 三处 mask 映射与 fallback，否则图和目标肌会错位**。
+    - `REVIEW_MUSCLES`：胸 → 胸上束/胸中束；背 → 背阔肌/菱形肌/斜方肌/竖脊肌；目标只挂叶级（共 12 条：胸上束 4–6、胸中束 8–10、背阔肌 8–10、菱形肌 4–6，其余同 v5.3）。`REVIEW_PRESET_MAPPING` 支持 `{primary, secondary}` 与旧字符串；**30 个在库动作全部为「主练+协同」预设**（推胸带肩前束+肱三头肌；高位下拉背阔+肱二；开肘划船菱形+肩后束+斜方+肱二；等）。`REVIEW_BROAD_MAPPING` 胸→`chest-mid`、背→`back-lats` 仅作未预设动作回退。用户自定义 `state.ui.reviewMappings` 仍优先且不被预设覆盖；归属页「恢复预设」可回到新预设。
+    - 日详情：`.day-action-title` 内是 `.la-name` + `.day-action-sets`（「4 组」紧跟动作名）；`.day-action-meta` 与肌图 `figcaption` 已删；`.day-figures` 为 flex 居中、`align-items:center` 垂直中线对齐；尺寸 390 行宽 240（肌 136×90.7 / 器械 86 或 86×104.4）、360 行宽 214、320 行宽 190，均无溢出。不要退回顶端对齐/整宽铺满。
+    - `calView` 默认 `{view:"week", date:null}`；`#sumDone` 回记录页也用周视图并定位保存日期所在周（当年本周则 date=null）；年/月仍可显式切换。
+    - 复盘 `#manageReviewGoals` 现在是 `h2.review-goal-heading` 里无文字 `.review-goal-manage`（`ICONS.wrench`，44px）；颜色靠 `.review-body .review-goal-manage { color: var(--accent) }` 压过 `.review-body button { color: inherit }`，删这行图标会变黑。
 
 ## 4. 检查更新（v4.8.0 起）
 
@@ -131,7 +137,7 @@ curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/rel
 
 ## 7. 测试约定
 
-- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.4.1）：**数据层 256 项 + 界面 294 项**。
+- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.5.0）：**数据层 256 项 + 界面 320 项**。
 - 界面测试是**同步**执行：测同步路径的功能（如检查更新的原生桥分支）用 `window.AndroidBridge = {...}` stub + 直接 `.click()`；异步路径（`fetch`）在测试末尾只断言请求已发出，完整异步流程用临时探针验证后删除。
 - 新增界面测试如果会往 `state.logs` 里塞记录，**测完要清理**再继续后面的断言（后面的用例按记录条数写死了）。
 - `window.AndroidBridge = undefined` 可以模拟「网页预览 / 没有原生桥」。

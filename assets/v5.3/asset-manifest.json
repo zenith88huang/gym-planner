@@ -17,7 +17,9 @@
     "view": "正后上背",
     "source": "v5.2/relief-back.png",
     "mask": [
-      "masks/local-back.png"
+      "masks/local-back.png",
+      "masks/local-back-lats.png",
+      "masks/local-back-rhomboids.png"
     ],
     "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
   },
@@ -39,7 +41,9 @@
     "view": "前斜位胸廓",
     "source": "v5.2/relief-chest.png",
     "mask": [
-      "masks/local-chest.png"
+      "masks/local-chest.png",
+      "masks/local-chest-upper.png",
+      "masks/local-chest-mid.png"
     ],
     "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
   },
@@ -87,7 +91,9 @@
       "masks/back-calves.png",
       "masks/back-deltoid-rear.png",
       "masks/back-hamstrings.png",
-      "masks/back-triceps.png"
+      "masks/back-triceps.png",
+      "masks/back-back-lats.png",
+      "masks/back-back-rhomboids.png"
     ],
     "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
   },
@@ -103,7 +109,9 @@
       "masks/front-chest.png",
       "masks/front-deltoid-front.png",
       "masks/front-deltoid-side.png",
-      "masks/front-quads.png"
+      "masks/front-quads.png",
+      "masks/front-chest-upper.png",
+      "masks/front-chest-mid.png"
     ],
     "notes": "RGBA · 保留原构图，去海军蓝底。灰度蒙版按亮度读取。"
   },

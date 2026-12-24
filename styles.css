@@ -1826,3 +1826,45 @@ body::before {
 [data-phase=preparing] .upg-read{align-items:center}
 [data-phase=preparing] .upg-read>div:last-child{padding:0}
 .upg-read>div:last-child{font-variant-numeric:lining-nums tabular-nums}
+
+/* ============================================================
+   v5.5：记录详情与动作库细节
+   - 动作库缩略图：position 供 Canvas 高亮覆盖层定位；
+   - 日详情：组数并入动作名、去掉重复部位/图注；肌图/器械缩小、居中、垂直中线对齐。
+   ============================================================ */
+.ex-thumb { position: relative; }
+.ex-thumb canvas.highlight-canvas { border-radius: inherit; }
+
+.day-action-title { flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+.day-action-head .la-name { flex: 0 1 auto; min-width: 0; }
+.day-action-sets { flex: none; color: var(--text-dim); font-size: 11.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.day-action-sets b { font: 600 13.5px "Times New Roman", Georgia, serif; color: var(--text-dim); }
+.day-action .la-vol { margin-left: 4px; }
+
+.day-figures { display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; max-width: 240px; margin: 13px auto 11px; }
+.day-muscle-fig { flex: 0 1 148px; min-width: 0; width: auto; margin: 0; }
+.day-muscle-stage { position: relative; overflow: hidden; width: 100%; aspect-ratio: 3 / 2; border-radius: 10px; background: transparent; }
+.day-muscle-stage img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; background: transparent; }
+.day-muscle-fig .fig-empty { display: block; width: 100%; aspect-ratio: 3 / 2; }
+.day-equipment-fig { flex: 0 0 86px; display: flex; align-items: center; justify-content: center; }
+.day-equipment-pick { width: 86px; max-width: 86px; margin: 0; }
+.day-equipment-pick.has-art { width: 86px; height: auto; aspect-ratio: 84 / 102; padding: 0; border: 0; background: transparent; border-radius: 0; }
+.day-equipment-pick.has-art .equipment-art { width: 100%; height: 100%; }
+.day-equipment-pick:not(.has-art) { width: 86px; height: 86px; aspect-ratio: 1 / 1; padding: 9px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--surface); }
+.day-equipment-pick:not(.has-art) .equipment-empty-frame { min-height: 0; border-radius: 6px; }
+
+@media (max-width: 360px) {
+  .day-figures { max-width: 214px; gap: 14px; }
+  .day-muscle-fig { flex-basis: 128px; }
+  .day-equipment-fig { flex-basis: 76px; }
+  .day-equipment-pick, .day-equipment-pick.has-art, .day-equipment-pick:not(.has-art) { width: 76px; max-width: 76px; }
+  .day-equipment-pick:not(.has-art) { height: 76px; padding: 8px; }
+}
+@media (max-width: 345px) {
+  .day-figures { max-width: 190px; gap: 12px; }
+  .day-muscle-fig { flex-basis: 108px; }
+  .day-equipment-fig { flex-basis: 70px; }
+  .day-equipment-pick, .day-equipment-pick.has-art, .day-equipment-pick:not(.has-art) { width: 70px; max-width: 70px; }
+  .day-equipment-pick:not(.has-art) { height: 70px; padding: 7px; }
+  .day-action-sets { font-size: 11px; }
+}

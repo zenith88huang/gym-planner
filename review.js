@@ -1,7 +1,13 @@
 // 复盘：按原始训练场次读取，主目标与协同组数分别归集。
 const REVIEW_MUSCLES = {
-  chest:             { name: "胸", goal: [12, 14] },
-  back:              { name: "背阔／背", goal: [12, 14] },
+  chest:             { name: "胸" },
+  "chest-upper":     { name: "胸上束", parent: "chest", goal: [4, 6] },
+  "chest-mid":       { name: "胸中束", parent: "chest", goal: [8, 10] },
+  back:              { name: "背" },
+  "back-lats":       { name: "背阔肌", parent: "back", goal: [8, 10] },
+  "back-rhomboids":  { name: "菱形肌", parent: "back", goal: [4, 6] },
+  "back-traps":      { name: "斜方肌", parent: "back" },
+  "back-erectors":   { name: "竖脊肌", parent: "back" },
   deltoid:           { name: "三角肌" },
   "deltoid-front":   { name: "肩前束", parent: "deltoid" },
   "deltoid-side":    { name: "肩中束", parent: "deltoid", goal: [12, 16] },
@@ -21,36 +27,63 @@ const REVIEW_MUSCLES = {
   calves:            { name: "小腿", parent: "legs", goal: [4, 6] }
 };
 
-// v3.0 中有明确归属的动作及词库里的同名动作，未列出的只使用已有部位。
+// v5.5：按个人训练习惯的精细归属。主练 + 协同都可预设；未列出的动作仍回退到部位。
+// 兼容旧格式：值是字符串时视为只有主练；对象格式为 { primary: [], secondary: [] }。
 const REVIEW_PRESET_MAPPING = {
-  "肩/器械侧平举": "deltoid-side",
-  "肩/器械侧平举（抓手版）": "deltoid-side",
-  "肩/单臂龙门架Y举": "deltoid-side",
-  "肩/单臂龙门架 Y 举": "deltoid-side",
-  "肩/单臂绳索侧平举": "deltoid-side",
-  "肩/器械坐姿推举": "deltoid-front",
-  "肩/Y举": "deltoid-side",
-  "肩/器械反向飞鸟": "deltoid-rear",
-  "肩/反向飞鸟": "deltoid-rear",
-  "肩/绳索面拉": "deltoid-rear",
-  "肩/面拉": "deltoid-rear",
-  "背/开肘器械划船": "deltoid-rear",
-  "肱二/蜘蛛弯举": "biceps-short",
-  "肱三/绳索下压": "triceps-lateral",
-  "腹/器械卷腹": "abs",
-  "腹/绳索卷腹": "abs",
-  "腹/反向卷腹": "abs",
-  "腹/悬垂举腿": "abs",
-  "腿/颈前深蹲": "quads",
-  "腿/腿举": "quads",
-  "腿/器械腿举": "quads",
-  "腿/单腿硬拉": "hamstrings",
-  "腿/罗马尼亚硬拉": "hamstrings",
-  "腿/站姿提踵": "calves",
-  "腿/坐姿提踵": "calves"
+  // 胸：上斜只算胸上束；平板/器械算胸中束；推胸都带肩前束 + 肱三头肌协同。
+  "胸/杠铃平板卧推": { primary: ["chest-mid"], secondary: ["deltoid-front", "triceps"] },
+  "胸/哑铃上斜卧推": { primary: ["chest-upper"], secondary: ["deltoid-front", "triceps"] },
+  "胸/器械平板卧推": { primary: ["chest-mid"], secondary: ["deltoid-front", "triceps"] },
+  "胸/上斜杠铃卧推": { primary: ["chest-upper"], secondary: ["deltoid-front", "triceps"] },
+  "胸/上斜器械卧推": { primary: ["chest-upper"], secondary: ["deltoid-front", "triceps"] },
+  "胸/哑铃平板卧推": { primary: ["chest-mid"], secondary: ["deltoid-front", "triceps"] },
+  "胸/器械夹胸": { primary: ["chest-mid"], secondary: ["deltoid-front"] },
+  "胸/哑铃飞鸟": { primary: ["chest-mid"], secondary: ["deltoid-front"] },
+  // 背：高位下拉/直臂类走背阔肌；水平划船带菱形肌/肩后束/肱二头肌；开肘划船以菱形肌为主。
+  "背/对握高位下拉": { primary: ["back-lats"], secondary: ["biceps"] },
+  "背/单臂器械高位下拉": { primary: ["back-lats"], secondary: ["biceps"] },
+  "背/直臂下压": { primary: ["back-lats"], secondary: ["triceps-long"] },
+  "背/单手器械划船": { primary: ["back-lats"], secondary: ["back-rhomboids", "deltoid-rear", "biceps"] },
+  "背/开肘器械划船": { primary: ["back-rhomboids"], secondary: ["deltoid-rear", "back-traps", "biceps"] },
+  "背/器械下压": { primary: ["back-lats"], secondary: ["triceps-long"] },
+  "背/高位下拉": { primary: ["back-lats"], secondary: ["biceps"] },
+  "背/杠铃划船": { primary: ["back-rhomboids"], secondary: ["back-lats", "deltoid-rear", "biceps"] },
+  // 肩
+  "肩/器械侧平举": { primary: ["deltoid-side"], secondary: [] },
+  "肩/器械侧平举（抓手版）": { primary: ["deltoid-side"], secondary: [] },
+  "肩/单臂龙门架Y举": { primary: ["deltoid-side"], secondary: ["back-traps"] },
+  "肩/单臂龙门架 Y 举": { primary: ["deltoid-side"], secondary: ["back-traps"] },
+  "肩/单臂绳索侧平举": { primary: ["deltoid-side"], secondary: [] },
+  "肩/器械坐姿推举": { primary: ["deltoid-front"], secondary: ["deltoid-side", "triceps"] },
+  "肩/Y举": { primary: ["deltoid-side"], secondary: ["back-traps"] },
+  "肩/器械反向飞鸟": { primary: ["deltoid-rear"], secondary: ["back-rhomboids", "back-traps"] },
+  "肩/反向飞鸟": { primary: ["deltoid-rear"], secondary: ["back-rhomboids", "back-traps"] },
+  "肩/绳索面拉": { primary: ["deltoid-rear"], secondary: ["back-rhomboids", "back-traps"] },
+  "肩/面拉": { primary: ["deltoid-rear"], secondary: ["back-rhomboids", "back-traps"] },
+  // 肱二 / 肱三：主练用整块目标肌群，避开只记头级而丢失周目标统计。
+  "肱二/坐姿绳索弯举": { primary: ["biceps"], secondary: [] },
+  "肱二/锤式弯举": { primary: ["biceps"], secondary: [] },
+  "肱二/蜘蛛弯举": { primary: ["biceps"], secondary: [] },
+  "肱二/器械弯举": { primary: ["biceps"], secondary: [] },
+  "肱三/仰卧杠铃臂屈伸": { primary: ["triceps"], secondary: [] },
+  "肱三/绳索下压": { primary: ["triceps"], secondary: [] },
+  "肱三/单臂臂屈伸": { primary: ["triceps"], secondary: [] },
+  // 腹 / 腿
+  "腹/器械卷腹": { primary: ["abs"], secondary: [] },
+  "腹/绳索卷腹": { primary: ["abs"], secondary: [] },
+  "腹/反向卷腹": { primary: ["abs"], secondary: [] },
+  "腹/悬垂举腿": { primary: ["abs"], secondary: [] },
+  "腿/颈前深蹲": { primary: ["quads"], secondary: ["back-erectors"] },
+  "腿/保加利亚分腿蹲": { primary: ["quads"], secondary: ["hamstrings"] },
+  "腿/腿举": { primary: ["quads"], secondary: ["hamstrings"] },
+  "腿/器械腿举": { primary: ["quads"], secondary: ["hamstrings"] },
+  "腿/单腿硬拉": { primary: ["hamstrings"], secondary: ["back-erectors"] },
+  "腿/罗马尼亚硬拉": { primary: ["hamstrings"], secondary: ["back-erectors"] },
+  "腿/站姿提踵": { primary: ["calves"], secondary: [] },
+  "腿/坐姿提踵": { primary: ["calves"], secondary: [] }
 };
 const REVIEW_BROAD_MAPPING = {
-  胸: "chest", 背: "back", 肩: "deltoid", 肱二: "biceps", 肱三: "triceps", 腹: "core", 腿: "legs"
+  胸: "chest-mid", 背: "back-lats", 肩: "deltoid", 肱二: "biceps", 肱三: "triceps", 腹: "core", 腿: "legs"
 };
 
 function reviewMuscle(id) {
@@ -111,8 +144,19 @@ function reviewExerciseMapping(entry) {
     return { primary, secondary, source: "自定义" };
   }
   const preset = REVIEW_PRESET_MAPPING[entry.part + "/" + entry.name];
+  let presetPrimary = [], presetSecondary = [];
+  if (typeof preset === "string") presetPrimary = [preset];
+  else if (preset && typeof preset === "object") {
+    presetPrimary = reviewMuscleIds(preset.primary);
+    presetSecondary = reviewMuscleIds(preset.secondary);
+  }
+  if (presetPrimary.length || presetSecondary.length) {
+    const primary = reviewCleanMapping(presetPrimary);
+    const secondary = reviewCleanMapping(presetSecondary).filter(id => !primary.some(other => reviewMuscleRelated(id, other)));
+    return { primary, secondary, source: "预设" };
+  }
   const broad = REVIEW_BROAD_MAPPING[entry.part];
-  return { primary: reviewMuscleIds([preset || broad]), secondary: [], source: preset ? "预设" : broad ? "原记录部位" : "未归属" };
+  return { primary: reviewMuscleIds([broad]), secondary: [], source: broad ? "原记录部位" : "未归属" };
 }
 
 function reviewWeekDate(value, offset = 0) {
@@ -189,8 +233,10 @@ function reviewBodyDataHTML(summary) {
     ["训练目标", goalIds],
     ["其他肌群", otherIds]
   ].filter(([, ids]) => ids.length);
-  return stages.map(([heading, ids]) => '<section class="glass review-section"><h2>' + heading + '</h2>' +
-      (heading === "训练目标" ? '<button type="button" class="mini-btn" id="manageReviewGoals">管理目标</button>' : '') +
+  return stages.map(([heading, ids]) => '<section class="glass review-section">' +
+      (heading === "训练目标"
+        ? '<h2 class="review-goal-heading"><span>训练目标</span><button type="button" class="review-goal-manage" id="manageReviewGoals" aria-label="管理周目标" title="管理周目标">' + ICONS.wrench + '</button></h2>'
+        : '<h2>' + heading + '</h2>') +
       ids.map(id => '<button type="button" class="review-row" data-review-muscle="' + id + '"><strong>' +
         reviewMuscleLabel(id) + '</strong><span>' + reviewProgress(id, summary.muscles[id]) + '</span><span aria-hidden="true">›</span></button>').join("") +
       '</section>').join("") +

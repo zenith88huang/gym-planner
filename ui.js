@@ -16,6 +16,7 @@ const ICONS = {
   sliders: SVG_HEAD + '<path d="M4 7h5M13 7h7M4 12h11M19 12h1M4 17h2M10 17h10"/><circle cx="11" cy="7" r="1.9"/><circle cx="17" cy="12" r="1.9"/><circle cx="8" cy="17" r="1.9"/></svg>',
   plus:      SVG_HEAD + '<path d="M12 5v14M5 12h14"/></svg>',
   pencil:    SVG_HEAD + '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
+  wrench:    SVG_HEAD + '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
   trash:     SVG_HEAD + '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
   check:     SVG_HEAD + '<path d="M4 12.5 9.5 18 20 6.5"/></svg>',
   x:         SVG_HEAD + '<path d="M6 6l12 12M18 6 6 18"/></svg>',

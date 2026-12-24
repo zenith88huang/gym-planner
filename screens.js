@@ -69,16 +69,22 @@ function renderMainList(scr) {
 
   exs.forEach(ex => {
     const mapping = reviewExerciseMapping(ex);
-    const muscleId = mapping.primary[0] || "";
+    const primaryIds = mapping.primary || [];
+    const muscleId = primaryIds[0] || "";
     const muscleName = (muscleId && reviewMuscle(muscleId)) ? reviewMuscle(muscleId).name : ex.part;
     const thumb = muscleId ? reliefSrcForMuscle(muscleId) : "";
+    // 卡片缩略图也叠目标肌高亮：只取与底图同源的 primary 蒙版，避免多主练时错位。
+    const thumbMasks = thumb ? primaryIds.filter(id => reliefSrcForMuscle(id) === thumb)
+      .map(id => reliefMaskForMuscle(id)).filter(Boolean) : [];
     const partLine = muscleName && muscleName !== ex.part ? ex.part + " · " + muscleName : ex.part;
     const wrap = el(
       '<div class="ex-card-wrap stack-card" data-id="' + ex.id + '">' +
         swipeActionHTML("从动作库移除", ICONS.trash, true) +
         '<div class="ex-card glass ex-card-v52">' +
           '<span class="ex-thumb">' + (thumb
-            ? '<img src="' + esc(thumb) + '" alt="' + esc(muscleName) + '局部浮雕" loading="lazy">'
+            ? '<img src="' + esc(thumb) + '" alt="' + esc(muscleName) + '局部浮雕" loading="lazy">' +
+              thumbMasks.map(mask => '<span class="atlas-tint" style="--atlas-mask:url(\'' + mask + '\')" aria-hidden="true"></span>' +
+                '<span class="atlas-tint atlas-tint-soft" style="--atlas-mask:url(\'' + mask + '\')" aria-hidden="true"></span>').join("")
             : '<span class="ex-thumb-empty" aria-hidden="true">' + esc(ex.part.charAt(0)) + '</span>') + '</span>' +
           '<div class="ex-main ex-main-v52">' +
             '<div class="ex-name">' + esc(ex.name) + '</div>' +
@@ -1292,7 +1298,8 @@ function finishSession(scr) {
 // ============================================================
 // 首页训练日历（年 / 月 / 周）
 // ============================================================
-let calView = { view: "month", date: null };    // date 为 "YYYY-MM-DD"，null = 今天
+// v5.5：记录页默认落在周视图（周覆盖更精致）；date 为 "YYYY-MM-DD"，null = 今天。
+let calView = { view: "week", date: null };
 let calMoveDir = 0;                             // 月/周切换方向：+1 下一周期，-1 上一周期，0 淡入
 
 function calSelDate() { return calView.date || fmtDateFull(Date.now()); }
@@ -1497,20 +1504,26 @@ function daySessionsHTML(day) {
         if (!done.length) return "";
         actionNo += 1;
         const mapping = reviewExerciseMapping(entry);
-        const muscleId = mapping.primary[0] || "";
+        const primaryIds = mapping.primary || [];
+        const muscleId = primaryIds[0] || "";
         const muscleName = (muscleId && reviewMuscle(muscleId)) ? reviewMuscle(muscleId).name : entry.part;
         const localSrc = muscleId ? reliefSrcForMuscle(muscleId) : "";
+        const localMasks = localSrc ? primaryIds.filter(id => reliefSrcForMuscle(id) === localSrc)
+          .map(id => reliefMaskForMuscle(id)).filter(Boolean) : [];
         return '<article class="la-block day-action" data-action-name="' + esc(entry.name) + '">' +
           '<div class="day-action-head"><span class="day-action-no">' + pad2(actionNo) + '</span>' +
-            (entry.exerciseId ? '<button type="button" class="la-name day-exercise" data-id="' + esc(entry.exerciseId) + '">' + esc(entry.name) + '</button>' :
-              '<span class="la-name">' + esc(entry.name) + '</span>') +
+            '<div class="day-action-title">' +
+              (entry.exerciseId ? '<button type="button" class="la-name day-exercise" data-id="' + esc(entry.exerciseId) + '">' + esc(entry.name) + '</button>' :
+                '<span class="la-name">' + esc(entry.name) + '</span>') +
+              '<span class="day-action-sets"><b>' + done.length + '</b> 组</span>' +
+            '</div>' +
             '<span class="la-vol">' + entryVolumeDisplay(entry).text + '</span></div>' +
-          '<div class="day-action-meta">' + esc(entry.part) + ' · ' + done.length + ' 组</div>' +
           '<div class="day-figures">' +
             '<figure class="day-muscle-fig">' + (localSrc
-              ? '<img src="' + esc(localSrc) + '" alt="' + esc(muscleName) + ' 局部浮雕" loading="lazy">'
-              : '<span class="fig-empty" aria-hidden="true"></span>') +
-              '<figcaption>' + esc(muscleName) + '</figcaption></figure>' +
+              ? '<div class="day-muscle-stage"><img src="' + esc(localSrc) + '" alt="' + esc(muscleName) + ' 目标肌群高亮" loading="lazy">' +
+                localMasks.map(mask => '<span class="atlas-tint" style="--atlas-mask:url(\'' + mask + '\')" aria-hidden="true"></span>' +
+                  '<span class="atlas-tint atlas-tint-soft" style="--atlas-mask:url(\'' + mask + '\')" aria-hidden="true"></span>').join("") + '</div>'
+              : '<span class="fig-empty" aria-hidden="true"></span>') + '</figure>' +
             '<div class="day-equipment-fig">' + equipmentPickHTML(entry, 'data-log="' +
               esc(log.id) + '" data-entry="' + esc(entry.id) + '"', 'record-equipment day-equipment-pick') + '</div>' +
           '</div>' +
@@ -2150,10 +2163,10 @@ function renderSummary(root, params) {
 
   scr.querySelector("#sumDone").addEventListener("click", () => {
     haptic("tap");
-    // 刚保存的可能是一场补录；回记录页时定位到那场所在月份，别让它被“本月”筛掉。
+    // 刚保存的可能是一场补录；回记录页用周视图定位到那场所在周，别让它被本周筛掉。
     const savedDate = logDate(log);
-    calView.view = "month";
-    calView.date = savedDate.slice(0, 7) === fmtDateFull(Date.now()).slice(0, 7) ? null : savedDate;
+    calView.view = "week";
+    calView.date = dateStrOf(weekMondayOf(parseDateStr(savedDate))) === dateStrOf(weekMondayOf(new Date())) ? null : savedDate;
     journalDate = null;
     navigate("records", null, { replace: true, resetStack: true });
   });
