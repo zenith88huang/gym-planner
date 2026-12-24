@@ -48,6 +48,16 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private static final int REQ_PICK = 1001;
     private static final String RELEASE_API = "https://api.github.com/repos/zenith88huang/gym-planner/releases/latest";
+    // v5.4：应用内更新会话/进度（下载线程与 JS 进度弹窗共享）。
+    private volatile int updateSession = 0;
+    private volatile boolean updateCancelled = false;
+    private volatile boolean downloadingUpdate = false;
+    private volatile HttpURLConnection updateConn = null;
+    private volatile Thread updateThread = null;
+    private volatile long updateBytes = 0;
+    private volatile long updateTotal = 0;
+    private volatile String updateFileName = "";
+    private volatile String updateVersionName = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -94,7 +104,6 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
-        private boolean downloadingUpdate;
 
         // ---- 数据存储（WebView 的 file:// localStorage 不可靠，改用原生 SharedPreferences）----
         @JavascriptInterface
@@ -274,67 +283,172 @@ public class MainActivity extends Activity {
             }, "FormAtlasUpdateCheck").start();
         }
 
-        // 下载新版 APK 并拉起系统安装器（首次需允许「安装未知应用」；安装弹窗由系统确认）
+        // 下载新版 APK 并拉起系统安装器（首次需允许「安装未知应用」；安装弹窗由系统确认）。
+        // v5.4：通过 emitUpdateState 回传 preparing/permission/downloading/verifying/installer/
+        // cancelled/error，JS 的「正在更新」弹窗据此显示进度、速度、剩余时间与失败重试。
         @JavascriptInterface
         public void downloadAndInstall(final String url, final String fileName, final String versionName) {
             runOnUiThread(new Runnable() {
                 public void run() {
                     if (url == null || !url.startsWith("https://")) {
-                        Toast.makeText(MainActivity.this, "更新地址无效", Toast.LENGTH_SHORT).show();
+                        emitUpdateState(updateSession, "error", 0, 0, 0, "更新地址无效");
                         return;
                     }
+                    if (downloadingUpdate) {
+                        emitUpdateState(updateSession, "downloading", updateBytes, updateTotal, 0, "");
+                        return;
+                    }
+                    final int session = ++updateSession;
+                    updateCancelled = false;
+                    updateBytes = 0;
+                    updateTotal = 0;
+                    updateFileName = safeApkName(fileName);
+                    updateVersionName = versionName == null ? "" : versionName;
                     if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-                        Toast.makeText(MainActivity.this, "请先允许「安装未知应用」，允许后再点一次更新", Toast.LENGTH_LONG).show();
+                        emitUpdateState(session, "permission", 0, 0, 0, "请允许「修身策」安装未知应用");
                         try {
                             startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                     Uri.parse("package:" + getPackageName())));
-                        } catch (Exception e) { }
+                        } catch (Exception e) {
+                            emitUpdateState(session, "error", 0, 0, 0, "无法打开安装权限设置");
+                        }
                         return;
                     }
-                    if (downloadingUpdate) return;
                     downloadingUpdate = true;
-                    Toast.makeText(MainActivity.this, "开始下载新版本…", Toast.LENGTH_SHORT).show();
-                    new Thread(new Runnable() {
+                    emitUpdateState(session, "preparing", 0, 0, 0, "");
+                    Thread t = new Thread(new Runnable() {
                         public void run() {
                             try {
-                                doDownloadApk(url, fileName);
+                                doDownloadApk(url, fileName, session);
                             } finally {
-                                runOnUiThread(() -> downloadingUpdate = false);
+                                runOnUiThread(() -> {
+                                    if (session == updateSession) {
+                                        downloadingUpdate = false;
+                                        updateConn = null;
+                                        updateThread = null;
+                                    }
+                                });
                             }
                         }
-                    }).start();
+                    }, "FormAtlasApkDownload");
+                    updateThread = t;
+                    t.start();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void cancelUpdateDownload() {
+            updateCancelled = true;
+            final int oldSession = updateSession;
+            HttpURLConnection c = updateConn;
+            if (c != null) { try { c.disconnect(); } catch (Exception ignored) { } }
+            Thread t = updateThread;
+            if (t != null) t.interrupt();
+            // 旧线程用 updateSession 作用域 + update-<session>.tmp；立即作废旧会话可让「重新下载」无竞态。
+            emitUpdateState(oldSession, "cancelled", updateBytes, updateTotal, 0, "");
+            updateSession = oldSession + 1;
+            downloadingUpdate = false;
+            updateConn = null;
+            updateThread = null;
+        }
+
+        // 系统安装器被用户关掉后，可重新打开已下载的安装包（不重新下载）。
+        @JavascriptInterface
+        public void installDownloadedApk(final String fileName) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (downloadingUpdate) return;
+                    File apk = new File(ApkProvider.dir(MainActivity.this), safeApkName(fileName));
+                    if (!apk.exists() || apk.length() < 20000) {
+                        emitUpdateState(updateSession, "error", 0, 0, 0, "安装包已不存在，请重新更新");
+                        return;
+                    }
+                    updateFileName = apk.getName();
+                    updateBytes = apk.length();
+                    updateTotal = apk.length();
+                    emitUpdateState(updateSession, "installer", updateBytes, updateTotal, 0, "");
+                    launchInstaller(apk, updateSession);
                 }
             });
         }
     }
 
     // ---- 应用内更新实现：下载到 cache/update/ → ApkProvider → 系统安装器 ----
-    private void doDownloadApk(String url, String fileName) {
+    private static class UpdateCancelledException extends Exception {}
+
+    // v5.4：把下载状态回传给 WebView 的「正在更新」弹窗；payload 走 JSON 字符串避免转义问题。
+    private void emitUpdateState(int session, String phase, long bytes, long total, long speed, String message) {
+        if (session != 0 && session != updateSession) return;
+        JSONObject o = new JSONObject();
+        try {
+            o.put("phase", phase);
+            o.put("bytes", bytes);
+            o.put("total", total);
+            o.put("speed", speed);
+            o.put("message", message == null ? "" : message);
+            o.put("fileName", updateFileName);
+            o.put("versionName", updateVersionName);
+        } catch (Exception ignored) { }
+        final String payload = o.toString();
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            String js = "window.__atlasUpdateProgress && window.__atlasUpdateProgress(" + JSONObject.quote(payload) + ")";
+            try { webView.evaluateJavascript(js, null); } catch (Exception ignored) { }
+        });
+    }
+
+    private void doDownloadApk(String url, String fileName, int session) {
         HttpURLConnection conn = null;
+        File tmp = null;
         try {
             File dir = ApkProvider.dir(this);
-            File tmp = new File(dir, "update.tmp");
+            tmp = new File(dir, "update-" + session + ".tmp");
             if (tmp.exists()) tmp.delete();
+            if (updateCancelled || session != updateSession) throw new UpdateCancelledException();
             conn = (HttpURLConnection) new URL(url).openConnection();
+            updateConn = conn;
             conn.setInstanceFollowRedirects(true);
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);
             conn.setRequestProperty("User-Agent", "GymPlanner-Android");
             int code = conn.getResponseCode();
             if (code != 200) throw new Exception("HTTP " + code);
+            long expected = conn.getContentLengthLong();
+            if (expected < 0) expected = 0;
+            updateTotal = expected;
+            updateBytes = 0;
+            emitUpdateState(session, "downloading", 0, expected, 0, "");
             InputStream in = conn.getInputStream();
             FileOutputStream fos = new FileOutputStream(tmp);
             byte[] buf = new byte[16384];
             int n;
             long total = 0;
+            long lastEmit = 0;
+            long lastBytes = 0;
             while ((n = in.read(buf)) > 0) {
+                if (updateCancelled || session != updateSession) throw new UpdateCancelledException();
                 fos.write(buf, 0, n);
                 total += n;
+                updateBytes = total;
+                long now = System.currentTimeMillis();
+                if (now - lastEmit >= 160 || (expected > 0 && total >= expected)) {
+                    long speed = (lastEmit > 0 && now > lastEmit && total > lastBytes)
+                            ? (total - lastBytes) * 1000 / (now - lastEmit) : 0;
+                    emitUpdateState(session, "downloading", total, expected, speed, "");
+                    lastEmit = now;
+                    lastBytes = total;
+                }
             }
             fos.flush();
             fos.close();
             in.close();
+            if (updateCancelled || session != updateSession) throw new UpdateCancelledException();
             if (total < 20000) throw new Exception("安装包不完整");
+            if (expected > 0 && total != expected) throw new Exception("安装包大小不一致");
+            updateBytes = total;
+            if (expected <= 0) updateTotal = total;
+            emitUpdateState(session, "verifying", total, updateTotal, 0, "");
             String safe = safeApkName(fileName);
             File apk = new File(dir, safe);
             // 只保留最新的一个安装包，旧包清掉
@@ -347,15 +461,25 @@ public class MainActivity extends Activity {
             }
             if (apk.exists()) apk.delete();
             if (!tmp.renameTo(apk)) throw new Exception("保存安装包失败");
-            launchInstaller(apk);
+            if (updateCancelled || session != updateSession) throw new UpdateCancelledException();
+            emitUpdateState(session, "installer", total, updateTotal, 0, "");
+            launchInstaller(apk, session);
+        } catch (final UpdateCancelledException e) {
+            try { if (tmp != null && tmp.exists()) tmp.delete(); } catch (Exception ignored) { }
+            emitUpdateState(session, "cancelled", updateBytes, updateTotal, 0, "");
         } catch (final Exception e) {
-            runOnUiThread(new Runnable() {
-                public void run() {
-                    Toast.makeText(MainActivity.this, "更新下载失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
-                }
-            });
+            try { if (tmp != null && tmp.exists()) tmp.delete(); } catch (Exception ignored) { }
+            boolean cancelled = updateCancelled || session != updateSession;
+            if (cancelled) {
+                emitUpdateState(session, "cancelled", updateBytes, updateTotal, 0, "");
+            } else {
+                String msg = e.getMessage();
+                if (msg == null || msg.isEmpty()) msg = "下载失败，请检查网络后重试";
+                emitUpdateState(session, "error", updateBytes, updateTotal, 0, msg);
+            }
         } finally {
             if (conn != null) conn.disconnect();
+            if (updateConn == conn) updateConn = null;
         }
     }
 
@@ -366,7 +490,7 @@ public class MainActivity extends Activity {
         return s;
     }
 
-    private void launchInstaller(File apk) {
+    private void launchInstaller(File apk, int session) {
         final Uri uri = new Uri.Builder().scheme("content")
                 .authority(getPackageName() + ".apk")
                 .appendPath(apk.getName()).build();
@@ -382,7 +506,7 @@ public class MainActivity extends Activity {
                     startActivity(it);
                     Toast.makeText(MainActivity.this, "请在系统弹窗中点「安装」", Toast.LENGTH_LONG).show();
                 } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "无法启动安装器：" + e.getMessage(), Toast.LENGTH_LONG).show();
+                    emitUpdateState(session, "error", updateBytes, updateTotal, 0, "无法启动安装器：" + e.getMessage());
                 }
             }
         });

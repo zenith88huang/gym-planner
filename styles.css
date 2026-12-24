@@ -1264,7 +1264,8 @@ body::before {
 .journal-screen .tabbar { border-color: var(--journal-rule); }
 /* 底栏是应用壳，不应跟着记录页的正文内边距一起缩进。 */
 .journal-screen > .tabbar { margin-inline: -14px; }
-@media (max-width: 360px) {
+/* 只有正文也收到 10px 内边距时（<=345）底栏才用 -10 补偿；346–360 保持 -14，避免底栏缩进 4px 与其它页错位。 */
+@media (max-width: 345px) {
   .journal-screen > .tabbar { margin-inline: -10px; }
 }
 .sum-icon svg { color: var(--accent); }
@@ -1746,4 +1747,55 @@ body::before {
   .screen.tab-enter { animation: none; }
   .screen.tab-enter > :not(.tabbar) { animation: atlasLeaf 165ms cubic-bezier(.2, .7, .2, 1) both; }
   @keyframes atlasLeaf { from { opacity: .55; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+}
+
+/* ============================================================
+   v5.4：应用内更新 · 正在更新弹窗（下载进度可视化）
+   复用底部 sheet；大号衬线百分比 + 细进度轨 + 已下载/总大小/速度/剩余时间。
+   ============================================================ */
+.update-progress-sheet { padding: 16px 16px max(14px, env(safe-area-inset-bottom)); text-align: left; }
+.upg-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.upg-badge {
+  display: inline-block; padding: 4px 10px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 10px; font-weight: 700; letter-spacing: 2px;
+}
+.upg-version { font: 600 12px/1 "Times New Roman", "Songti SC", serif; letter-spacing: .08em; color: var(--text-dim); }
+.upg-title {
+  margin: 15px 0 4px;
+  font: 700 clamp(25px, 7.2vw, 32px)/1.18 "Songti SC", SimSun, "Microsoft YaHei", serif;
+  letter-spacing: .035em;
+}
+.upg-sub { font-size: 13px; line-height: 1.55; color: var(--text-dim); }
+.upg-meter { margin-top: 16px; }
+.upg-pct {
+  display: flex; align-items: baseline; gap: 2px; margin-bottom: 10px;
+  color: var(--accent); font-family: "Times New Roman", "Songti SC", serif; font-variant-numeric: tabular-nums;
+}
+.upg-pct b { font-size: clamp(50px, 15vw, 64px); line-height: .95; font-weight: 700; letter-spacing: -.02em; }
+.upg-pct em { font-size: 20px; line-height: 1; font-style: normal; font-weight: 600; color: var(--text-dim); margin-left: 2px; }
+.upg-rail { position: relative; height: 8px; border-radius: 999px; background: var(--glass-strong); overflow: hidden; }
+.upg-fill {
+  display: block; height: 100%; width: 0%; border-radius: inherit; background: var(--accent);
+  transition: width .18s linear;
+}
+.upg-rail.is-indet .upg-fill { width: 32%; transition: none; animation: upgIndet 1.15s ease-in-out infinite alternate; }
+@keyframes upgIndet { from { transform: translateX(0); } to { transform: translateX(212%); } }
+.upg-stats {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px 12px; flex-wrap: wrap;
+  margin-top: 9px; font-size: 12px; line-height: 1.45; color: var(--text-dim); font-variant-numeric: tabular-nums;
+}
+.upg-stats span:last-child { text-align: right; }
+.upg-note {
+  margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--glass-border);
+  color: var(--text-dim); font-size: 12px; line-height: 1.6;
+}
+.upg-actions { margin-top: 14px; }
+.upg-actions .mini-btn { flex: none; padding: 0 18px; }
+.upg-actions .ok-btn { flex: 1; }
+.update-progress-sheet[data-phase="error"] .upg-badge,
+.update-progress-sheet[data-phase="cancelled"] .upg-badge { color: var(--danger); background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .upg-fill { transition: none; }
+  .upg-rail.is-indet .upg-fill { animation: none; }
 }

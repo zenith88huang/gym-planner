@@ -51,6 +51,8 @@ function applyAppTheme() {
   if (statusBar) statusBar.content = background;
   const bridge = window.AndroidBridge;
   if (bridge && typeof bridge.setThemeColor === "function") bridge.setThemeColor(background, !dark);
+  // v5.4：Canvas 高亮覆盖层用当前 accent 重画（CSS 回退由主题变量自动换色）。
+  if (typeof repaintHighlightSurfaces === "function") repaintHighlightSurfaces();
 }
 
 if (atlasSystemTheme) {

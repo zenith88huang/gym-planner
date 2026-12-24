@@ -61,6 +61,11 @@ summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
 - **v5.3 资产/高亮**：`assets/v5.3/` 是唯一打包的内容图 + masks（`sketches/` 12 张、12 张 RGBA 透明底浮雕、`masks/` 21 张、`asset-manifest.json`、`assets.sha256`）；`assets/v5.2/` 留仓库作历史，构建脚本从 APK 里排除。高亮不能烤进底图：`atlas.js` 的 `V52_*` 常量已指向 v5.3，mask 在 CSS 叠两层（`color` 0.773 保体积 + `normal` 0.2 保低饱和主题可辨；`.atlas-tint*` / `.review-relief-tint*` / `.ex-map-tint*`）。**mask 源文件由 Codex 以 L 灰度交付；接入时已转成白 RGB + alpha（`assets.sha256` 记录转换后文件），CSS 走默认 alpha，不依赖 `mask-mode`**。换主题高亮自动跟随；新增图要同步 `atlas.js`、manifest、sha256。构建/真机若换图，别把旧 v5.2 加回 `assets/`。
 - **v5.2 新界面**：日详情左局部肌图 + 右器械纯图位（`equipmentPickHTML/openEquipmentSheet`，不可见器械名）；动作库卡片为肌肉缩略图 + 名称 + 部位/肌群；年视图为 12 行年索引 ledger；周覆盖正/背浮雕+叶级 mask；归属页为主练/协同两区块。
 - **v5.3 新界面/交互**：日历标题固定插槽 + 月/周横滑（`bindCalendarSwipe/calStep/calMoveDir`）；记录卡左滑两态（`OPEN_X=-64`，`swipe-revealed`/`--swipe-space`）；底栏中央仅杠铃 50×33 色块；日详情等宽双列且 `has-art` 去框；动作详情 `.ex-mapping-card`（`#editMuscleMapping` 保留跳转）；训练页 `#sDiscard` 确认后清稿（`openConfirmSheet`，写失败回滚）；周目标页 `#reviewGoals`（整理才显示排序/停止追踪，`atlasBounds()`，保留 `#reviewAddGoal` 等旧 hooks）；品牌 `SEAL_MARK` 为短杠铃；launcher 炭墨 `#25272B` + `#FFF3DC`。唯一测试真源是 `test.js` / `test-ui.js`，当前基线见 §7。
+- **v5.4 真机修复**：
+  - **高亮不能只靠 CSS mask**：部分 Android WebView 不渲染 `mask-image + mix-blend-mode`，周图/局部图会只剩灰阶。`atlas.js` 末尾有 Canvas 合成高亮（`paintHighlightSurfaces/repaintHighlightSurfaces`）：读 stage 里的 tint span 的 mask URL，用 `destination-in` 抠出色层，`color .773 + normal .2` 叠到底图；成功后 stage 加 `.stage-canvas-ready` 隐藏 CSS 叠层。`MutationObserver` 自动处理路由/日历/`<details open>`，`applyAppTheme()` 负责换色重画。**改高亮时 canvas 与 CSS 两套都要保**；不要删 tint spans（它们提供 mask URL 与回退）。
+  - 浅色主题下 `attachEdgeStack` 不再 `brightness()` 压黑（改 `opacity 1→.9`），深色主题保留 `brightness(1-.45p)`；`document.documentElement.dataset.atlasMode` 是依据。底栏/记录页断点：`journal-screen` 的 `padding-inline:10px` 与 `.journal-screen > .tabbar` 的 `margin-inline:-10px` 都只在 `max-width:345px` 生效（原来 tabbar 是 360、正文是 345，346–360 宽度底栏会缩进 4px）。
+  - 选中日期后不再出现 `#rCal`「回到X月」按钮；再点日历里已选中的同一天即取消筛选（`calView.date = cell.dataset.date; journalDate = journalDate === calView.date ? null : calView.date`）。**`#rCal` 已删除，别再往测试/页面里加回**。
+  - **更新进度**：`screens.js` 的 `openUpdateProgress/upgRender/handleAtlasUpdateProgress`（`window.__atlasUpdateProgress`）驱动 `.update-progress-sheet`；原生 `Bridge.downloadAndInstall` 通过 `emitUpdateState` 回传 `preparing/permission/downloading/verifying/installer/cancelled/error`（JSON 字段 phase/bytes/total/speed/message/fileName/versionName）。`cancelUpdateDownload` 用 `updateSession` + `update-<session>.tmp` 作废旧线程，`installDownloadedApk` 重开安装器；`downloadingUpdate/updateConn/updateThread` 等是 MainActivity 级 volatile 字段。返回键：`main.js __androidBack` 在下载中吞掉，在可关闭态点 `#upgClose`。进度弹窗只在**新版本 JS + 新版本原生**之间工作：5.3→5.4 仍走旧 5.3 的旧弹层，5.4 之后的下一次更新才看得到进度。
 
 ## 4. 检查更新（v4.8.0 起）
 
@@ -125,7 +130,7 @@ curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/rel
 
 ## 7. 测试约定
 
-- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.3.0）：**数据层 256 项 + 界面 280 项**。
+- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.4.0）：**数据层 256 项 + 界面 294 项**。
 - 界面测试是**同步**执行：测同步路径的功能（如检查更新的原生桥分支）用 `window.AndroidBridge = {...}` stub + 直接 `.click()`；异步路径（`fetch`）在测试末尾只断言请求已发出，完整异步流程用临时探针验证后删除。
 - 新增界面测试如果会往 `state.logs` 里塞记录，**测完要清理**再继续后面的断言（后面的用例按记录条数写死了）。
 - `window.AndroidBridge = undefined` 可以模拟「网页预览 / 没有原生桥」。

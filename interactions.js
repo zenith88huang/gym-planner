@@ -438,6 +438,8 @@ function attachEdgeStack(list) {
     const EDGE = 76;
     const maxScroll = list.scrollHeight - list.clientHeight;
     const st = list.scrollTop;
+    // v5.4：堆叠压暗只在深色主题保留；浅色主题压暗会变成突兀的黑边，改为极轻的透明度层叠。
+    const darkTheme = document.documentElement.dataset.atlasMode === "dark";
 
     list.querySelectorAll(".stack-card").forEach(card => {
       if (card.classList.contains("dragging")) return;
@@ -463,11 +465,13 @@ function attachEdgeStack(list) {
         const ty = (isTop ? -14 : 14) * p;
         card.style.transformOrigin = isTop ? "center top" : "center bottom";
         card.style.transform = "translateY(" + ty + "px) scale(" + scale + ")";
-        card.style.filter = "brightness(" + (1 - 0.45 * p) + ")";
+        card.style.filter = darkTheme ? "brightness(" + (1 - 0.45 * p) + ")" : "";
+        card.style.opacity = darkTheme ? "" : String(1 - 0.1 * p);
         card.style.zIndex = String(20 - Math.round(p * 10));
       } else {
         card.style.transform = "";
         card.style.filter = "";
+        card.style.opacity = "";
         card.style.zIndex = "";
         card.style.transformOrigin = "";
       }

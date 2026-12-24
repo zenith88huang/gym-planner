@@ -481,7 +481,7 @@ ok(curAll(".yr-mini i.on").length === 1, "年视图应标出 1 个训练日: " +
 curAll(".ct").find(t => t.dataset.v === "month").click();
 ok(curAll(".cal-day.has").length === 1, "月视图应标出 1 天: " + curAll(".cal-day.has").length);
 curAll(".cal-day.has")[0].click();
-ok(!!cur("#rCal") && /肱二/.test(cur("#recordEntries").textContent), "点日期应更新首页摘要并可清除筛选");
+ok(!cur("#rCal") && /肱二/.test(cur("#recordEntries").textContent), "v5.4 点日期应更新首页摘要，且不再出现回到XX月按钮");
 cur(".lc-open").click();
 ok(!!cur(".day-view") && /RIR/.test(currentScreen().textContent), "展开日期应有完整明细");
 back();
@@ -492,8 +492,8 @@ curAll(".yr-cell")[0].click();
 ok(!!cur(".cal-grid"), "点年份里的月份应切到月视图");
 cur("#calToday").click();
 ok(!!cur(".cal-day.today"), "今天按钮应回到本月");
-cur("#rCal").click();
-ok(!!cur("#recList") && journalDate === null, "日历快捷按钮应回到最近记录");
+cur(".cal-day.today").click();
+ok(!!cur("#recList") && journalDate === null, "v5.4 再点已选中的日期应取消筛选、回到最近记录");
 
 // 24.1 v5.3 日历左右滑切周期（月视图切月 / 周视图切周）
 {
@@ -592,7 +592,9 @@ window.AndroidBridge = {
       assets: [{ name: "GymPlanner-v4.8.0.apk", size: 73000000, browser_download_url: "https://github.com/zenith88huang/gym-planner/releases/download/v4.8.0/GymPlanner-v4.8.0.apk" }]
     });
   },
-  downloadAndInstall: function (url, name, ver) { upCalls.push({ type: "install", url: url, name: name, ver: ver }); }
+  downloadAndInstall: function (url, name, ver) { upCalls.push({ type: "install", url: url, name: name, ver: ver }); },
+  cancelUpdateDownload: function () { upCalls.push({ type: "cancel" }); },
+  installDownloadedApk: function (name) { upCalls.push({ type: "reinstall", name: name }); }
 };
 ok(/检查更新/.test(cur("#settingsCheckUpdate").textContent), "设置应有检查更新入口");
 toast("正在检查更新…");
@@ -610,6 +612,44 @@ upNow.click();
 const instCall = upCalls.find(c => c.type === "install");
 ok(!!instCall && instCall.url === "https://github.com/zenith88huang/gym-planner/releases/download/v4.8.0/GymPlanner-v4.8.0.apk" && instCall.name === "GymPlanner-v4.8.0.apk" && instCall.ver === "4.8.0",
   "应调用原生下载安装: " + JSON.stringify(instCall));
+// 29.1 v5.4：下载进度弹窗（准备 → 下载%/速度 → 校验 → 安装器；返回键在下载中不退出）
+const upgSheet = lastEl(".update-progress-sheet");
+ok(!!upgSheet && /正在更新/.test(upgSheet.textContent) && !!upgSheet.querySelector("#upgRail"), "v5.4 立即更新应弹出正在更新进度弹窗");
+window.__atlasUpdateProgress({ phase: "downloading", bytes: 20000000, total: 73000000, speed: 3000000 });
+ok(upgSheet.querySelector("#upgPct").textContent === "27" && upgSheet.querySelector(".upg-fill").style.width === "27%",
+  "v5.4 进度弹窗应显示百分比与进度条: " + upgSheet.querySelector("#upgPct").textContent);
+ok(/19\.1 MB/.test(upgSheet.querySelector("#upgBytes").textContent) && /69\.6 MB/.test(upgSheet.querySelector("#upgBytes").textContent),
+  "v5.4 进度弹窗应显示已下载/总大小: " + upgSheet.querySelector("#upgBytes").textContent);
+ok(/2\.9 MB\/s/.test(upgSheet.querySelector("#upgSpeed").textContent), "v5.4 进度弹窗应显示速度: " + upgSheet.querySelector("#upgSpeed").textContent);
+ok(window.__androidBack() === true && document.querySelector(".update-progress-sheet") === upgSheet, "下载中按系统返回不应退出弹窗");
+window.__atlasUpdateProgress({ phase: "verifying", bytes: 73000000, total: 73000000 });
+ok(/正在校验安装包/.test(upgSheet.querySelector("#upgTitle").textContent), "v5.4 下载完应显示校验状态");
+window.__atlasUpdateProgress({ phase: "installer", bytes: 73000000, total: 73000000 });
+ok(/请完成安装/.test(upgSheet.querySelector("#upgTitle").textContent) && !!upgSheet.querySelector("#upgReinstall"), "v5.4 下载完应显示安装提示与重新打开安装器");
+upgSheet.querySelector("#upgReinstall").click();
+ok(upCalls.some(c => c.type === "reinstall" && c.name === "GymPlanner-v4.8.0.apk"), "v5.4 重新打开安装器应调用原生已下载包入口");
+ok(window.__androidBack() === true && !upgSheet.classList.contains("show") && updateProgress === null, "安装完成态按返回应关闭进度弹窗");
+document.querySelectorAll(".update-progress-sheet, .update-progress-mask").forEach(n => n.remove());
+
+// 29.2 v5.4：权限 → 继续；下载中取消 → 已取消 → 重试 → 失败
+{
+  const before = upCalls.filter(c => c.type === "install").length;
+  openUpdateProgress({ version: "4.8.0", apkUrl: "https://github.com/zenith88huang/gym-planner/releases/download/v4.8.0/GymPlanner-v4.8.0.apk", apkName: "GymPlanner-v4.8.0.apk", apkSize: 73000000, notes: "", htmlUrl: "" });
+  const s = lastEl(".update-progress-sheet");
+  window.__atlasUpdateProgress({ phase: "permission", message: "请允许" });
+  ok(/需要安装权限/.test(s.querySelector("#upgTitle").textContent) && !!s.querySelector("#upgContinue"), "v5.4 缺少安装权限应显示说明与继续更新");
+  s.querySelector("#upgContinue").click();
+  ok(upCalls.filter(c => c.type === "install").length === before + 2, "继续更新应重新调用原生下载入口");
+  window.__atlasUpdateProgress({ phase: "downloading", bytes: 1000000, total: 73000000, speed: 2000000 });
+  s.querySelector("#upgCancel").click();
+  ok(upCalls.some(c => c.type === "cancel"), "v5.4 取消下载应调用原生取消");
+  window.__atlasUpdateProgress({ phase: "cancelled" });
+  ok(/已取消更新/.test(s.querySelector("#upgTitle").textContent) && !!s.querySelector("#upgRetry"), "v5.4 取消后应显示已取消与重新下载");
+  window.__atlasUpdateProgress({ phase: "error", message: "HTTP 403" });
+  ok(/更新失败/.test(s.querySelector("#upgTitle").textContent) && /HTTP 403/.test(s.querySelector("#upgSub").textContent), "v5.4 下载失败应显示原因: " + s.querySelector("#upgSub").textContent);
+  s.querySelector("#upgClose").click();
+  document.querySelectorAll(".update-progress-sheet, .update-progress-mask").forEach(n => n.remove());
+}
 
 // 已是最新 → toast
 window.AndroidBridge.latestReleaseJson = function () { return JSON.stringify({ tag_name: "v4.7.1-alpha", assets: [] }); };

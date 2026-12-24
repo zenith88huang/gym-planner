@@ -76,6 +76,10 @@ document.addEventListener("contextmenu", e => e.preventDefault());
 // ---------- 安卓原生桥接回调 ----------
 // 系统返回键：能返回上一界面就返回，否则由原生退出
 window.__androidBack = function () {
+  // 更新进度弹窗：可关闭的阶段（权限/失败/完成/取消）按返回=关闭；下载中吞掉返回，避免误触退出。
+  const progClose = document.querySelector(".update-progress-sheet #upgClose");
+  if (progClose) { progClose.click(); return true; }
+  if (document.querySelector(".update-progress-sheet")) return true;
   const confirm = document.querySelector('.sheet.show #cfCancel');
   if (confirm) { confirm.click(); return true; }
   const update = document.querySelector('.update-sheet[data-update-open="true"] #upLater');

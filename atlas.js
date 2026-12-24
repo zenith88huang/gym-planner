@@ -123,3 +123,199 @@ function reliefMaskForMuscle(id) {
   if (!key || !V52_LOCAL_RELIEFS[key]) return "";
   return V52_ART_BASE + "masks/local-" + key + ".png";
 }
+
+// ============================================================
+// v5.4：Canvas 合成高亮（不依赖 CSS mask，Android WebView 也一定显示）
+// 真机 v5.3 周图/highlight 只剩灰阶：部分 Android WebView 不渲染
+// mask-image + mix-blend-mode 的组合。这里保留 CSS mask 作为桌面回退，
+// 同时用 Canvas 把「底图 + 21 张 alpha 蒙版 + 主题色」画成一张覆盖层；
+// Canvas 成功覆盖后给 stage 加 .stage-canvas-ready，隐藏 CSS 叠层（不双染）。
+// 只用 Canvas 绘制，不读取像素（file:// 图片即使 taint 也可画）。
+// ============================================================
+let __hlPaintQueued = false;
+let __hlGeneration = 0;
+let __hlResizeTimer = null;
+const __hlMaskCache = new Map();
+
+function __hlMaskUrls(stage) {
+  let spans, prop;
+  if (stage.classList.contains("atlas-stage")) {
+    spans = stage.querySelectorAll(".atlas-tint");
+    prop = "--atlas-mask";
+  } else if (stage.classList.contains("relief-stage")) {
+    spans = stage.querySelectorAll(".review-relief-tint");
+    prop = "--relief-mask";
+  } else {
+    spans = stage.querySelectorAll(".ex-map-tint");
+    prop = "--ex-map-mask";
+  }
+  const urls = [];
+  spans.forEach(span => {
+    const value = span.style.getPropertyValue(prop).trim();
+    const m = value.match(/url\(\s*(['"]?)(.*?)\1\s*\)/);
+    if (m && m[2] && urls.indexOf(m[2]) < 0) urls.push(m[2]);
+  });
+  return urls;
+}
+
+function __hlLoadMask(src) {
+  if (__hlMaskCache.has(src)) return __hlMaskCache.get(src);
+  const pending = new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("highlight mask failed: " + src));
+    img.src = src;
+  });
+  __hlMaskCache.set(src, pending);
+  pending.catch(() => { if (__hlMaskCache.get(src) === pending) __hlMaskCache.delete(src); });
+  return pending;
+}
+
+function __hlDraw(stage, base, masks) {
+  const cssW = stage.clientWidth || stage.offsetWidth;
+  const cssH = stage.clientHeight || stage.offsetHeight;
+  if (!cssW || !cssH) return false;
+  const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2.5);
+  const w = Math.max(1, Math.round(cssW * dpr));
+  const h = Math.max(1, Math.round(cssH * dpr));
+  const canvas = document.createElement("canvas");
+  canvas.className = "highlight-canvas";
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext && canvas.getContext("2d");
+  if (!ctx || typeof ctx.drawImage !== "function") return false;
+  ctx.imageSmoothingEnabled = true;
+  if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
+
+  // 与 CSS 的 object-fit: cover 同裁切：当前图与容器比例一致，仍保留通用逻辑。
+  const iw = base.naturalWidth || base.width, ih = base.naturalHeight || base.height;
+  if (!iw || !ih) return false;
+  const scale = Math.max(w / iw, h / ih);
+  const cw = w / scale, ch = h / scale;
+  const sx = (iw - cw) / 2, sy = (ih - ch) / 2;
+  ctx.drawImage(base, sx, sy, cw, ch, 0, 0, w, h);
+
+  const accent = (getComputedStyle(document.documentElement).getPropertyValue("--accent") || "#075548").trim() || "#075548";
+  const layer = document.createElement("canvas");
+  layer.width = w;
+  layer.height = h;
+  const lctx = layer.getContext && layer.getContext("2d");
+  if (!lctx || typeof lctx.drawImage !== "function") return false;
+  let colorBlend = false;
+  try {
+    lctx.save();
+    lctx.globalCompositeOperation = "color";
+    colorBlend = lctx.globalCompositeOperation === "color";
+    lctx.restore();
+  } catch (e) { colorBlend = false; }
+
+  for (let i = 0; i < masks.length; i++) {
+    const mask = masks[i];
+    const miw = mask.naturalWidth || mask.width, mih = mask.naturalHeight || mask.height;
+    if (!miw || !mih) continue;
+    // 蒙版与底图同坐标；按各自自然尺寸映射同一裁切框，避免比例不一致时偏心。
+    const msx = sx / iw * miw, msy = sy / ih * mih, mcw = cw / iw * miw, mch = ch / ih * mih;
+    lctx.save();
+    lctx.globalAlpha = 1;
+    lctx.globalCompositeOperation = "source-over";
+    lctx.clearRect(0, 0, w, h);
+    lctx.fillStyle = accent;
+    lctx.fillRect(0, 0, w, h);
+    lctx.globalCompositeOperation = "destination-in";
+    lctx.drawImage(mask, msx, msy, mcw, mch, 0, 0, w, h);
+    lctx.restore();
+
+    ctx.save();
+    if (colorBlend) {
+      // 与 CSS 版同配方：color .773 保肌纹体积 + normal .2 保低饱和主题可辨。
+      ctx.globalCompositeOperation = "color";
+      ctx.globalAlpha = 0.773;
+      ctx.drawImage(layer, 0, 0);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 0.2;
+      ctx.drawImage(layer, 0, 0);
+    } else {
+      // 极老 WebView 无 Canvas blend：退化为直接主题色半透明叠层，仍然可见。
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 0.46;
+      ctx.drawImage(layer, 0, 0);
+    }
+    ctx.restore();
+  }
+  stage.querySelectorAll("canvas.highlight-canvas").forEach(c => c.remove());
+  stage.appendChild(canvas);
+  stage.classList.add("stage-canvas-ready");
+  return true;
+}
+
+function __hlQueueStage(stage) {
+  if (!stage || !stage.isConnected || stage.classList.contains("stage-canvas-ready") || stage.__hlPending) return;
+  const base = stage.querySelector("img");
+  if (!base) return;
+  if (!base.complete || !base.naturalWidth) {
+    if (!base.__hlWatching) {
+      base.__hlWatching = true;
+      const kick = () => { base.__hlWatching = false; __hlQueuePaint(); };
+      base.addEventListener("load", kick, { once: true });
+      base.addEventListener("error", () => { base.__hlWatching = false; }, { once: true });
+    }
+    return;
+  }
+  if (!stage.offsetWidth || !stage.offsetHeight) return; // 折叠在 <details> 里；open 后再画
+  const urls = __hlMaskUrls(stage);
+  if (!urls.length) return;
+  const gen = __hlGeneration;
+  stage.__hlPending = true;
+  Promise.all(urls.map(__hlLoadMask)).then(list => {
+    stage.__hlPending = false;
+    if (gen !== __hlGeneration || !stage.isConnected || stage.classList.contains("stage-canvas-ready")) return;
+    try { __hlDraw(stage, base, list); } catch (e) { /* 画布失败时保留 CSS mask 回退 */ }
+  }).catch(() => { stage.__hlPending = false; });
+}
+
+function paintHighlightSurfaces(root) {
+  const scope = root || document;
+  scope.querySelectorAll(".atlas-stage, .review-relief-v52 .relief-stage, .ex-map-stage").forEach(__hlQueueStage);
+}
+
+function __hlQueuePaint() {
+  if (__hlPaintQueued) return;
+  __hlPaintQueued = true;
+  const run = () => { __hlPaintQueued = false; paintHighlightSurfaces(document); };
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+  else setTimeout(run, 16);
+}
+
+// 主题切换时重画（由 settings.js applyAppTheme 末尾调用）。
+function repaintHighlightSurfaces() {
+  __hlGeneration++;
+  document.querySelectorAll(".stage-canvas-ready").forEach(stage => {
+    stage.classList.remove("stage-canvas-ready");
+    stage.querySelectorAll("canvas.highlight-canvas").forEach(c => c.remove());
+    stage.__hlPending = false;
+  });
+  __hlQueuePaint();
+}
+
+if (typeof MutationObserver === "function") {
+  const startHighlightObserver = () => {
+    if (!document.body) return;
+    // childList：路由/日历/映射内容重绘； open：展开全身浮雕示意后在画布上重画。
+    new MutationObserver(() => __hlQueuePaint()).observe(document.body, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ["open"]
+    });
+    __hlQueuePaint();
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("resize", () => {
+        clearTimeout(__hlResizeTimer);
+        __hlResizeTimer = setTimeout(() => {
+          if (document.querySelector(".stage-canvas-ready")) repaintHighlightSurfaces();
+          else __hlQueuePaint();
+        }, 180);
+      });
+    }
+  };
+  if (document.body) startHighlightObserver();
+  else document.addEventListener("DOMContentLoaded", startHighlightObserver, { once: true });
+}

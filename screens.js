@@ -465,12 +465,8 @@ function renderRecordsBody(scr) {
   }
 
   if (journalDate) {
-    const jd = parseDateStr(journalDate);
-    const sameWeek = dateStrOf(weekMondayOf(jd)) === dateStrOf(weekMondayOf(new Date()));
-    const backLabel = calView.view === "week" ? (sameWeek ? "回到本周" : "回到该周") :
-      (calView.view === "year" ? "回到" + jd.getFullYear() + "年" : "回到" + (jd.getMonth() + 1) + "月");
-    html += '<div class="journal-section-title"><span>' + esc(fmtDateShort(journalDate)) +
-      '</span><button type="button" class="mini-btn" id="rCal">' + backLabel + '</button></div>';
+    // v5.4：去掉「回到X月」按钮；再点一次日历里已选中的同一天即可取消筛选（在日历点选逻辑里切换）。
+    html += '<div class="journal-section-title"><span>' + esc(fmtDateShort(journalDate)) + '</span></div>';
   }
 
   if (!days.length) {
@@ -485,13 +481,6 @@ function renderRecordsBody(scr) {
   list.querySelector("#restartTraining")?.addEventListener("click", event => {
     event.stopPropagation();
     navigate("startPicker", { restart: true });
-  });
-
-  list.querySelector("#rCal")?.addEventListener("click", () => {
-    // 只清“某一天”的筛选，保留正在看的月/年/周；一次点击就回到该周期列表。
-    journalDate = null;
-    renderCalendarBody(scr);
-    renderRecordsBody(scr);
   });
 
   // 勾选框（按天）
@@ -1745,6 +1734,263 @@ function closeSheetEl(mask, sheet) {
 // ---------- 检查更新（GitHub Releases；应用内下载安装） ----------
 let updateChecking = false;
 
+// v5.4：应用内更新的下载进度弹窗。原生每 ~180ms 通过 window.__atlasUpdateProgress
+// 回传 {phase, bytes, total, speed, message}；JS 只负责呈现，不参与下载。
+let updateProgress = null;
+
+function upgFmtBytes(n) {
+  const b = Math.max(0, Number(n) || 0);
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB";
+  if (b >= 1024) return Math.round(b / 1024) + " KB";
+  return Math.round(b) + " B";
+}
+
+function upgFmtSpeed(bps) {
+  const n = Number(bps) || 0;
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB/s";
+  if (n >= 1024) return Math.round(n / 1024) + " KB/s";
+  return Math.round(n) + " B/s";
+}
+
+function upgFmtEta(seconds) {
+  const s = Math.max(0, Math.ceil(Number(seconds) || 0));
+  if (s < 1) return "即将完成";
+  if (s < 60) return "约 " + s + " 秒";
+  return "约 " + Math.floor(s / 60) + " 分 " + String(s % 60).padStart(2, "0") + " 秒";
+}
+
+function closeUpdateProgress() {
+  const st = updateProgress;
+  if (!st) return;
+  updateProgress = null;
+  if (st.cancelTimer) { clearTimeout(st.cancelTimer); st.cancelTimer = null; }
+  closeSheetEl(st.mask, st.sheet);
+}
+
+function upgActionsHTML(actions) {
+  return actions.map(a => '<button type="button" class="' + (a.primary ? "ok-btn" : "mini-btn") + '" id="' + a.id + '">' + esc(a.label) + '</button>').join("");
+}
+
+function upgRender(st) {
+  const phase = st.phase;
+  const info = st.info;
+  const total = st.total > 0 ? st.total : (Number(info.apkSize) || 0);
+  const pct = phase === "verifying" || phase === "installer" ? 100
+    : (total > 0 ? Math.min(100, Math.floor(st.bytes * 100 / total)) : 0);
+  const el = st.el;
+  st.sheet.dataset.phase = phase;
+
+  const heads = {
+    preparing: ["正在更新", "正在更新", "准备下载 v" + info.version + (total ? " · " + fmtSizeText(total) : "")],
+    permission: ["安装权限", "需要安装权限", "请允许「修身策」安装未知应用"],
+    downloading: ["正在更新", "正在更新", "v" + info.version + (total ? " · " + fmtSizeText(total) : "")],
+    verifying: ["正在更新", "正在校验安装包", "v" + info.version + " · 马上打开系统安装器"],
+    installer: ["下载完成", "请完成安装", "在系统安装器里点「安装」即可升级到 v" + info.version],
+    cancelling: ["正在更新", "正在取消…", "正在停止下载"],
+    cancelled: ["已取消", "已取消更新", "本次下载已停止，没有安装任何内容"],
+    error: ["更新未完成", "更新失败", st.message || "下载未完成，请检查网络后重试"]
+  };
+  const head = heads[phase] || heads.preparing;
+  el.badge.textContent = head[0];
+  el.title.textContent = head[1];
+  el.sub.textContent = head[2];
+
+  const showMeter = phase === "preparing" || phase === "downloading" || phase === "verifying" || phase === "installer";
+  el.meter.hidden = !showMeter;
+  if (showMeter) {
+    const numeric = phase !== "preparing" && (phase === "verifying" || phase === "installer" || total > 0);
+    el.pct.hidden = !numeric;
+    el.pctUnit.hidden = !numeric;
+    if (numeric) el.pct.textContent = String(pct);
+    el.rail.classList.toggle("is-indet", !numeric);
+    el.fill.style.width = numeric ? pct + "%" : "";
+    el.rail.setAttribute("aria-valuenow", numeric ? String(pct) : "0");
+    el.rail.setAttribute("aria-valuetext", numeric ? pct + "%" : "正在准备下载");
+    if (phase === "preparing") {
+      el.bytes.textContent = "正在连接更新服务器…";
+      el.speed.textContent = "";
+    } else if (phase === "verifying") {
+      el.bytes.textContent = (total ? upgFmtBytes(total) + " 已下载" : "下载完成");
+      el.speed.textContent = "";
+    } else if (phase === "installer") {
+      el.bytes.textContent = (total ? upgFmtBytes(total) + " 已下载" : "下载完成");
+      el.speed.textContent = "";
+    } else {
+      el.bytes.textContent = total > 0
+        ? "已下载 " + upgFmtBytes(Math.min(st.bytes, total)) + " / " + upgFmtBytes(total)
+        : "已下载 " + upgFmtBytes(st.bytes);
+      let speedText = "";
+      if (st.speed > 0) {
+        speedText = upgFmtSpeed(st.speed);
+        if (total > st.bytes) speedText += " · 剩余" + upgFmtEta((total - st.bytes) / st.speed);
+      }
+      el.speed.textContent = speedText || "正在获取下载速度…";
+    }
+  }
+
+  const notes = {
+    preparing: "下载完成后将自动打开系统安装器，请勿关闭 App。",
+    permission: "允许后返回这里，点「继续更新」即可开始下载。",
+    downloading: "下载完成后将自动打开系统安装器，请勿关闭 App。",
+    verifying: "正在校验下载结果，马上打开系统安装器…",
+    installer: "如果安装器已关闭，可重新打开；安装完成后打开 App 即是最新版本。",
+    cancelling: "正在停止下载，不会安装任何内容。",
+    cancelled: "当前版本不受影响，可以随时重新更新。",
+    error: "本次没有安装任何内容，当前版本不受影响。"
+  };
+  el.note.textContent = notes[phase] || "";
+
+  const actions = [];
+  if (phase === "permission") {
+    actions.push({ id: "upgClose", label: "关闭", onClick: closeUpdateProgress });
+    actions.push({ id: "upgContinue", label: "继续更新", primary: true, onClick: () => upgStartDownload(st) });
+  } else if (phase === "downloading" || phase === "preparing") {
+    actions.push({ id: "upgCancel", label: "取消下载", onClick: () => upgCancel(st) });
+  } else if (phase === "installer") {
+    actions.push({ id: "upgClose", label: "关闭", onClick: closeUpdateProgress });
+    actions.push({ id: "upgReinstall", label: "重新打开安装器", primary: true, onClick: () => upgReinstall(st) });
+  } else if (phase === "cancelled" || phase === "error") {
+    actions.push({ id: "upgClose", label: "关闭", onClick: closeUpdateProgress });
+    actions.push({ id: "upgRetry", label: phase === "error" ? "重试" : "重新下载", primary: true, onClick: () => upgStartDownload(st) });
+  }
+  el.actions.innerHTML = upgActionsHTML(actions);
+  actions.forEach(a => {
+    const btn = el.actions.querySelector("#" + a.id);
+    if (btn) btn.addEventListener("click", () => { haptic("tap"); a.onClick(); });
+  });
+  st.closable = phase === "permission" || phase === "error" || phase === "cancelled" || phase === "installer";
+}
+
+function upgCancel(st) {
+  if (st.cancelTimer) { clearTimeout(st.cancelTimer); st.cancelTimer = null; }
+  const bridge = window.AndroidBridge;
+  if (!bridge || typeof bridge.cancelUpdateDownload !== "function") {
+    st.phase = "cancelled";
+    upgRender(st);
+    return;
+  }
+  st.phase = "cancelling";
+  upgRender(st);
+  try { bridge.cancelUpdateDownload(); } catch (e) { st.phase = "cancelled"; upgRender(st); return; }
+  // 原生正常会立刻回 cancelled；兜底防止旧桥无回传时弹窗卡在取消中。
+  st.cancelTimer = setTimeout(() => {
+    st.cancelTimer = null;
+    if (updateProgress === st && st.phase === "cancelling") { st.phase = "cancelled"; upgRender(st); }
+  }, 2200);
+}
+
+function upgReinstall(st) {
+  const bridge = window.AndroidBridge;
+  if (bridge && typeof bridge.installDownloadedApk === "function") {
+    try { bridge.installDownloadedApk(st.info.apkName || st.fileName || ""); return; } catch (e) {}
+  }
+  st.phase = "error";
+  st.message = "安装包已不存在，请重新更新";
+  upgRender(st);
+}
+
+function upgStartDownload(st) {
+  const bridge = window.AndroidBridge;
+  if (!bridge || typeof bridge.downloadAndInstall !== "function") {
+    st.phase = "error";
+    st.message = "当前环境不支持应用内更新";
+    upgRender(st);
+    return;
+  }
+  st.phase = "preparing";
+  st.bytes = 0;
+  st.total = Number(st.info.apkSize) || 0;
+  st.speed = 0;
+  st.lastAt = 0;
+  st.lastBytes = 0;
+  st.message = "";
+  upgRender(st);
+  try {
+    bridge.downloadAndInstall(st.info.apkUrl, st.info.apkName, st.info.version);
+  } catch (e) {
+    st.phase = "error";
+    st.message = "无法启动下载，请重试";
+    upgRender(st);
+  }
+}
+
+function openUpdateProgress(info) {
+  if (updateProgress) closeUpdateProgress();
+  hideToast();
+  const sheet = el(
+    '<div class="sheet glass update-progress-sheet" data-update-progress="true" role="dialog" aria-modal="true" aria-labelledby="upgTitle">' +
+      '<div class="upg-top"><span class="upg-badge" id="upgBadge">正在更新</span><span class="upg-version">v' + esc(info.version) + '</span></div>' +
+      '<div class="upg-title" id="upgTitle">正在更新</div>' +
+      '<div class="upg-sub" id="upgSub" aria-live="polite"></div>' +
+      '<div class="upg-meter" id="upgMeter">' +
+        '<div class="upg-pct"><b id="upgPct">0</b><em id="upgPctUnit">%</em></div>' +
+        '<div class="upg-rail" id="upgRail" role="progressbar" aria-label="更新下载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="upg-fill" id="upgFill"></i></div>' +
+        '<div class="upg-stats"><span id="upgBytes"></span><span id="upgSpeed"></span></div>' +
+      '</div>' +
+      '<div class="upg-note" id="upgNote"></div>' +
+      '<div class="sheet-actions upg-actions" id="upgActions"></div>' +
+    '</div>'
+  );
+  const mask = el('<div class="sheet-mask update-progress-mask"></div>');
+  document.body.appendChild(mask);
+  document.body.appendChild(sheet);
+  const st = {
+    info: info, phase: "preparing", bytes: 0, total: Number(info.apkSize) || 0, speed: 0,
+    lastAt: 0, lastBytes: 0, message: "", fileName: info.apkName || "", closable: false, cancelTimer: null,
+    mask: mask, sheet: sheet,
+    el: {
+      badge: sheet.querySelector("#upgBadge"), title: sheet.querySelector("#upgTitle"), sub: sheet.querySelector("#upgSub"),
+      meter: sheet.querySelector("#upgMeter"), pct: sheet.querySelector("#upgPct"), pctUnit: sheet.querySelector("#upgPctUnit"),
+      rail: sheet.querySelector("#upgRail"), fill: sheet.querySelector("#upgFill"),
+      bytes: sheet.querySelector("#upgBytes"), speed: sheet.querySelector("#upgSpeed"),
+      note: sheet.querySelector("#upgNote"), actions: sheet.querySelector("#upgActions")
+    }
+  };
+  updateProgress = st;
+  mask.addEventListener("click", () => { if (st.closable) closeUpdateProgress(); });
+  upgRender(st);
+  requestAnimationFrame(() => { mask.classList.add("show"); sheet.classList.add("show"); });
+  upgStartDownload(st);
+  return st;
+}
+
+function handleAtlasUpdateProgress(raw) {
+  let p = raw;
+  if (typeof p === "string") { try { p = JSON.parse(p); } catch (e) { return; } }
+  const st = updateProgress;
+  if (!st || !p || !p.phase) return;
+  const prev = st.phase;
+  if (p.phase === "downloading") {
+    const now = Date.now();
+    if (p.bytes != null) st.bytes = Math.max(0, Number(p.bytes) || 0);
+    if (p.total != null && Number(p.total) > 0) st.total = Number(p.total) || 0;
+    let speed = Number(p.speed) || 0;
+    if (!(speed > 0)) {
+      if (st.lastAt && now > st.lastAt && st.bytes >= st.lastBytes) {
+        speed = (st.bytes - st.lastBytes) * 1000 / (now - st.lastAt);
+      }
+    }
+    if (speed > 0) st.speed = st.speed > 0 ? st.speed * 0.55 + speed * 0.45 : speed;
+    st.lastAt = now;
+    st.lastBytes = st.bytes;
+  } else {
+    if (p.bytes != null) st.bytes = Math.max(0, Number(p.bytes) || 0);
+    if (p.total != null && Number(p.total) > 0) st.total = Number(p.total) || 0;
+    if ((p.phase === "verifying" || p.phase === "installer") && st.total > 0) st.bytes = st.total;
+  }
+  if (p.message) st.message = String(p.message);
+  if (p.fileName) st.fileName = String(p.fileName);
+  st.phase = p.phase;
+  if (st.cancelTimer && p.phase !== "cancelling") { clearTimeout(st.cancelTimer); st.cancelTimer = null; }
+  if (p.phase !== prev) {
+    if (p.phase === "installer") haptic("save");
+    else if (p.phase === "error") haptic("error");
+  }
+  upgRender(st);
+}
+
+window.__atlasUpdateProgress = handleAtlasUpdateProgress;
+
 function openUpdateSheet(info) {
   hideToast();                                  // “正在检查更新…”等 toast 不能压住版本说明
   const canInstall = !!(window.AndroidBridge && AndroidBridge.downloadAndInstall);
@@ -1777,8 +2023,7 @@ function openUpdateSheet(info) {
     haptic("select");
     close();
     if (canInstall && info.apkUrl) {
-      AndroidBridge.downloadAndInstall(info.apkUrl, info.apkName, info.version);
-      toast("正在下载 v" + info.version + "…");
+      openUpdateProgress(info);
     } else {
       const url = info.htmlUrl || ("https://github.com/" + APP_REPO + "/releases/latest");
       try { window.open(url, "_blank"); } catch (e) {}
