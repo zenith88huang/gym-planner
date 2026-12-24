@@ -44,7 +44,7 @@
 | APK | 61.5MB；`versionName 5.3.0/versionCode 28`；v2+v3 签名；45 张 v5.3 PNG + manifest + sha；无 v5.2 打包 |
 | 真机 | **未在手机安装/实测**（本机无手机）；launcher 桌面裁切、WebView 字体缩放/输入法、手势帧率待用户真机确认 |
 
-证据与过程图：审计目录 `C:\Users\CJY\WorkBuddy\2026-10-20-23-48-23\gym-v51-audit\shots\`（`134` 起为 v5.3 实际 App 截图）；原始候选/淘汰、六主题校样在 `...\v53-generation\`。关键图已归档 `codex-assets/`、`codex-design/`。
+证据与过程图：本机实际 App 截图在 [evidence/](evidence/)（总览 [overview.jpg](evidence/overview.jpg)、4 月题图、浅/深周高亮、周目标、归属格、日详情等）；完整过程图在 `C:\Users\CJY\WorkBuddy\2026-10-20-23-48-23\gym-v51-audit\shots\`（`134` 起为 v5.3）；原始候选/淘汰、六主题校样在 `...\v53-generation\`。关键图已归档 `codex-assets/`、`codex-design/`。
 
 ## 已知局限
 
