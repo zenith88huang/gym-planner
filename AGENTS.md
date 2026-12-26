@@ -16,7 +16,7 @@
 5. **单位 `kg / lbs / 片` 切换只换标签、不换算数值**，且全局生效（历史记录、草稿、summary、PR 同步重算）；`片` 不折算 kg，容量记「片次」。
 6. **按天归并**：记录页一卡一天、复制文本一天一段、动作历史一天一块；同一天多次训练的同名动作组成拼接（顺序用 `openedAt`，别用 `startAt`——补录都锚在 12:00 会撞）。
 7. **界面文案简洁、纯事实**：不要加「你应该…」「建议…」；无记录时写「暂无 / 还没有记录」。
-8. **保护用户已认可的交互价值**。保留独立候选区、左滑退回、长按纠序、5–15 次数预设和行内编辑。v5.2 执行以 `docs/v5.2/README.md` 为准（其中 `REQUIREMENTS_CHECKLIST §9` 是用户裁决后的合并验收）；v5.1 文档是只读基线。
+8. **保护用户已认可的交互价值**。保留独立候选区、左滑退回、长按纠序、5–15 次数预设和行内编辑。当前版本见 [v5.6 变更与验收](docs/v5.6/README.md)，设计依据见 v5.1 只读基线及 `REQUIREMENTS_CHECKLIST §9` 的合并裁决。
 9. 改动必须过测试：`node test.js`（数据层）+ `node test-ui.js`（jsdom 界面）。新功能同时补断言。
 
 ## 2. 目录与职责
@@ -73,6 +73,12 @@ summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
     - 日详情：`.day-action-title` 内是 `.la-name` + `.day-action-sets`（「4 组」紧跟动作名）；`.day-action-meta` 与肌图 `figcaption` 已删；`.day-figures` 为 flex 居中、`align-items:center` 垂直中线对齐；尺寸 390 行宽 240（肌 136×90.7 / 器械 86 或 86×104.4）、360 行宽 214、320 行宽 190，均无溢出。不要退回顶端对齐/整宽铺满。
     - `calView` 默认 `{view:"week", date:null}`；`#sumDone` 回记录页也用周视图并定位保存日期所在周（当年本周则 date=null）；年/月仍可显式切换。
     - 复盘 `#manageReviewGoals` 现在是 `h2.review-goal-heading` 里无文字 `.review-goal-manage`（`ICONS.wrench`，44px）；颜色靠 `.review-body .review-goal-manage { color: var(--accent) }` 压过 `.review-body button { color: inherit }`，删这行图标会变黑。
+
+### v5.6.0 维护要点
+
+- `mergeDayEntries` 只在完成组副本上用 `DAY_SET_SOURCE` 挂载器械和原单位。按日历史和复制共用 `dayEntrySetGroups`，保留 A → B → A 的顺序。原始存档的额外字段不得参与此计算。
+- `exerciseVolumeGroups` 按负重、分机片次、自重次数分别生成趋势。PR 继续从原场次重算。器械图、缺图序号和合计说明在 `screens.js` 的动作详情渲染函数里。
+- 训练组行使用原生按钮，`attachDragSort` 的训练页配置允许从该按钮开始长按。输入失焦时更新现有单元格，避免替换紧接着要接收点击的节点。底栏短线依赖 `aria-current`。取舍与复核流程见 [UI 研究](docs/v5.6/UI研究与取舍.md)。
 
 ## 4. 检查更新（v4.8.0 起）
 
@@ -137,7 +143,7 @@ curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/rel
 
 ## 7. 测试约定
 
-- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.5.0）：**数据层 256 项 + 界面 320 项**。
+- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.6.0）为 **数据层 268 项 + 界面 334 项**。
 - 界面测试是**同步**执行：测同步路径的功能（如检查更新的原生桥分支）用 `window.AndroidBridge = {...}` stub + 直接 `.click()`；异步路径（`fetch`）在测试末尾只断言请求已发出，完整异步流程用临时探针验证后删除。
 - 新增界面测试如果会往 `state.logs` 里塞记录，**测完要清理**再继续后面的断言（后面的用例按记录条数写死了）。
 - `window.AndroidBridge = undefined` 可以模拟「网页预览 / 没有原生桥」。
