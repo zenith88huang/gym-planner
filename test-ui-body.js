@@ -28,6 +28,8 @@ const TODAY = fmtDateFull(Date.now());
 // 1. 首页是记录页
 ok(!!cur("#recList"), "首页应为训练记录");
 ok(cur(".tab-item.on").dataset.tab === "records", "默认标签应为记录");
+ok(curAll(".tab-item").map(item => item.dataset.tab).join(",") === "records,review,training,plan,settings" &&
+  curAll('.tab-item[aria-current="page"]').length === 1, "五栏应保留顺序并唯一标记当前页");
 ok(/还没有训练记录/.test(currentScreen().textContent), "空状态缺失");
 
 // 2. 切到计划页
@@ -117,13 +119,29 @@ ok(!!cur("#sClock") && /^\d{1,2}:\d{2}$/.test(cur("#sClock").textContent), "训�
 // 11. 次数用 5–15 预设，填完自动记录（不需要点完成）
 curAll(".set-row")[0].click();
 ok(!!cur(".set-edit"), "点行未展开编辑区");
+ok(cur('button.set-row[aria-expanded="true"]') === cur(".set-row") &&
+  cur(".set-row .sr-rir").textContent === "—", "组行应可键盘操作，未填 RIR 独立显示");
 ok(curAll(".rep-chip").length === 11, "次数预设应为 5–15 共 11 个: " + curAll(".rep-chip").length);
 ok(curAll(".rep-chip")[0].dataset.rep === "5", "预设应从 5 开始");
 curAll(".rep-chip").find(c => c.dataset.rep === "12").click();
 ok(state.draft.entries[0].sets[0].reps === 12, "点预设未写入次数");
 ok(state.draft.entries[0].sets[0].done === true, "只记了次数就应算记下（自重动作重量为 0）");
 ok(curAll(".set-row")[0].classList.contains("done"), "行上未出现完成标记");
+const firstRirTarget = cur('.rir-chip[data-r="0"]');
+const nextSetTarget = curAll(".set-row")[1];
 change(cur("#stWt"), "40");
+ok(firstRirTarget === cur('.rir-chip[data-r="0"]') && nextSetTarget === curAll(".set-row")[1],
+  "重量失焦时保留准备点按的 RIR 和下一组节点");
+ok(cur(".set-row .sr-weight").textContent === "40" && cur(".set-row .sr-reps").textContent === "12",
+  "改重量应原位同步组表");
+change(cur("#stReps"), "19");
+ok(cur(".rep-chip.on").dataset.rep === "19" && cur(".sr-reps").textContent === "19" &&
+  firstRirTarget === cur('.rir-chip[data-r="0"]'), "自定义次数应同步选中值且保留 RIR 按钮");
+change(cur("#stReps"), "12");
+ok(!cur(".rep-custom") && cur('.rep-chip.on').dataset.rep === "12", "返回预设次数后应清掉临时选项");
+firstRirTarget.click();
+ok(cur(".sr-rir").textContent === "0" && cur(".set-row").getAttribute("aria-label").includes("RIR 0"),
+  "RIR 为零时，表格和无障碍名称都应保留零");
 ok(state.draft.entries[0].sets[0].weight === 40, "改重量失败");
 ok(state.draft.entries[0].sets[0].done === true, "填了重量后仍应保持完成");
 

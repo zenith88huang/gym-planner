@@ -235,7 +235,7 @@ function attachDragSort(container, opts) {
     const t = e.touches[0];
     const item = e.target.closest(o().itemSelector);
     if (!item || !container.contains(item)) return;
-    if (e.target.closest("button, input, .no-drag")) return;
+    if (e.target.closest(o().ignoreSelector || "button, input, .no-drag")) return;
     const sy = t.clientY;
     pending = {
       item, sy,
@@ -268,7 +268,7 @@ function attachDragSort(container, opts) {
     if (e.button !== 0 || Date.now() - lastTouchAt < 800) return;
     const item = e.target.closest(o().itemSelector);
     if (!item || !container.contains(item)) return;
-    if (e.target.closest("button, input, .no-drag")) return;
+    if (e.target.closest(o().ignoreSelector || "button, input, .no-drag")) return;
     const sy = e.clientY;
     pending = {
       item, sy,

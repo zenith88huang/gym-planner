@@ -1078,11 +1078,6 @@ body::before {
 }
 
 .screen { background: var(--bg); }
-.screen.tab-enter { animation: tab-appear 180ms var(--ease-out) both; }
-@keyframes tab-appear {
-  from { opacity: .68; transform: translateY(5px); }
-  to { opacity: 1; transform: none; }
-}
 .cal-body.cal-swap { animation: calSwap 180ms var(--ease-out) both; }
 @keyframes calSwap { from { opacity: .35; } to { opacity: 1; } }
 .cal-body.cal-swap-next { animation: calSwapNext 200ms var(--ease-out) both; }
@@ -1701,17 +1696,20 @@ body::before {
 .journal-screen .cal-today[hidden] { display: inline-block; visibility: hidden; pointer-events: none; }
 
 /* v5.3：底栏中央「开始训练」= 只包住杠铃的 50×33 实心主题色圆角色块（图标反白），
-   四字标签独立、五栏同基线；选中训练时标签加下划线，避免与常驻主操作混淆。
+   四字标签独立、五栏同基线；当前页用短线标记。
    采用 Codex B 的最终方案（design/tab-center/center.css）。 */
 .tabbar { background: var(--bg); }
-.tabbar .tab-item { min-height: 56px; padding: 2px 0; gap: 2px; font-size: clamp(12px, .76rem, 14px); white-space: nowrap; }
+.tabbar .tab-item { position: relative; min-height: 56px; padding: 2px 0; gap: 2px; font-size: clamp(12px, .76rem, 14px); white-space: nowrap; }
+.tabbar .tab-item[aria-current="page"]::before {
+  content: ""; position: absolute; top: 0; inset-inline: 0; margin-inline: auto;
+  width: 26px; height: 3px; background: var(--accent); border-radius: 2px;
+}
 .tabbar .tab-item:not([data-tab="training"]) svg { margin-block: 5px; }
 .tabbar .tab-item[data-tab="training"] svg {
   box-sizing: border-box; width: 50px; height: 33px; padding: 2px 9px;
   background: var(--accent); color: var(--on-accent); border-radius: 12px; stroke-width: 2.05px;
 }
 .tabbar [data-tab="training"] span { color: var(--accent); font-weight: 700; }
-.tabbar [data-tab="training"].on span { text-decoration: underline; text-underline-offset: 3px; }
 .tabbar .tab-item[data-tab="training"] { margin: 0; border-radius: 0; background: none; box-shadow: none; color: var(--accent); }
 
 /* v5.3：日详情——左肌图/右器械等宽占位（实画面积器械不小于肌肉）；有器械时去掉方框。 */
@@ -1752,11 +1750,59 @@ body::before {
 .journal-brand svg { width: 18px; height: 18px; color: var(--accent); }
 .sum-icon, .sum-icon svg { width: 56px; height: 56px; background: none; border: 0; color: var(--accent); margin: 0 auto; border-radius: 0; }
 
-/* v5.3 动效：一级 tab 进入只动正文、不动底栏（Codex B anim/enter.css，165ms）。 */
+/* 一级导航只淡入正文，页边索引和内容都留在各自的位置。 */
 @media (prefers-reduced-motion: no-preference) {
   .screen.tab-enter { animation: none; }
-  .screen.tab-enter > :not(.tabbar) { animation: atlasLeaf 165ms cubic-bezier(.2, .7, .2, 1) both; }
-  @keyframes atlasLeaf { from { opacity: .55; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  .screen.tab-enter > :not(.tabbar) { animation: atlasLeaf 140ms ease-out both; }
+  @keyframes atlasLeaf { from { opacity: .76; } to { opacity: 1; } }
+}
+
+.training-screen .topbar .icon-btn { width: 48px; height: 48px; }
+.training-screen .set-columns, .training-screen .set-row {
+  display: grid; grid-template-columns: 24px minmax(0, 1.3fr) repeat(2, minmax(0, 1fr)) 30px;
+  align-items: center; gap: 6px; padding-inline: 8px;
+  text-align: end; font-variant-numeric: tabular-nums;
+}
+.training-screen .set-columns {
+  min-height: 24px; border-bottom: 1px solid var(--glass-border);
+  color: var(--text-dim); font-size: .75rem;
+}
+.training-screen .set-columns > :first-child { text-align: center; }
+.training-screen .set-row {
+  width: 100%; min-height: 48px; border: 0; color: var(--text); font: inherit;
+  background: transparent;
+}
+.training-screen .set-row:active, .training-screen .set-row.open { background: var(--accent-soft); }
+.training-screen .set-row .sr-no { margin-inline: auto; }
+.training-screen .set-row .sr-main { overflow-wrap: anywhere; }
+.training-screen .set-row:not(.done) .sr-state { color: var(--text-dim); }
+.training-screen .rep-chips, .training-screen .rir-chips { gap: 4px; }
+.training-screen .rir-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.training-screen .rep-chip, .training-screen .rir-chip {
+  height: auto; min-height: 48px; min-width: 0; padding: 2px; overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .training-screen .rep-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.training-screen .sc-add, .training-screen .set-edit .num-input { min-height: 48px; }
+.training-screen .set-edit .se-del { color: var(--danger); }
+.training-screen .training-pool summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none;
+}
+.training-screen .training-pool summary::-webkit-details-marker { display: none; }
+.training-screen .pool-label, .training-screen .pool-summary-end { display: flex; align-items: center; gap: 6px; }
+.training-screen .pool-summary-end { color: var(--text-dim); font-size: .8rem; font-weight: 400; }
+.training-screen .training-pool summary svg { width: 17px; height: 17px; }
+.training-screen .pool-summary-end svg { transform: rotate(-90deg); }
+.training-screen .training-pool[open] .pool-summary-end svg { transform: rotate(90deg); }
+.tabbar .tab-item:focus-visible, .training-screen :is(button, summary):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabbar .tab-item, .training-screen :is(.sp-fill, .set-row, .sc-add, .sess-undo, .icon-btn, .pool-row) {
+    animation: none; transition: none;
+  }
+  .training-screen .icon-btn:active, .training-screen .sess-undo-btn:active { transform: none; }
 }
 
 /* ============================================================

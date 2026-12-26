@@ -714,7 +714,7 @@ function renderSession(root) {
   sessSetUndo = null;
   if (sessUndoTimer) { clearTimeout(sessUndoTimer); sessUndoTimer = null; }
   const d = state.draft;
-  const scr = el('<div class="screen"></div>');
+  const scr = el('<div class="screen training-screen"></div>');
   scr.innerHTML =
     '<div class="topbar">' +
       '<div class="sess-top-actions">' +
@@ -722,7 +722,7 @@ function renderSession(root) {
         '<button class="icon-btn sess-discard" id="sDiscard" title="放弃本次训练" aria-label="放弃本次训练">' + ICONS.trash + '</button>' +
       '</div>' +
       '<div class="title">' + fmtDateShort(d.date) + '<div class="subtitle">' + esc(d.parts.join(" + ")) + '</div></div>' +
-      '<button class="icon-btn accent" id="sFinish" title="结束训练">' + ICONS.check + '</button>' +
+      '<button class="icon-btn accent" id="sFinish" title="结束训练" aria-label="结束训练">' + ICONS.check + '</button>' +
     '</div>' +
     '<div class="sess-head">' +
       (d.backfill ? '<label class="backfill-duration">补录时长 <input type="number" inputmode="numeric" id="sDuration" min="1" max="300"' +
@@ -734,7 +734,10 @@ function renderSession(root) {
       '<div class="sp-sum" id="sSum"></div>' +
     '</div>' +
     '<div class="card-list" id="sessList"></div>' +
-    '<details class="training-pool" id="trainingPool"><summary>加动作</summary><div id="poolList"></div></details>';
+    '<details class="training-pool" id="trainingPool"><summary>' +
+      '<span class="pool-label">' + ICONS.plus + '加动作</span>' +
+      '<span class="pool-summary-end"><span id="poolCount"></span>' + ICONS.chevR + '</span>' +
+    '</summary><div id="poolList"></div></details>';
   scr.querySelector("#trainingPool").open = d.activeIds.length === 0;
 
   // 首次加入动作时开始计时。补录时长使用用户填写的值。
@@ -826,6 +829,22 @@ function autoMarkSet(set) {
   return set.done;
 }
 
+function sessionSetCells(set) {
+  return [
+    ["sr-no", set.setNo],
+    ["sr-main sr-weight", fmtWeight(setWeight(set))],
+    ["sr-main sr-reps", setTotalReps(set)],
+    ["sr-main sr-rir", set.rir ?? "—"],
+    ["sr-state", setDone(set) ? "✓" : setReps(set) > 0 ? "底稿" : ""]
+  ];
+}
+
+function sessionSetLabel(set, unit) {
+  return '第 ' + set.setNo + ' 组，' + fmtWeight(setWeight(set)) + ' ' + unit + '，' + setTotalReps(set) + ' 次' +
+    (set.rir == null ? '' : '，RIR ' + set.rir) +
+    (setDone(set) ? '，已记录' : setReps(set) > 0 ? '，底稿，点击确认' : '，待填');
+}
+
 function renderSessionBody(scr) {
   const draft = state.draft;
   if (!draft) return;
@@ -874,29 +893,27 @@ function renderSessionBody(scr) {
         (entry.equipmentId && options.length ? '<div class="equipment-history-hint">' + (prev
           ? (historyRef.sameMachine ? '上次同机 · ' : '上次动作参考 · ') + prevDone.map(set => fmtWeight(setWeight(set)) + ' ' + unit + ' × ' + setTotalReps(set)).join(' / ')
           : '暂无同机同单位记录') + '</div>' : '') +
-        '<div class="set-rows">';
+        '<div class="set-rows"><div class="set-columns" aria-hidden="true">' +
+          '<span>组</span><span>重量</span><span>次数</span><span>RIR</span><span></span></div>';
     entry.sets.forEach((set, si) => {
       const done = setDone(set);
-      const cls = done ? "done" : "";
       const open = sessOpen && sessOpen.e === ei && sessOpen.s === si;
-      html += '<div class="set-row ' + cls + (open ? " open" : "") + '" data-e="' + ei + '" data-s="' + si + '">' +
-        '<div class="sr-no">' + set.setNo + '</div>' +
-        '<div class="sr-main">' + setTotalReps(set) + ' 次 · ' + fmtWeight(setWeight(set)) + ' ' + unit +
-          (set.rir !== null && set.rir !== undefined ? ' <span class="rir-tag">RIR ' + set.rir + '</span>' : '') + '</div>' +
-      '<div class="sr-state">' + (done ? "✓" : setReps(set) > 0 ? "底稿" : "") + '</div>' +
-      '</div>';
+      const cells = sessionSetCells(set).map(([className, value]) => '<span class="' + className + '">' + esc(value) + '</span>').join("");
+      html += '<button type="button" class="set-row' + (done ? ' done' : '') + (open ? ' open' : '') +
+        '" data-e="' + ei + '" data-s="' + si + '" aria-expanded="' + !!open +
+        '" aria-label="' + esc(sessionSetLabel(set, unit)) + '">' + cells + '</button>';
       if (open) {
         const prevSet = prevDone[si] || null;
         const hint = (prevSet && setDone(prevSet)) ? (historyRef.sameMachine ? "上次同机 " : "上次参考 ") + setTotalReps(prevSet) + " 次" : "";
         const cur = setTotalReps(set);
 
         let repHtml = "";
-        if (cur > 0 && REP_CHIPS.indexOf(cur) < 0) {
-          repHtml += '<button class="rep-chip on" data-rep="' + cur + '">' + cur + '</button>';
-        }
         REP_CHIPS.forEach(n => {
           repHtml += '<button class="rep-chip' + (cur === n ? " on" : "") + '" data-rep="' + n + '">' + n + '</button>';
         });
+        if (cur > 0 && !REP_CHIPS.includes(cur)) {
+          repHtml += '<button class="rep-chip rep-custom on" data-rep="' + cur + '">' + cur + '</button>';
+        }
 
         let rirHtml = '<button class="rir-chip' + (set.rir === null || set.rir === undefined ? " on" : "") + '" data-r="">不记</button>';
         RIR_VALUES.forEach(r => {
@@ -911,10 +928,10 @@ function renderSessionBody(scr) {
           '<div class="rep-chips" id="stRepsChips">' + repHtml + '</div>' +
           '<label class="se-row set-editor-number"><span class="se-lbl">自定义次数</span>' +
             '<input class="num-input se-input" id="stReps" type="number" inputmode="numeric" min="0" step="1" value="' + cur + '"></label>' +
-          '<div class="se-row"><span class="se-lbl">重量</span>' +
+          '<label class="se-row"><span class="se-lbl">重量</span>' +
             '<input class="num-input se-input" id="stWt" type="number" inputmode="decimal" step="' + step + '" min="0" value="' + fmtWeight(setWeight(set)) + '">' +
             '<span class="se-unit">' + unit + '</span>' +
-          '</div>' +
+          '</label>' +
           '<div class="se-row se-rir"><span class="se-lbl">RIR</span>' +
             '<div class="rir-chips" id="stRir">' + rirHtml + '</div>' +
           '</div>' +
@@ -936,6 +953,7 @@ function renderSessionBody(scr) {
   const poolList = pool.querySelector("#poolList");
   const poolTop = poolList.scrollTop;
   pool.hidden = !poolItems.length;
+  pool.querySelector("#poolCount").textContent = poolItems.length + ' 个候选';
   poolList.innerHTML = poolItems.map(({ entry }) =>
     '<button type="button" class="pool-row" data-id="' + esc(entry.id) + '">' +
       '<span class="pool-name">' + esc(entry.name) + '</span>' +
@@ -989,27 +1007,26 @@ function renderSessionBody(scr) {
           sessOpen = { e: draft.entries.length - 1, s: 0 };
           if (!saveDraft()) return;
           renderSessionBody(scr);
-          list.querySelector(".set-edit")?.scrollIntoView?.({ block: "nearest" });
+          list.querySelector(".rep-chips")?.scrollIntoView?.({ block: "nearest" });
         }
       });
     });
   });
 
-  const all = activeItems.reduce((n, it) => n + it.entry.sets.length, 0);
-  const doneN = activeItems.reduce((n, it) => n + it.entry.sets.filter(setDone).length, 0);
-  scr.querySelector("#sProgText").textContent = activeItems.length
-    ? "已记录 " + doneN + " / " + all + " 组"
-    : "";
-  scr.querySelector("#sProgBar").style.width = (all ? Math.round(doneN / all * 100) : 0) + "%";
-  const sumEl = scr.querySelector("#sSum");
-  if (sumEl) {
+  function paintProgress() {
+    const all = activeItems.reduce((n, it) => n + it.entry.sets.length, 0);
+    const doneN = activeItems.reduce((n, it) => n + it.entry.sets.filter(setDone).length, 0);
+    scr.querySelector("#sProgText").textContent = activeItems.length ? "已记录 " + doneN + " / " + all + " 组" : "";
+    scr.querySelector("#sProgBar").style.width = (all ? Math.round(doneN / all * 100) : 0) + "%";
+    const sumEl = scr.querySelector("#sSum");
     const sumTxt = draftSummaryText(draft);
     sumEl.textContent = sumTxt;
     sumEl.style.display = sumTxt ? "" : "none";
   }
+  paintProgress();
 
   list.querySelectorAll(".set-row").forEach(row => {
-    row.addEventListener("click", () => {
+    row.addEventListener("click", event => {
       haptic("tap");
       const e = parseInt(row.dataset.e, 10), s = parseInt(row.dataset.s, 10);
       const alreadyOpen = sessOpen && sessOpen.e === e && sessOpen.s === s;
@@ -1018,6 +1035,8 @@ function renderSessionBody(scr) {
       if (confirmed && !saveDraft()) return;
       sessOpen = alreadyOpen && !confirmed ? null : { e, s };
       renderSessionBody(scr);
+      if (event.detail === 0) list.querySelector('.set-row[data-e="' + e + '"][data-s="' + s + '"]')?.focus({ preventScroll: true });
+      if (sessOpen) list.querySelector(".rep-chips")?.scrollIntoView?.({ block: "nearest" });
     });
   });
 
@@ -1034,6 +1053,7 @@ function renderSessionBody(scr) {
       sessOpen = { e: ei, s: entry.sets.length - 1 };
       if (!saveDraft()) return;
       renderSessionBody(scr);
+      list.querySelector(".rep-chips")?.scrollIntoView?.({ block: "nearest" });
     });
   });
 
@@ -1072,23 +1092,56 @@ function renderSessionBody(scr) {
     const ei = parseInt(editEl.dataset.e, 10), si = parseInt(editEl.dataset.s, 10);
     const entry = draft.entries[ei];
     const set = entry.sets[si];
+    const row = editEl.previousElementSibling;
+    const unit = unitLabel(entry.unit);
+    const repaintEditedSet = () => {
+      sessionSetCells(set).forEach(([, value], index) => { row.children[index].textContent = value; });
+      row.classList.toggle("done", setDone(set));
+      row.setAttribute("aria-label", sessionSetLabel(set, unit));
+      const showUndo = setDone(set);
+      const undo = editEl.querySelector("#stUndo");
+      if (showUndo && !undo) {
+        const button = el('<button type="button" class="mini-btn" id="stUndo">撤销完成</button>');
+        editEl.querySelector(".se-actions").prepend(button);
+        button.addEventListener("click", undoCompletion);
+      } else if (!showUndo && undo) {
+        undo.remove();
+      }
+      paintProgress();
+    };
 
     // 点一下次数就记下，不再需要「完成」
-    editEl.querySelectorAll(".rep-chip").forEach(chip => {
-      chip.addEventListener("click", ev => {
-        ev.stopPropagation();
-        haptic("select");
-        set.reps = parseInt(chip.dataset.rep, 10);
-        autoMarkSet(set);
-        if (!saveDraft()) return;
-        renderSessionBody(scr);
-      });
+    const repChips = editEl.querySelector("#stRepsChips");
+    repChips.addEventListener("click", ev => {
+      const chip = ev.target.closest(".rep-chip");
+      if (!chip) return;
+      ev.stopPropagation();
+      haptic("select");
+      set.reps = parseInt(chip.dataset.rep, 10);
+      autoMarkSet(set);
+      if (!saveDraft()) return;
+      renderSessionBody(scr);
+      if (ev.detail === 0) list.querySelector('.rep-chip[data-rep="' + set.reps + '"]')?.focus({ preventScroll: true });
     });
     editEl.querySelector("#stReps").addEventListener("change", event => {
       set.reps = Math.max(0, Math.trunc(Number(event.target.value) || 0));
       autoMarkSet(set);
       if (!saveDraft()) return;
-      renderSessionBody(scr);
+      const reps = setTotalReps(set);
+      event.target.value = reps;
+      let customChip = repChips.querySelector(".rep-custom");
+      if (reps > 0 && !REP_CHIPS.includes(reps)) {
+        if (!customChip) {
+          customChip = el('<button type="button" class="rep-chip rep-custom"></button>');
+          repChips.append(customChip);
+        }
+        customChip.textContent = reps;
+        customChip.dataset.rep = reps;
+      } else {
+        customChip?.remove();
+      }
+      repChips.querySelectorAll(".rep-chip").forEach(chip => chip.classList.toggle("on", Number(chip.dataset.rep) === reps));
+      repaintEditedSet();
     });
 
     // 重量边输边存：点下一组时数据已经在了
@@ -1099,10 +1152,12 @@ function renderSessionBody(scr) {
     };
     wtInp.addEventListener("input", readWt);
     wtInp.addEventListener("change", ev => {
-      if (readWt(ev)) renderSessionBody(scr);
+      if (!readWt(ev)) return;
+      ev.target.value = fmtWeight(setWeight(set));
+      repaintEditedSet();
     });
 
-    editEl.querySelector("#stUndo")?.addEventListener("click", () => {
+    function undoCompletion() {
       // 撤销完成要回到参考底稿，而不是把本轮改过的 RIR/重量/次数留成下一轮底稿。
       const prev = referenceHistoryFor(entry, draft.date, entry.equipmentId || null).entry;
       const prevSet = prev ? (prev.sets || []).filter(setDone)[si] : null;
@@ -1116,7 +1171,8 @@ function renderSessionBody(scr) {
       sessOpen = null;
       if (!saveDraft()) return;
       renderSessionBody(scr);
-    });
+    }
+    editEl.querySelector("#stUndo")?.addEventListener("click", undoCompletion);
 
     editEl.querySelectorAll(".rir-chip").forEach(chip => {
       chip.addEventListener("click", ev => {
@@ -1207,10 +1263,14 @@ function renderSessionBody(scr) {
   attachDragSort(list, {
     itemSelector: ".sess-wrap",
     enabled: true,
+    ignoreSelector: "button:not(.set-row), input, .no-drag",
     onBeforeDrag: () => {
       sessOpen = null;
       list.querySelectorAll(".set-edit").forEach(n => n.remove());
-      list.querySelectorAll(".set-row.open").forEach(r => r.classList.remove("open"));
+      list.querySelectorAll(".set-row.open").forEach(row => {
+        row.classList.remove("open");
+        row.setAttribute("aria-expanded", "false");
+      });
     },
     onReorder: ids => {
       if (reorderActiveEntries(draft, ids) && saveDraft()) renderSessionBody(scr);
