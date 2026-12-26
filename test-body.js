@@ -560,7 +560,7 @@ ok(raw.version === 4, "持久化版本错误");
 
 // 23. 应用更新：版本比较 / release 解析 / 当前版本读取
 {
-ok(APP_VERSION === "5.5.0" && APP_VERSION_CODE === 31, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+ok(APP_VERSION === "5.6.0" && APP_VERSION_CODE === 32, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
   ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
   ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
   ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");
@@ -782,6 +782,7 @@ ok(APP_VERSION === "5.5.0" && APP_VERSION_CODE === 31, "版本常量不符: " + 
     id, date: "2026-12-20", startAt: 1, openedAt, durationMin: 10, parts: [ex.part], entries
   });
   const old = log("early", 10, [entry("legacy", "kg", null, [[7, 8, 0]])]);
+  old.entries[0].sets[0].source = { equipmentId: "untrusted", unit: "片" };
   const first = log("first", 20, [entry("machine-first", "kg", machine.id, [[10, 5, null]])]);
   const other = log("other", 30, [entry("different-machine", "lbs", "d17-alt", [[30, 6, null]])]);
   const next = log("next", 40, [
@@ -790,6 +791,8 @@ ok(APP_VERSION === "5.5.0" && APP_VERSION_CODE === 31, "版本常量不符: " + 
     entry("different-plates", "片", "d17-alt", [[3, 8, null]])
   ]);
   state = readBackup(JSON.stringify({ version: 4, exercises: [ex], logs: [next, other, old, first] }));
+  ok(entryVolumeKg(state.logs[2].entries[0]) === 56 && entryPlateVolume(state.logs[2].entries[0]) === 0,
+    "D-17 备份里同名的来源属性不能覆盖普通场次的单位");
   recalcPRs();
   const before = JSON.stringify(state);
   const merged = mergeDayEntries(state.logs);
@@ -799,8 +802,8 @@ ok(APP_VERSION === "5.5.0" && APP_VERSION_CODE === 31, "版本常量不符: " + 
   ok(groups.map(g => [g.equipmentId, g.unit, g.sets.length].join(":")).join("|") ===
     ":kg:1|" + machine.id + ":kg:1|d17-alt:lbs:1|" + machine.id + ":片:1|" + machine.id + ":kg:3|d17-alt:片:1",
     "D-17 同日相邻来源按 openedAt 排序，换机返回和同机异单位不得串组");
-  ok(merged[0].sets[0].source.equipmentId === null && merged[0].sets[0].rir === 0 &&
-    merged[0].sets[6].source.equipmentId === machine.id && merged[0].sets[6].rir === 2,
+  ok(merged[0].sets[0][DAY_SET_SOURCE].equipmentId === null && merged[0].sets[0].rir === 0 &&
+    merged[0].sets[6][DAY_SET_SOURCE].equipmentId === machine.id && merged[0].sets[6].rir === 2,
     "D-17 完成组逐组携带原器械，RIR 的 0 和具体数值完整保留");
   const kg = 56 + 50 + 30 * 6 * LB_TO_KG + 192;
   const display = entryVolumeDisplay(merged[0]);
@@ -818,6 +821,8 @@ ok(APP_VERSION === "5.5.0" && APP_VERSION_CODE === 31, "版本常量不符: " + 
   const byBasis = volume.map(({ kind, equipmentId, best, series }) => [kind, equipmentId, best.value, series.length].join(":"));
   ok(byBasis.includes("weight::192:4") && byBasis.includes("plates:" + machine.id + ":20:1") &&
     byBasis.includes("plates:d17-alt:24:1"), "D-17 历史最大及趋势仅对可比的容量组排序");
+  const max = exerciseMaxVolume(ex.id, ex.name);
+  ok(max.entry.id === "return" && max.logId === "next", "D-17 最大容量旧接口保留获胜条目和场次 ID");
   ok(JSON.stringify(state) === before && !("equipmentId" in state.logs[2].entries[0]),
     "D-17 历史与复制只派生数据，原始组和未标旧档序列化保持一致");
   state.logs.push({ ...log("different-day", 100, [entry("bodyweight", "kg", null, [[0, 100, null]])]), date: "2026-12-21" });

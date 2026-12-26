@@ -1046,6 +1046,8 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   });
   state = normalizeState({ exercises: [exercise], logs: [
     log("d17-last", 40, machine.id, "lbs", 20, 10, 0),
+    log("d17-return", 37, "d17-no-art", "片", 2, 8, 0),
+    log("d17-second", 35, "d17-second-no-art", "片", 2, 10, null),
     log("d17-no-art", 30, "d17-no-art", "片", 3, 9, 1),
     log("d17-known", 20, machine.id, "kg", 10, 8, null),
     log("d17-legacy", 10, undefined, "kg", 8, 12, 2)
@@ -1053,24 +1055,31 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   navigate("exDetail", { id: exercise.id }, { replace: true, resetStack: true });
   const days = curAll(".hist-card .hist-day");
   const sources = curAll(".hist-card .hist-source");
-  ok(days.length === 1 && days[0].querySelector(".la-vol").textContent === "267 kg + 27 片次" && sources.length === 4,
-    "D-17 动作历史一天一块，混合容量分列并显示四段来源");
-  ok(sources.map(source => source.dataset.equipmentId).join(",") === "," + machine.id + ",d17-no-art," + machine.id &&
+  ok(days.length === 1 && days[0].querySelector(".la-vol").textContent === "267 kg + 63 片次（片次合计）" && sources.length === 6,
+    "D-17 动作历史一天一块，混合容量及跨机片次合计分列，显示六段来源");
+  ok(sources.map(source => source.dataset.equipmentId).join(",") === "," + machine.id + ",d17-no-art,d17-second-no-art,d17-no-art," + machine.id &&
     sources[0].querySelector(".hist-count").textContent === "未记录" &&
     !!sources[1].querySelector("svg.equipment-art") && !!sources[2].querySelector(".equipment-empty-frame") &&
     !days[0].textContent.includes(machine.name) && !days[0].textContent.includes("d17-no-art"),
     "D-17 器械按真实顺序纯图或空框显示，未标器械单独显示状态");
-  ok(sources.map(source => source.querySelector(".la-u").textContent).join(",") === "kg,kg,片,lbs" &&
-    sources.map(source => source.querySelector(".la-no th:last-child").textContent).join(",") === "1,2,3,4" &&
-    sources[3].querySelector(".la-rir td").textContent === "0",
+  ok(sources.map(source => source.querySelector(".la-u").textContent).join(",") === "kg,kg,片,片,片,lbs" &&
+    sources.map(source => source.querySelector(".la-no th:last-child").textContent).join(",") === "1,2,3,4,5,6" &&
+    sources[5].querySelector(".la-rir td").textContent === "0",
     "D-17 每段显示自己的单位、当天连续组号与 RIR 0");
   ok(curAll(".equipment-history .hist-day").length === 2 &&
     curAll(".equipment-history .la-u").map(unit => unit.textContent).join(",") === "lbs,kg",
     "D-17 同机历史只包括两次该机器的记录，分别显示原始单位");
-  ok(curAll(".hist-volume-group").length === 2 &&
+  ok(curAll(".hist-volume-group").length === 3 &&
     !!cur('.hist-volume-group[data-volume-kind="weight"] .vol-chart') &&
-    cur('.hist-volume-group[data-volume-kind="plates"] .sd-value').textContent === "27 片次",
+    cur('.hist-volume-group[data-equipment-id="d17-no-art"] .sd-value').textContent === "27 片次",
     "D-17 kg 与 lbs 合并比较重量容量，片次有独立容量组");
+  const sourceLabels = [2, 3, 4].map(i => sources[i].querySelector('[role="img"]').getAttribute("aria-label"));
+  ok(curAll(".hist-card .hist-source-number").map(number => number.textContent).join(",") === "1,2,1" &&
+    sourceLabels[0] === sourceLabels[2] && sourceLabels[0] !== sourceLabels[1] &&
+    curAll(".hist-card .equipment-empty-frame").every(frame => !frame.textContent) &&
+    cur('.hist-volume-group[data-equipment-id="d17-no-art"] .hist-source-number').textContent === "1" &&
+    cur('.hist-volume-group[data-equipment-id="d17-second-no-art"] .hist-source-number').textContent === "2",
+    "D-17 多台无图器械由空框旁序号区分，重复出现与片次趋势沿用同一序号");
 
   calView = { view: "week", date: null };
   journalDate = null;

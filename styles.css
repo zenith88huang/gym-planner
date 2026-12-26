@@ -1380,6 +1380,8 @@ body::before {
 }
 .hist-source > .equipment-history-name .equipment-art { width: 34px; height: 40px; }
 .hist-source > .hist-count { padding-block: 5px; color: var(--text-dim); }
+.hist-card .la-vol { flex: 0 1 auto; text-align: end; overflow-wrap: anywhere; }
+.hist-card .hist-date { flex-shrink: 0; }
 .hist-day + .hist-day { border-top: 1px dashed rgba(255,255,255,.07); }
 .hist-date { font-size: 12px; color: var(--text-dim); font-weight: 600; }
 

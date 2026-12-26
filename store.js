@@ -414,8 +414,9 @@ function setVolumeRaw(entry, set) {
   return setTotalReps(set) * setWeight(set);
 }
 // 单组容量折算 kg；「片」无法折算，返回 0（单独走 entryPlateVolume）
+const DAY_SET_SOURCE = Symbol("daySetSource");
 function setVolumeKg(entry, set) {
-  const unit = (set.source || entry).unit;
+  const unit = (set[DAY_SET_SOURCE] || entry).unit;
   if (isPlateUnit(unit)) return 0;
   return toKg(setVolumeRaw(entry, set), unit);
 }
@@ -428,7 +429,7 @@ function entryVolumeKg(entry) {
   return (entry.sets || []).filter(setDone).reduce((n, set) => n + setVolumeKg(entry, set), 0);
 }
 function entryPlateVolume(entry) {
-  return (entry.sets || []).filter(set => setDone(set) && isPlateUnit((set.source || entry).unit))
+  return (entry.sets || []).filter(set => setDone(set) && isPlateUnit((set[DAY_SET_SOURCE] || entry).unit))
     .reduce((n, set) => n + setVolumeRaw(entry, set), 0);
 }
 function logVolumeKg(log) {
@@ -441,7 +442,7 @@ function logPlateVolume(log) {
 function entryVolumeDisplay(entry) {
   const kg = entryVolumeKg(entry);
   const plate = entryPlateVolume(entry);
-  const hasPlate = isPlateUnit(entry.unit) || (entry.sets || []).some(set => setDone(set) && isPlateUnit(set.source?.unit));
+  const hasPlate = isPlateUnit(entry.unit) || (entry.sets || []).some(set => setDone(set) && isPlateUnit(set[DAY_SET_SOURCE]?.unit));
   if (hasPlate) {
     const text = Math.round(plate) + " 片次";
     return kg ? { value: null, text: fmtVolume(kg) + " + " + text } : { value: plate, text };
@@ -951,7 +952,7 @@ function mergeDayEntries(dayLogs) {
       }
       // 派生快照，保留原始组和 PR 标记，且不改变场次的持久化结构。
       const merged = map.get(key);
-      done.forEach(set => merged.sets.push({ ...set, source }));
+      done.forEach(set => merged.sets.push({ ...set, [DAY_SET_SOURCE]: source }));
     });
   });
   return [...map.values()];
@@ -961,7 +962,7 @@ function mergeDayEntries(dayLogs) {
 function dayEntrySetGroups(entry) {
   const groups = [];
   entry.sets.forEach(set => {
-    const { equipmentId, unit } = set.source;
+    const { equipmentId, unit } = set[DAY_SET_SOURCE];
     let group = groups[groups.length - 1];
     if (!group || group.equipmentId !== equipmentId || group.unit !== unit) {
       group = { equipmentId, unit, sets: [] };
@@ -1042,9 +1043,13 @@ function exerciseVolumeGroups(exerciseId, name, limit = 8) {
 }
 
 // 旧调用返回单个可比组，动作详情通过 exerciseVolumeGroups 查看全部组。
+function preferredExerciseVolumeGroup(exerciseId, groups) {
+  const kind = isPlateUnit(findExercise(exerciseId)?.unit) ? "plates" : "weight";
+  return groups.find(group => group.kind === kind) || groups.find(group => group.kind !== "reps") || groups[0];
+}
+
 function exerciseMaxVolume(exerciseId, name) {
-  const groups = exerciseVolumeGroups(exerciseId, name);
-  const group = groups.find(item => item.kind !== "reps") || groups[0];
+  const group = preferredExerciseVolumeGroup(exerciseId, exerciseVolumeGroups(exerciseId, name));
   if (!group) return null;
   const isBodyweight = group.kind === "reps";
   return { ...group.best, isBodyweight, volumeKg: isBodyweight ? 0 : group.best.value,
@@ -1053,8 +1058,7 @@ function exerciseMaxVolume(exerciseId, name) {
 }
 
 function exerciseVolumeSeries(exerciseId, name, limit) {
-  const groups = exerciseVolumeGroups(exerciseId, name, limit || 8);
-  const group = groups.find(item => item.kind !== "reps") || groups[0];
+  const group = preferredExerciseVolumeGroup(exerciseId, exerciseVolumeGroups(exerciseId, name, limit || 8));
   if (!group) return [];
   const volumeUnit = group.kind === "plates" ? "片次" : "kg";
   return group.series.map(point => ({ ...point, volumeKg: point.value, volumeUnit }));

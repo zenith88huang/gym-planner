@@ -2257,7 +2257,7 @@ function volumeChartSVG(series) {
   const labels = series.map((p, i) => {
     const back = n - 1 - i;
     const t = back === 0 ? "本次" : (back === 1 ? "上次" : back + "次前");
-    return '<text x="' + X(i).toFixed(1) + '" y="' + (H - 7) + '" font-size="7.5" fill="#55617a" text-anchor="middle">' + t + '</text>';
+    return '<text x="' + X(i).toFixed(1) + '" y="' + (H - 7) + '" font-size="7.5" fill="var(--text-dim)" text-anchor="middle">' + t + '</text>';
   }).join("");
   const maxP = series[vals.indexOf(max)];
   const lastP = series[n - 1];
@@ -2279,44 +2279,54 @@ function volumeChartSVG(series) {
     '</svg>';
 }
 
-function equipmentHistoryArtHTML(equipmentId) {
+function equipmentHistoryArtHTML(equipmentId, number) {
   if (!equipmentId) return '<span class="hist-count">未记录</span>';
   const equipment = Object.values(EQUIPMENT).find(item => item.id === equipmentId);
-  return '<span class="equipment-history-name" role="img" aria-label="' + esc(equipment?.name || "已记录，暂无配图") + '">' +
-    (equipmentArtHTML(equipmentId) || '<span class="equipment-art" aria-hidden="true"><span class="equipment-empty-frame"></span></span>') + '</span>';
+  const art = equipmentArtHTML(equipmentId);
+  const label = art ? equipment?.name || "已记录" : number ? "第 " + number + " 台无图器械" : "已记录，暂无配图";
+  const placeholder = '<span class="equipment-art" aria-hidden="true"><span class="equipment-empty-frame"></span></span>';
+  const badge = number ? '<span class="hist-count hist-source-number" aria-hidden="true">' + number + '</span>' : "";
+  return '<span class="equipment-history-name" role="img" aria-label="' + esc(label) + '">' + (art || placeholder + badge) + '</span>';
 }
 
-function equipmentHistoryHTML(ex) {
+function equipmentHistoryHTML(ex, numbers) {
   return equipmentOptions(ex).map(equipment => {
     const history = equipmentHistory(ex, equipment.id);
     return '<div class="set-card glass equipment-history"><div class="sd-row"><span class="sd-label">同机历史</span>' +
-      equipmentHistoryArtHTML(equipment.id) + '</div>' + (history.length
+      equipmentHistoryArtHTML(equipment.id, numbers.get(equipment.id)) + '</div>' + (history.length
         ? history.map(({ log, entry }) => '<div class="hist-day"><div class="hist-date">' +
           fmtDateShort(logDate(log)) + '</div>' + setsTableHTML(entry.sets.filter(setDone), entry.unit) + '</div>').join("")
         : '<div class="sd-note">暂无这台器械的记录</div>') + '</div>';
   }).join("");
 }
 
-function dayEntryHistoryHTML(entry) {
+function dayEntryHistoryHTML(entry, numbers) {
   const groups = dayEntrySetGroups(entry);
   const hasEquipment = groups.some(group => group.equipmentId);
   let offset = 0;
   return groups.map(({ equipmentId, unit, sets }) => {
-    const source = hasEquipment ? equipmentHistoryArtHTML(equipmentId) : "";
+    const source = hasEquipment ? equipmentHistoryArtHTML(equipmentId, numbers.get(equipmentId)) : "";
     const table = setsTableHTML(sets, unit, offset);
     offset += sets.length;
     return '<div class="hist-source" data-equipment-id="' + esc(equipmentId || "") + '">' + source + table + '</div>';
   }).join("");
 }
 
-function exerciseVolumeHistoryHTML(groups) {
+function dayEntryVolumeText(entry) {
+  const plateMachines = new Set(dayEntrySetGroups(entry).filter(group => isPlateUnit(group.unit) && group.equipmentId)
+    .map(group => group.equipmentId));
+  const text = entryVolumeDisplay(entry).text;
+  return plateMachines.size > 1 ? text + "（片次合计）" : text;
+}
+
+function exerciseVolumeHistoryHTML(groups, numbers) {
   if (!groups.length) {
     return '<div class="set-card glass"><div class="sd-note">还没有这个动作的记录</div></div>' +
       '<div class="chart-card glass"><div class="chart-title">容量趋势</div>' + volumeChartSVG([]) + '</div>';
   }
   return groups.map(({ kind, equipmentId, best, series }) => {
     const bodyweight = kind === "reps";
-    const source = kind === "plates" ? equipmentHistoryArtHTML(equipmentId) : "";
+    const source = kind === "plates" ? equipmentHistoryArtHTML(equipmentId, numbers.get(equipmentId)) : "";
     return '<div class="hist-volume-group" data-volume-kind="' + kind + '" data-equipment-id="' + esc(equipmentId || "") + '">' +
       '<div class="set-card glass">' +
         '<div class="sd-row"><span class="sd-label">' + (bodyweight ? "最近一次（自重）" : "历史最大容量") + '</span>' +
@@ -2363,6 +2373,9 @@ function renderExDetail(root, params) {
   if (!ex) { navigate("main", null, { replace: true }); return null; }
   const volumeGroups = exerciseVolumeGroups(ex.id, ex.name);
   const histDays = exerciseHistoryDays(ex.id, ex.name);   // 新→旧，一天一块
+  const withoutArt = new Set(histDays.flatMap(day => dayEntrySetGroups(day.entry)
+    .map(group => group.equipmentId).filter(id => id && !equipmentArtHTML(id))));
+  const sourceNumbers = new Map(withoutArt.size > 1 ? [...withoutArt].map((id, i) => [id, i + 1]) : []);
   const unit = ex.unit || "kg";
 
   const scr = el('<div class="screen exdetail-screen"></div>');
@@ -2383,8 +2396,8 @@ function renderExDetail(root, params) {
         (unit === "片" ? '<div class="sd-note">按片记录时容量记作「片次」，不与 kg 相加</div>' : '') +
       '</div>' : '') +
       exMappingCardHTML(ex, !!liveExercise) +
-      exerciseVolumeHistoryHTML(volumeGroups) +
-      equipmentHistoryHTML(ex) +
+      exerciseVolumeHistoryHTML(volumeGroups, sourceNumbers) +
+      equipmentHistoryHTML(ex, sourceNumbers) +
       '<div class="set-card glass hist-card">' +
         '<div class="sd-row"><span class="sd-label">历史记录</span>' +
           '<span class="hist-count">' + histDays.length + ' 天</span></div>' +
@@ -2392,8 +2405,8 @@ function renderExDetail(root, params) {
           ? histDays.map(d =>
               '<div class="hist-day">' +
                 '<div class="la-head"><span class="hist-date">' + fmtDateShort(d.date) + '</span>' +
-                  '<span class="la-vol">' + entryVolumeDisplay(d.entry).text + '</span></div>' +
-                dayEntryHistoryHTML(d.entry) +
+                  '<span class="la-vol">' + dayEntryVolumeText(d.entry) + '</span></div>' +
+                dayEntryHistoryHTML(d.entry, sourceNumbers) +
               '</div>').join("")
           : '<div class="sd-note">还没有这个动作的记录</div>') +
       '</div>' +
