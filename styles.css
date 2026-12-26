@@ -1176,6 +1176,18 @@ body::before {
 .journal-screen .cal-day.sel .cd-n { background: var(--accent); color: var(--on-accent); }
 .journal-screen .cal-day .cd-dot { width: 5px; height: 5px; }
 .journal-screen .log-wrap { margin: 0; border-radius: 0; }
+/* 左滑后才增高。上方导出、下方删除，各有独立的 48px 触区。 */
+.journal-screen .log-wrap.swipe-revealed .journal-row { min-height: 108px; }
+.log-wrap > .log-export, .log-wrap > .ex-delete {
+  position: absolute; right: 6px; width: 54px; height: 48px; min-height: 48px;
+  top: calc(50% + 3px); border: 0; background: transparent; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; border-radius: 14px; cursor: pointer;
+}
+.log-wrap > .log-export { top: calc(50% - 51px); color: var(--accent); }
+.log-wrap > .log-export svg { width: 20px; height: 20px; }
+.log-wrap.swipe-revealed > button[aria-hidden="false"] { opacity: 1; pointer-events: auto; }
+.log-wrap.swipe-revealed > button:active { background: var(--accent-soft); }
 .journal-screen .journal-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

@@ -1,0 +1,181 @@
+/* 实底文字上方不铺玻璃。透镜局限于导航和浮层表面。 */
+:root {
+  --lens-base: var(--bg-2);
+  --lens-frost: var(--bg-2);
+  --lens-core: #075548;
+  --lens-ceiling: var(--lens-core);
+  --lens-floor: var(--lens-core);
+  --lens-type: #fffdf8;
+  --lens-rim: #fff9;
+  --lens-light: #fff;
+  --lens-glint: #fffffff0;
+  --lens-depth: #0719162b;
+}
+
+:root[data-atlas-mode="dark"] {
+  --lens-rim: #ffffff44;
+  --lens-light: #ffffff38;
+  --lens-glint: #ffffffa6;
+  --lens-depth: #010908a1;
+}
+
+@supports (background: color-mix(in srgb, white, black)) {
+  :root {
+    --lens-base: color-mix(in srgb, var(--accent) 20%, var(--bg-2));
+    --lens-frost: color-mix(in srgb, var(--bg-2) 92%, transparent);
+    --lens-ceiling: color-mix(in srgb, var(--lens-core) 91%, white);
+    --lens-floor: color-mix(in srgb, var(--lens-core) 71%, black);
+  }
+  :root[data-atlas-mode="dark"] {
+    --lens-base: color-mix(in srgb, var(--accent) 23%, var(--bg-2));
+  }
+}
+
+.tabbar.has-nav-lens {
+  position: relative;
+  isolation: isolate;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.has-nav-lens > .tab-item {
+  z-index: 1;
+  flex: 1 1 0;
+  min-height: 60px;
+  gap: 3px;
+  line-height: 1.15;
+}
+
+.has-nav-lens .tab-item:not([data-tab="training"]) svg { margin-block: 1px 2px; }
+.has-nav-lens > .tab-item[aria-current="page"]::before { display: none; }
+.has-nav-lens .tab-item:active { opacity: 1; }
+
+.nav-lens {
+  position: absolute;
+  pointer-events: none;
+  top: 7px;
+  left: calc(4px + var(--lens-rest, 0) * 20%);
+  width: calc(20% - 8px);
+  height: 54px;
+  border-radius: 19px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  background:
+    radial-gradient(ellipse 92% 65% at 53% -15%, var(--lens-light), transparent 81%),
+    linear-gradient(162deg, var(--accent-soft), transparent 58%, var(--lens-depth)),
+    var(--lens-base);
+  box-shadow: inset 0 1px 0 var(--lens-rim), inset 0 -2px 3px var(--accent-glow), 0 2px 5px var(--lens-depth);
+}
+
+.nav-lens::before,
+.nav-lens::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+}
+
+.nav-lens::before {
+  inset: 3px 4px;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 43% 37% at 14% 100%, var(--accent-glow), transparent);
+}
+
+.nav-lens::after {
+  top: -2px;
+  left: 17%;
+  width: 66%;
+  height: 9px;
+  border-radius: 100%;
+  background: radial-gradient(ellipse, var(--lens-glint), transparent 72%);
+  transform: translateX(var(--lens-glint-x, 0px)) rotate(-7deg);
+}
+
+.has-nav-ink .nav-lens {
+  border-color: var(--lens-rim);
+  background:
+    radial-gradient(ellipse 96% 49% at 56% -14%, #ffffff78, #ffffff0d 65%, transparent),
+    linear-gradient(155deg, #ffffff15, transparent 45%, #00000033),
+    linear-gradient(176deg, var(--lens-ceiling), var(--lens-core) 40%, var(--lens-floor));
+  box-shadow: inset 0 1px 0 var(--lens-rim), inset 0 -2px 3px #ffffff2c,
+    inset 0 -4px 6px #00000042, 0 3px 7px var(--lens-depth);
+}
+.has-nav-ink .nav-lens::after { opacity: .85; }
+
+.nav-lens-ink {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  padding: inherit;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  visibility: hidden;
+}
+.has-nav-ink .nav-lens-ink { visibility: visible; }
+.nav-lens-glyph {
+  pointer-events: none;
+  min-width: 0;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 0;
+  color: var(--lens-type);
+  font-size: clamp(12px, .76rem, 14px);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.nav-lens-glyph[data-current] > span, .nav-lens-glyph[data-tab="training"] > span { font-weight: 700; }
+.nav-lens-glyph[data-tab="training"] > span { color: var(--lens-type); }
+.nav-lens-glyph svg { width: 23px; height: 23px; margin-block: 1px 2px; stroke-width: 1.65px; }
+.nav-lens-glyph[data-tab="training"] svg {
+  width: 50px;
+  height: 33px;
+  margin-block: 0;
+  padding: 2px 9px;
+  background: var(--lens-type);
+  color: var(--lens-floor);
+  border-radius: 12px;
+  stroke-width: 2.05px;
+}
+
+.sheet.glass {
+  border: 1px solid var(--glass-border);
+  background: radial-gradient(ellipse 68% 61px at 30% -12px, var(--lens-light), transparent), var(--lens-frost);
+  box-shadow: inset 0 1px 0 var(--lens-rim), 0 -6px 20px var(--lens-depth);
+  -webkit-backdrop-filter: blur(10px) saturate(1.12);
+  backdrop-filter: blur(10px) saturate(1.12);
+}
+
+html[data-opacity="solid"] .sheet-mask {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-opacity="solid"] .record-share-overlay { background: var(--bg); }
+html[data-opacity="solid"] .record-share-dialog { background: var(--surface); }
+
+html[data-opacity="solid"] .sheet.glass {
+  background: var(--surface);
+  box-shadow: 0 -4px 15px var(--lens-depth);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-opacity="solid"] .nav-lens {
+  background: var(--lens-base);
+  box-shadow: none;
+  border-color: var(--accent);
+}
+html[data-opacity="solid"] .has-nav-ink .nav-lens { background: var(--lens-core); }
+
+html[data-opacity="solid"] .nav-lens::before,
+html[data-opacity="solid"] .nav-lens::after { display: none; }
+
+@media (forced-colors: active) {
+  .has-nav-lens .tab-item[aria-current="page"] { color: LinkText; text-decoration: underline; }
+  .has-nav-lens .nav-lens { background: none !important; border: 2px solid Highlight; box-shadow: none; }
+  .nav-lens-ink { display: none; }
+  .nav-lens::before, .nav-lens::after { display: none; }
+}

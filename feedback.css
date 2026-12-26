@@ -1,0 +1,154 @@
+:root {
+  --atlas-settle: cubic-bezier(.18, .78, .27, 1);
+  --atlas-release: cubic-bezier(.16, .8, .29, 1.24);
+}
+
+/* 首层切换仅移动内容，底栏定位连续。进出详情使用方向明确的回弹。 */
+.screen.tab-enter > :not(.tabbar) { animation: atlasTabIn 220ms var(--atlas-settle) backwards; }
+.screen.enter, .screen.detail-enter { animation: atlasPushIn 280ms var(--atlas-settle) backwards; }
+.screen.back-enter { animation: atlasBackIn 260ms var(--atlas-settle) backwards; }
+.screen.train-enter { animation: atlasTrainIn 280ms var(--atlas-settle) backwards; }
+
+@keyframes atlasTabIn {
+  from { opacity: .72; transform: translateY(5px); }
+  74% { opacity: 1; transform: translateY(-1px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes atlasPushIn {
+  from { opacity: .57; transform: translateX(22px); }
+  72% { opacity: 1; transform: translateX(-2px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes atlasBackIn {
+  from { opacity: .63; transform: translateX(-19px); }
+  72% { opacity: 1; transform: translateX(2px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes atlasTrainIn {
+  from { opacity: .66; transform: translateY(18px); }
+  77% { opacity: 1; transform: translateY(-2px); }
+  to { opacity: 1; transform: none; }
+}
+
+.cal-body.cal-swap { animation: atlasFeedbackPanelIn 195ms var(--atlas-settle) backwards; }
+.cal-body.cal-swap-next { animation: atlasFeedbackCalendarNext 280ms var(--atlas-settle) backwards; }
+.cal-body.cal-swap-prev { animation: atlasFeedbackCalendarPrev 280ms var(--atlas-settle) backwards; }
+.cal-day.sel { box-shadow: inset 0 0 0 1px var(--accent); }
+
+@keyframes atlasFeedbackCalendarNext {
+  from { opacity: .55; transform: translateX(19px); }
+  76% { opacity: 1; transform: translateX(-2px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes atlasFeedbackCalendarPrev {
+  from { opacity: .55; transform: translateX(-19px); }
+  76% { opacity: 1; transform: translateX(2px); }
+  to { opacity: 1; transform: none; }
+}
+
+.sheet.glass {
+  transform: translateY(43px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 190ms ease-in, opacity 180ms ease-in, visibility 0s linear 190ms;
+}
+.sheet.glass.show {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: none;
+  animation: atlasSheetIn 350ms var(--atlas-settle) backwards;
+}
+.sheet.glass[data-closing] { pointer-events: none; }
+@keyframes atlasSheetIn {
+  from { transform: translateY(47px); opacity: .63; }
+  72% { transform: translateY(-4px); opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+
+/* 反馈层形变，文字、数字及交互区域保持原大小。 */
+:is(.cal-day, .ct, .yr-cell, .lc-open, .ex-card, .review-row, .mini-btn, .ok-btn,
+    .review-switch > button, .pool-row, .rep-chip, .rir-chip, .set-row, .equipment-choice,
+    .atlas-theme-modes > button, .atlas-theme-palettes > button, .atlas-update-toggle) {
+  position: relative;
+}
+:is(.cal-day, .ct, .yr-cell, .lc-open, .ex-card, .review-row, .mini-btn, .ok-btn,
+    .review-switch > button, .pool-row, .rep-chip, .rir-chip, .set-row, .equipment-choice,
+    .atlas-theme-modes > button, .atlas-theme-palettes > button, .atlas-update-toggle)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 1px;
+  border: 1px solid var(--accent);
+  border-radius: inherit;
+  background: var(--accent-soft);
+  opacity: 0;
+  transform: none;
+  transition: opacity 190ms ease-out, transform 260ms var(--atlas-release);
+}
+:is(.cal-day, .ct, .yr-cell, .lc-open, .ex-card, .review-row, .mini-btn, .ok-btn,
+    .review-switch > button, .pool-row, .rep-chip, .rir-chip, .set-row, .equipment-choice,
+    .atlas-theme-modes > button, .atlas-theme-palettes > button, .atlas-update-toggle):active:not(:disabled)::after {
+  opacity: .49;
+  transform: scale(.975, .91);
+  transition-duration: 65ms;
+}
+:is(.lc-open, .review-row, .pool-row, .set-row, .atlas-update-toggle)::after { border-radius: 8px; }
+.ok-btn:not(.danger)::after { border-color: var(--on-accent); background: transparent; }
+
+.training-screen .set-row.done .sr-state {
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  line-height: 1;
+}
+.training-screen .set-edit .se-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.training-screen .training-pool .pool-summary-end svg { transition: transform 215ms var(--atlas-release); }
+.training-screen .training-pool[open] #poolList { animation: atlasTabIn 185ms var(--atlas-settle) backwards; }
+.atlas-effect-settings { margin-top: 10px; }
+
+[data-feedback="check"] { animation: atlasFeedbackCheck 305ms var(--atlas-settle); }
+[data-feedback="commit"] { animation: atlasFeedbackCommit 250ms ease-out; }
+[data-feedback="editor"], [data-feedback="panel-in"] { animation: atlasFeedbackPanelIn 205ms var(--atlas-settle); }
+[data-feedback="panel-next"] { animation: atlasFeedbackCalendarNext 260ms var(--atlas-settle); }
+[data-feedback="panel-prev"] { animation: atlasFeedbackCalendarPrev 260ms var(--atlas-settle); }
+
+@keyframes atlasFeedbackCheck {
+  from { opacity: .65; transform: scale(.56, .78); }
+  61% { opacity: 1; transform: scale(1.15, 1.1); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes atlasFeedbackCommit {
+  from { box-shadow: inset 0 0 0 2px var(--accent); }
+  55% { box-shadow: inset 0 0 0 1px var(--accent); }
+  to { box-shadow: inset 0 0 0 0 transparent; }
+}
+@keyframes atlasFeedbackPanelIn {
+  from { opacity: .59; transform: translateY(4px); }
+  72% { opacity: 1; transform: translateY(-1px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes atlasChartIn { from { opacity: .32; } to { opacity: 1; } }
+.st-chart-bar, .vol-chart polyline, .review-progress-track {
+  animation: atlasChartIn 260ms var(--atlas-settle) backwards;
+}
+
+html[data-motion="reduce"] :is(#app *, .sheet, .sheet *, .sheet-mask, .record-share-overlay, .record-share-overlay *, #toast),
+html[data-motion="reduce"] #app *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion="reduce"] :is(.mini-btn, .icon-btn, .ok-btn, .sess-undo-btn, .sheet-item, .record-share-dialog button):active,
+html[data-motion="reduce"] #app *:active::after { transform: none; }

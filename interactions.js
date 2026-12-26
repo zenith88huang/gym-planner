@@ -16,9 +16,17 @@ function unlockGesture(container, who) {
 
 // 吞掉下一次点击（拖拽/滑动结束后浏览器会补发 click）
 function swallowNextClick(el) {
-  const blocker = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  function clear() {
+    el.removeEventListener("click", blocker, true);
+    el.removeEventListener("pointerdown", clear, true);
+    el.removeEventListener("touchstart", clear, true);
+  }
+  const blocker = ev => { clear(); ev.stopPropagation(); ev.preventDefault(); };
   el.addEventListener("click", blocker, { capture: true, once: true });
-  setTimeout(() => el.removeEventListener("click", blocker, { capture: true }), 160);
+  // 新的一次按下是独立操作，不能吞掉用户紧接着点的图标。
+  el.addEventListener("pointerdown", clear, {capture:true, once:true});
+  el.addEventListener("touchstart", clear, {capture:true, once:true, passive:true});
+  setTimeout(clear, 160);
 }
 
 // ============================================================
@@ -33,10 +41,10 @@ function attachSwipeDelete(container, opts) {
 
   function reveal(wrap, shown, interactive) {
     wrap.classList.toggle("swipe-revealed", shown);
-    const button = wrap.querySelector(".ex-delete");
-    if (!button) return;
-    button.tabIndex = interactive ? 0 : -1;
-    button.setAttribute("aria-hidden", String(!interactive));
+    wrap.querySelectorAll(".ex-delete, .log-export").forEach(button => {
+      button.tabIndex = interactive ? 0 : -1;
+      button.setAttribute("aria-hidden", String(!interactive));
+    });
   }
 
   function closeWrap(wrap) {
@@ -62,7 +70,7 @@ function attachSwipeDelete(container, opts) {
     const o = container.__swipeOpts;
     const wrap = target.closest && target.closest(o.wrapSelector);
     if (!wrap || !container.contains(wrap)) return;
-    if (target.closest(".ex-delete")) return;
+    if (target.closest(".ex-delete, .log-export")) return;
 
     const content = wrap.querySelector(o.contentSelector);
     const baseX = wrap.__open ? OPEN_X : 0;
@@ -115,35 +123,51 @@ function attachSwipeDelete(container, opts) {
     }
 
     function onPointerMove(ev) { if (ev.pointerType === "touch") return; onMove(ev.clientX, ev.clientY); }
-    function onTouchMove(ev) { if (ev.touches.length === 1) onMove(ev.touches[0].clientX, ev.touches[0].clientY); }
+    function onTouchMove(ev) {
+      if (ev.touches.length !== 1) { onCancel(); return; }
+      onMove(ev.touches[0].clientX, ev.touches[0].clientY);
+      if (locked && o.onExport && ev.cancelable) ev.preventDefault();
+    }
     function onUp() { end(); }
+    function onCancel() {
+      cleanup();
+      if (!activated) return;
+      closeWrap(wrap);
+      wrap.__moved = false;
+      swallowNextClick(container);
+    }
 
     function cleanup() {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("touchmove", onTouchMove);
       window.removeEventListener("touchend", onUp);
-      window.removeEventListener("touchcancel", onUp);
+      window.removeEventListener("touchcancel", onCancel);
       if (locked) { locked = false; unlockGesture(container, "swipe"); }
     }
 
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("touchmove", onTouchMove, { passive: !o.onExport });
     window.addEventListener("touchend", onUp);
-    window.addEventListener("touchcancel", onUp);
+    window.addEventListener("touchcancel", onCancel);
   }
 
-  // 点击删除按钮
+  // 只分发按钮本身的操作，收回时两者都立即失效。
   container.addEventListener("click", e => {
-    const btn = e.target.closest(".ex-delete");
-    if (!btn) return;
+    const btn = e.target.closest(".ex-delete, .log-export");
+    if (!btn || btn.getAttribute("aria-hidden") !== "false") return;
     const wrap = btn.closest(container.__swipeOpts.wrapSelector);
     if (wrap?.__open) {
+      e.stopPropagation();
       closeWrap(wrap);
-      container.__swipeOpts.onDelete(wrap.dataset.id);
+      if (btn.classList.contains("log-export")) {
+        const opener = wrap.querySelector(".lc-open");
+        if (opener) opener.focus({preventScroll: true});
+        container.__swipeOpts.onExport?.(wrap.dataset.id);
+      } else container.__swipeOpts.onDelete(wrap.dataset.id);
     }
   });
 

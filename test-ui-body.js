@@ -31,6 +31,9 @@ ok(cur(".tab-item.on").dataset.tab === "records", "默认标签应为记录");
 ok(curAll(".tab-item").map(item => item.dataset.tab).join(",") === "records,review,training,plan,settings" &&
   curAll('.tab-item[aria-current="page"]').length === 1, "五栏应保留顺序并唯一标记当前页");
 ok(/还没有训练记录/.test(currentScreen().textContent), "空状态缺失");
+ok(!cur(".log-export"), "空状态不能出现导出按钮");
+ok(curAll(".tabbar .nav-lens").length === 1 && curAll(".tabbar button").length === 5,
+  "透镜不能额外复制可操作的导航按钮");
 
 // 2. 切到计划页
 tapTab("plan");
@@ -234,6 +237,12 @@ back();
 {
   const row = cur(".log-wrap");
   const action = row.querySelector(".ex-delete");
+  const picture = row.querySelector(".log-export");
+  ok(picture.tabIndex === -1 && picture.getAttribute("aria-hidden") === "true" &&
+    picture.querySelector("svg") && !picture.textContent.trim(), "收起时导出图标不可聚焦");
+  picture.click();
+  ok(!document.querySelector("#recordShareDialog") && !document.querySelector("#cfOk"),
+    "隐藏的导出键不能触发分享或删除");
   ok(action.getAttribute("aria-hidden") === "true" && action.tabIndex === -1, "收起时删除操作应退出焦点顺序");
   row.querySelector(".log-card").dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 220 }));
   window.dispatchEvent(new MouseEvent("pointermove", { clientX: 130 }));
@@ -243,12 +252,34 @@ back();
   ok(row.querySelector(".log-card").style.getPropertyValue("--swipe-space") === "64px",
     "v5.3 删除按钮完全露出后继续左滑不应再多滑一截");
   window.dispatchEvent(new MouseEvent("pointerup", { clientX: 130 }));
+  ok(picture.tabIndex === 0 && picture.getAttribute("aria-hidden") === "false" &&
+    picture.getAttribute("aria-label").includes("导出"), "展开后导出键应提供可访问名称");
   ok(row.classList.contains("swipe-revealed") && action.getAttribute("aria-hidden") === "false" &&
     action.getAttribute("aria-label") === "删除这一天的记录" && !action.querySelector("span") &&
     action.textContent.trim() === "" && !!action.querySelector("svg"), "左滑应只露出无文字图标（无障碍名仍在）");
   cur("#recordEntries").dispatchEvent(new MouseEvent("click", { bubbles: true }));
   cur("#recordEntries").dispatchEvent(new MouseEvent("click", { bubbles: true }));
   ok(!row.classList.contains("swipe-revealed") && state.logs.length === 1, "收起左滑操作应保留记录");
+  const originalShare = openRecordShare;
+  let requested = null;
+  try {
+    openRecordShare = logs => { requested = logs; };
+    const swipe = (x, type) => {
+      row.querySelector(".log-card").dispatchEvent(new MouseEvent("pointerdown", {bubbles:true,clientX:200}));
+      window.dispatchEvent(new MouseEvent("pointermove", {clientX:x}));
+      window.dispatchEvent(new MouseEvent(type, {clientX:x}));
+      row.dispatchEvent(new MouseEvent("click", {bubbles:true}));
+    };
+    swipe(100, "pointercancel");
+    ok(!row.__open && picture.tabIndex === -1, "中断手势不应留下可操作按钮");
+    swipe(100, "pointerup");
+    swipe(290, "pointerup");
+    ok(!row.__open && picture.tabIndex === -1 && action.tabIndex === -1, "右滑应关闭两项操作");
+    swipe(110, "pointerup");
+    picture.querySelector("svg").dispatchEvent(new MouseEvent("click", {bubbles:true}));
+    ok(requested?.length === 1 && requested[0] === state.logs[0] && !row.__open &&
+      !document.querySelector("#cfOk"), "点导出仅传入当天记录并收起按钮，不弹删除确认");
+  } finally { openRecordShare = originalShare; }
 }
 
 // 14. 勾选 + 复制（文本要带 RIR 与本次时长）
@@ -543,7 +574,17 @@ ok(!/还没有训练记录/.test(currentScreen().textContent), "有数据时不�
 ok(curAll(".st-cell").length === 4, "总览应有 4 个数字卡: " + curAll(".st-cell").length);
 const stTxt = currentScreen().textContent;
 ok(/累计组数/.test(stTxt) && /部位分布/.test(stTxt) && /近 8 周训练次数/.test(stTxt) && /最常练的动作/.test(stTxt), "统计视图缺少板块");
-ok(curAll(".st-week-chart rect").length === 8, "近 8 周柱状图应有 8 根柱子: " + curAll(".st-week-chart rect").length);
+ok(curAll(".st-week-chart .st-chart-bar").length === statsOverview().weekly.filter(w=>w.count>0).length,
+  "周图只能为非零周画柱");
+{
+  const testChart = document.createElement("div");
+  testChart.innerHTML = weekBarsSVG(Array.from({length:8},(_,i)=>({count:i===2?4:i===5?2:0,label:"week"+i})));
+  const bars = testChart.querySelectorAll(".st-chart-bar");
+  ok(testChart.querySelectorAll(".st-chart-week").length === 8 && Array.from(bars).every(
+    b => (b.getAttribute("d").match(/ A 3 3 /g) || []).length === 2), "周柱仅柱顶使用两个 3px 圆角，刻度齐全");
+  ok(bars.length === 2 && testChart.textContent.includes("week0") && testChart.textContent.includes("week7") &&
+    !/NaN|Infinity/.test(testChart.innerHTML), "零记录周保留日期刻度且没有假柱");
+}
 ok(curAll(".st-part").length === 1 && /肱二/.test(curAll(".st-part")[0].textContent), "部位分布错误: " + curAll(".st-part").map(p => p.textContent).join("|"));
 ok(/哑铃弯举/.test(stTxt), "常练动作里应有 哑铃弯举");
 ok(/200 kg/.test(stTxt), "单日最高容量应显示 200 kg");
@@ -598,6 +639,14 @@ ok(backupState.logs.length === state.logs.length && backupState.draft === null, 
 cur("#sumDone").click();
 cur("#rGear").click();
 ok(!!cur("#settingsBackup") && !!cur("#settingsRestore"), "设置应有备份与恢复入口");
+for (const [id,attr,value] of [["settingsReduceMotion","motion","reduce"],["settingsReduceTransparency","opacity","solid"]]) {
+  const snapshot = JSON.stringify(state);
+  cur("#"+id).click();
+  ok(document.documentElement.dataset[attr] === value, "设置降级未生效 " + attr);
+  cur("#"+id).click();
+  ok(document.documentElement.dataset[attr] !== value && JSON.stringify(state) === snapshot,
+    "显示偏好不能污染训练存档 " + attr);
+}
 const backupText = currentScreen().textContent;
 ok(/自动备份/.test(backupText) && /2026-12-18 14:35/.test(backupText), "设置应显示自动备份说明/上次时间");
 window.AndroidBridge = undefined;
@@ -1052,6 +1101,28 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
     log("d17-known", 20, machine.id, "kg", 10, 8, null),
     log("d17-legacy", 10, undefined, "kg", 8, 12, 2)
   ] });
+  const shareInput = JSON.parse(JSON.stringify(state.logs));
+  shareInput[0].note = "private-sentinel";
+  const beforeShare = JSON.stringify(shareInput);
+  const model = buildRecordShareModel(shareInput);
+  const groups = model.entries[0].groups;
+  ok(model.sessions === 6 && model.entries.length === 1 && model.setCount === 6 &&
+    groups.map(g => g.unit).join("/") === "kg/kg/片/片/片/lbs", "图片保留同日跨器械的全部组与单位");
+  ok(groups.map(g => g.rows[0].number).join(",") === "1,2,3,4,5,6" &&
+    groups[4].equipment === groups[2].equipment && groups[3].equipment !== groups[2].equipment &&
+    groups[1].rows[0].rir === null && groups[5].rows[0].rir === 0, "分享图保留组号、器械归属及 RIR 空值和 0");
+  ok(Math.round(model.kg) === 267 && groups.reduce((sum,g) => sum+g.plateReps,0) === 63 &&
+    groups[5].rows[0].weight === 20, "原始磅数保留，片次不混入公斤容量");
+  ok(!/private-sentinel|d17-/.test(JSON.stringify(model)) && JSON.stringify(shareInput) === beforeShare,
+    "分享模型不读取备注或私有 ID，也不改原记录");
+  const bw = log("example",1,null,"kg",0,17,0);
+  ok(buildRecordShareModel([bw]).bodyweightReps === 17 && !buildRecordShareModel([]), "自重保留次数，空记录不出图");
+  let rejected = false;
+  try { buildRecordShareModel([bw,{...bw,date:"2001-01-01"}]); } catch (_) { rejected = true; }
+  ok(rejected, "禁止跨日期泄露其他训练卡片");
+  openRecordShare([]);
+  ok(document.querySelector("#recordShareSave").disabled && document.querySelector("#recordShareStatus").textContent &&
+    window.__androidBack() && !document.querySelector("#recordShareDialog"), "空记录禁止导出且系统返回只关闭预览");
   navigate("exDetail", { id: exercise.id }, { replace: true, resetStack: true });
   const days = curAll(".hist-card .hist-day");
   const sources = curAll(".hist-card .hist-source");

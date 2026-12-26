@@ -42,7 +42,8 @@ function applyAppTheme() {
     "--text": dark ? "#f0f4f2" : "#172322", "--text-dim": dark ? "#bdcbd0" : "#414e4e",
     "--text-faint": dark ? "#a5b6bd" : "#4e5d5b", "--danger": dark ? "#ff9990" : "#982e35",
     "--equipment-outline": dark ? "#d0e1e5" : "#263945", "--equipment-base": dark ? "#324e5d" : "#9db7bd",
-    "--equipment-face": dark ? "#526e7b" : "#d6e0df", "--equipment-accent": accent, "--muscle-accent": accent
+    "--equipment-face": dark ? "#526e7b" : "#d6e0df", "--equipment-accent": accent, "--muscle-accent": accent,
+    "--lens-core": ATLAS_PALETTES[settings.palette].light[2]
   };
   Object.entries(colors).forEach(([role, color]) => root.style.setProperty(role, color));
   root.dataset.atlasMode = dark ? "dark" : "light";
@@ -180,7 +181,12 @@ function renderSettings(root) {
     '<div class="title">设置</div><div class="atlas-settings-spacer"></div></div>' +
     '<div class="card-list atlas-settings-list">' +
       '<section class="atlas-settings-card"><h2>外观</h2><div class="atlas-theme-modes" aria-label="颜色模式">' + modes + '</div>' +
-      '<div class="atlas-theme-palettes" aria-label="主题配色">' + palettes + '</div></section>' +
+      '<div class="atlas-theme-palettes" aria-label="主题配色">' + palettes + '</div>' +
+      '<div class="atlas-effect-settings">' +
+        '<label class="atlas-settings-row atlas-update-toggle"><span>减少动态效果</span><input id="settingsReduceMotion" type="checkbox"></label>' +
+        '<label class="atlas-settings-row atlas-update-toggle"><span>降低透明度</span><input id="settingsReduceTransparency" type="checkbox"></label>' +
+        '<p>系统辅助功能中的相关设置也会生效。</p>' +
+      '</div></section>' +
       '<section class="atlas-settings-card"><h2>训练</h2>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>动作定位振动</span><input id="settingsRailHaptic" type="checkbox"></label></section>' +
       '<section class="atlas-settings-card"><h2>备份与恢复</h2><p>训练结束后自动备份，保留最近 ' + AUTO_BACKUP_KEEP + ' 份' +
@@ -227,6 +233,14 @@ function renderSettings(root) {
     state.ui.haptics = event.target.checked;
     saveState();
   });
+  for (const [id, preference] of [
+    ["settingsReduceMotion", "reduce-motion"],
+    ["settingsReduceTransparency", "reduce-transparency"]
+  ]) {
+    const input = scr.querySelector("#" + id);
+    input.checked = atlasEffects.get(preference);
+    input.addEventListener("change", () => atlasEffects.set(preference, input.checked));
+  }
   setAppearance("mode");
   setAppearance("palette");
   refreshSelected();

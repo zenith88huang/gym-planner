@@ -3,7 +3,8 @@
 # 工具链位置可通过环境变量覆盖：ANDROID_DEV / JDK_HOME / SDK_HOME / GYM_KEYSTORE
 set -e
 
-DEV="${ANDROID_DEV:-C:/Users/CJY/AndroidDev}"
+DEV="${ANDROID_DEV:-$HOME/AndroidDev}"
+: "${FORM_ATLAS_SIGNING_PASSWORD:?Set FORM_ATLAS_SIGNING_PASSWORD in the build environment}"
 JDK="${JDK_HOME:-$DEV/jdk-17}"
 SDK="${SDK_HOME:-$DEV/sdk}"
 BT="$SDK/build-tools/34.0.0"
@@ -29,7 +30,8 @@ echo "版本：v${VERSION}（versionCode ${VCODE}）→ dist/${APK_NAME}"
 mkdir -p "$OUT/assets" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$DIST"
 cp "$ROOT/index.html" "$ROOT/styles.css" "$ROOT/data.js" "$ROOT/store.js" \
   "$ROOT/ui.js" "$ROOT/atlas.js" "$ROOT/interactions.js" "$ROOT/screens.js" "$ROOT/settings.js" "$ROOT/settings.css" \
-   "$ROOT/review.js" "$ROOT/review.css" "$ROOT/main.js" "$OUT/assets/"
+   "$ROOT/review.js" "$ROOT/review.css" "$ROOT/lens.js" "$ROOT/lens.css" \
+   "$ROOT/feedback.js" "$ROOT/feedback.css" "$ROOT/share.js" "$ROOT/share.css" "$ROOT/main.js" "$OUT/assets/"
 cp -R "$ROOT/assets" "$OUT/assets/"
 # v5.3：App 已全部指向 assets/v5.3；旧 v5.2 仅留仓库作历史对照，不随 APK 打包。
 rm -rf "$OUT/assets/assets/v5.2"
@@ -79,7 +81,7 @@ if [ ! -f "$KS" ]; then
     -dname "CN=GymPlanner,O=Personal,C=CN" 2>/dev/null
 fi
 "$JDK/bin/java" -jar "$BT/lib/apksigner.jar" sign \
-  --ks "$KS" --ks-pass pass:gymplanner --key-pass pass:gymplanner \
+  --ks "$KS" --ks-pass env:FORM_ATLAS_SIGNING_PASSWORD --key-pass env:FORM_ATLAS_SIGNING_PASSWORD \
   --out "$DIST/$APK_NAME" "$OUT/app-aligned.apk"
 
 "$JDK/bin/java" -jar "$BT/lib/apksigner.jar" verify --print-certs "$DIST/$APK_NAME" | head -4

@@ -10,7 +10,7 @@ function Invoke-BuildTool($Executable, $Arguments) {
 Push-Location -LiteralPath $PSScriptRoot
 $previousSigningPassword = $env:FORM_ATLAS_SIGNING_PASSWORD
 try {
-    $dev = if ($env:ANDROID_DEV) { $env:ANDROID_DEV } else { 'C:/Users/CJY/AndroidDev' }
+    $dev = if ($env:ANDROID_DEV) { $env:ANDROID_DEV } else { Join-Path $HOME 'AndroidDev' }
     $jdk = if ($env:JDK_HOME) { $env:JDK_HOME } else { Join-Path $dev 'jdk-17' }
     $sdk = if ($env:SDK_HOME) { $env:SDK_HOME } else { Join-Path $dev 'sdk' }
     $keystore = if ($env:GYM_KEYSTORE) { $env:GYM_KEYSTORE } else { Join-Path $dev 'keys/gym.keystore' }
@@ -18,12 +18,7 @@ try {
         throw 'The existing Android signing keystore is required for an upgrade build.'
     }
 
-    if (!$env:FORM_ATLAS_SIGNING_PASSWORD) {
-        # Match the existing Bash builder's signing configuration without echoing it.
-        $legacyBuild = Get-Content -LiteralPath 'build-apk.sh' -Raw
-        $env:FORM_ATLAS_SIGNING_PASSWORD = [regex]::Match($legacyBuild, '--ks-pass pass:([^\s]+)').Groups[1].Value
-    }
-    if (!$env:FORM_ATLAS_SIGNING_PASSWORD) { throw 'The Android signing password is missing.' }
+    if (!$env:FORM_ATLAS_SIGNING_PASSWORD) { throw 'Set FORM_ATLAS_SIGNING_PASSWORD in the build environment.' }
 
     $data = Get-Content -LiteralPath 'data.js' -Raw
     $version = [regex]::Match($data, 'APP_VERSION\s*=\s*"([0-9.]+)"').Groups[1].Value
@@ -38,7 +33,8 @@ try {
     $assetRoot = "$out/assets"
     New-Item -ItemType Directory -Force -Path $assetRoot, "$out/gen", "$out/classes", "$out/dex", 'dist' | Out-Null
 $webFiles = @('index.html', 'styles.css', 'data.js', 'store.js', 'ui.js', 'atlas.js', 'interactions.js', 'screens.js',
-        'settings.js', 'settings.css', 'review.js', 'review.css', 'main.js')
+        'settings.js', 'settings.css', 'review.js', 'review.css', 'lens.js', 'lens.css',
+        'feedback.js', 'feedback.css', 'share.js', 'share.css', 'main.js')
     Copy-Item -LiteralPath $webFiles -Destination $assetRoot
     Copy-Item -LiteralPath 'assets' -Destination $assetRoot -Recurse
     # v5.3: all app refs now point at assets/v5.3; keep v5.2 in the repo only, not in the APK.

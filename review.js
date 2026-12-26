@@ -273,8 +273,16 @@ function renderReview(root, params = {}) {
     if (event.target.closest("#manageReviewGoals")) { navigate("reviewGoals", { week }); return; }
     const button = event.target.closest("[data-review-mode], [data-review-week], [data-review-muscle], [data-review-mapping]");
     if (!button) return;
-    if (button.dataset.reviewMode) { mode = button.dataset.reviewMode; paint(); }
-    else if (button.dataset.reviewWeek) { week = reviewWeekDate(week, Number(button.dataset.reviewWeek)); paint(); }
+    if (button.dataset.reviewMode && mode !== button.dataset.reviewMode) {
+      mode = button.dataset.reviewMode;
+      paint();
+      atlasFeedback(panel, "panel-in");
+    } else if (button.dataset.reviewWeek) {
+      const direction = Number(button.dataset.reviewWeek);
+      week = reviewWeekDate(week, direction);
+      paint();
+      atlasFeedback(panel, direction > 0 ? "panel-next" : "panel-prev");
+    }
     else if (button.dataset.reviewMuscle) navigate("muscle", { id: button.dataset.reviewMuscle, week });
     else if (button.dataset.reviewMapping) navigate("muscleMapping", { id: button.dataset.reviewMapping });
   });

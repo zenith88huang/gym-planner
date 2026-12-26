@@ -31,21 +31,18 @@ function navigate(name, params, opts) {
   params = params || {};
   stopScreenTimer();
   const old = currentScreen();
+  const focusedTab = opts.tab && old?.contains(document.activeElement) &&
+    document.activeElement.classList.contains("tab-item");
   const stack = appRoot.__stack || [];
   const previous = stack[stack.length - 1];
   if (previous && old) previous.scroll = old.querySelector(".card-list")?.scrollTop || 0;
   const scr = RENDERERS[name](appRoot, params);
   if (!scr) return;
-  if (old) {
-    if (opts.replace) {
-      old.remove();
-    } else {
-      old.classList.add("exit");
-      setTimeout(() => old.remove(), 240);
-    }
-  }
+  old?.remove();
   scr.classList.add(opts.motion === "train" ? "train-enter" :
     opts.motion === "detail" ? "detail-enter" : opts.tab ? "tab-enter" : "enter");
+  atlasEffects.mount(scr, opts.tab);
+  if (focusedTab) scr.querySelector('.tab-item[aria-current="page"]')?.focus({ preventScroll: true });
   appRoot.__stack = appRoot.__stack || [];
   if (opts.resetStack) appRoot.__stack = [];
   else if (opts.replace) appRoot.__stack.pop();
@@ -58,13 +55,11 @@ function back() {
   stack.pop();
   const prev = stack[stack.length - 1] || { name: "records", params: {} };
   const old = currentScreen();
-  if (old) {
-    old.classList.add("back-exit");
-    setTimeout(() => old.remove(), 230);
-  }
   const scr = RENDERERS[prev.name](appRoot, prev.params || {});
   if (scr) {
+    old?.remove();
     scr.classList.add("back-enter");
+    atlasEffects.mount(scr);
     const list = scr.querySelector(".card-list");
     if (list && prev.scroll) list.scrollTop = prev.scroll;
   }
@@ -76,6 +71,7 @@ document.addEventListener("contextmenu", e => e.preventDefault());
 // ---------- 安卓原生桥接回调 ----------
 // 系统返回键：能返回上一界面就返回，否则由原生退出
 window.__androidBack = function () {
+  if (typeof closeRecordShare === "function" && closeRecordShare()) return true;
   // 更新进度弹窗：可关闭的阶段（权限/失败/完成/取消）按返回=关闭；下载中吞掉返回，避免误触退出。
   const progClose = document.querySelector(".update-progress-sheet #upgClose");
   if (progClose) { progClose.click(); return true; }

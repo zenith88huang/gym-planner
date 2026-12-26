@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private SharedPreferences prefs;
+    private RecordShareExport recordShare;
     private static final int REQ_PICK = 1001;
     private static final String RELEASE_API = "https://api.github.com/repos/zenith88huang/gym-planner/releases/latest";
     // v5.4：应用内更新会话/进度（下载线程与 JS 进度弹窗共享）。
@@ -64,6 +65,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         prefs = getSharedPreferences("gymplanner", Context.MODE_PRIVATE);
+        recordShare = new RecordShareExport(this, savedInstanceState);
 
         Window w = getWindow();
         w.setStatusBarColor(0xFF0A0E15);
@@ -90,6 +92,30 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        recordShare.saveState(state);
+    }
+
+    @Override
+    protected void onDestroy() {
+        recordShare.dispose();
+        super.onDestroy();
+    }
+
+    void reportRecordShare(String token, String result) {
+        runOnUiThread(() -> {
+            if (isDestroyed() || webView == null) return;
+            webView.evaluateJavascript("window.__recordShareResult && window.__recordShareResult(" +
+                    JSONObject.quote(token) + "," + JSONObject.quote(result) + ")", displayed -> {
+                if ("true".equals(displayed)) return;
+                if ("saved".equals(result)) Toast.makeText(this, "图片已保存", Toast.LENGTH_SHORT).show();
+                if ("error".equals(result)) Toast.makeText(this, "图片操作失败", Toast.LENGTH_SHORT).show();
+            });
+        });
+    }
+
+    @Override
     public void onBackPressed() {
         webView.evaluateJavascript(
             "(function(){try{return window.__androidBack?window.__androidBack():false}catch(e){return false}})()",
@@ -104,6 +130,26 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+
+        @JavascriptInterface
+        public String beginRecordShare(String date, int count) {
+            return recordShare.begin(date, count);
+        }
+
+        @JavascriptInterface
+        public boolean appendRecordShare(String token, int page, String chunk, boolean last) {
+            return recordShare.append(token, page, chunk, last);
+        }
+
+        @JavascriptInterface
+        public boolean openRecordShareTarget(String token, boolean save) {
+            return recordShare.open(token, save);
+        }
+
+        @JavascriptInterface
+        public void discardRecordShare(String token) {
+            recordShare.discard(token);
+        }
 
         // ---- 数据存储（WebView 的 file:// localStorage 不可靠，改用原生 SharedPreferences）----
         @JavascriptInterface
@@ -575,6 +621,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == RecordShareExport.REQUEST_SAVE) {
+            recordShare.saveResult(res, data);
+            return;
+        }
         if (req == REQ_PICK && res == RESULT_OK && data != null && data.getData() != null) {
             try {
                 InputStream is = getContentResolver().openInputStream(data.getData());

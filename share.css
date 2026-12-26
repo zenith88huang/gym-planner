@@ -1,0 +1,98 @@
+.record-share-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: end;
+  justify-items: center;
+  padding: max(12px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  background: rgb(12 18 19 / .57);
+  overscroll-behavior: contain;
+}
+
+.record-share-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 484px);
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 21px;
+  background: var(--surface, var(--bg-2));
+  background: linear-gradient(158deg, color-mix(in srgb, var(--accent) 8%, var(--surface, var(--bg-2))) 0%, var(--surface, var(--bg-2)) 38%);
+  box-shadow: 0 14px 52px rgb(0 0 0 / .25);
+  color: var(--text);
+}
+
+.record-share-header,
+.record-share-pages,
+.record-share-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.record-share-header { justify-content: space-between; padding: 0 0 5px 3px; }
+.record-share-header h2 { font-size: 18px; font-weight: 650; line-height: 1.3; }
+.record-share-dialog button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.record-share-dialog button svg { display: block; width: 20px; height: 20px; }
+.record-share-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.record-share-dialog button:disabled { opacity: .48; cursor: default; }
+
+.record-share-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1px;
+  border-radius: 8px;
+  touch-action: pan-y;
+}
+
+.record-share-scroll img {
+  display: block;
+  width: min(100%, 400px);
+  height: auto;
+  margin-inline: auto;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+}
+
+.record-share-pages { justify-content: center; font-variant-numeric: tabular-nums; }
+.record-share-pages span { min-width: 45px; text-align: center; color: var(--text-dim); }
+.record-share-dialog [hidden] { display: none; }
+#recordShareStatus { margin: 6px 3px; color: var(--text-dim); font-size: 13px; line-height: 1.4; }
+#recordShareStatus:empty { margin: 0; }
+.record-share-actions { margin-top: 8px; }
+.record-share-actions button { flex: 1; border-color: var(--glass-border); white-space: nowrap; }
+.record-share-actions #recordShareSend { border-color: var(--accent); background: var(--accent); color: var(--on-accent, var(--bg)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .record-share-overlay { animation: record-share-fade .16s ease-out both; }
+  .record-share-dialog { animation: record-share-enter .34s var(--spring-soft, ease-out) both; }
+  .record-share-dialog button { transition: transform .18s var(--spring-soft, ease-out); }
+  .record-share-dialog button:active:not(:disabled) { transform: scale(.95); }
+  @keyframes record-share-fade { from { opacity: 0; } }
+  @keyframes record-share-enter { from { transform: translateY(22px) scale(.98); } }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .record-share-overlay { background: var(--bg); }
+  .record-share-dialog { background: var(--surface, var(--bg-2)); }
+}

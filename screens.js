@@ -357,11 +357,8 @@ function openEquipmentSheet(cfg) {
   choices.innerHTML = html;
   document.body.appendChild(mask);
   document.body.appendChild(sheet);
-  requestAnimationFrame(() => { mask.classList.add("show"); sheet.classList.add("show"); });
-  const close = () => {
-    mask.classList.remove("show"); sheet.classList.remove("show");
-    setTimeout(() => { mask.remove(); sheet.remove(); }, 380);
-  };
+  showSheetEl(mask, sheet);
+  const close = () => closeSheetEl(mask, sheet);
   mask.addEventListener("click", close);
   sheet.querySelector("#eqCancel").addEventListener("click", () => { haptic("tap"); close(); });
   choices.querySelectorAll(".equipment-choice").forEach(button => {
@@ -410,6 +407,7 @@ function dayCardHTML(day) {
   if (stats.times > 1) meta.push(stats.times + " 场");
   const checked = recSel[date] ? " on" : "";
   return '<div class="log-wrap stack-card" data-id="' + date + '">' +
+      '<button type="button" class="log-export" aria-label="导出这一天的训练图片" aria-hidden="true" tabindex="-1">' + ICONS.picture + '</button>' +
       swipeActionHTML("删除这一天的记录", ICONS.trash, true) +
       '<div class="log-card journal-row">' +
         '<button type="button" class="lc-open" data-date="' + date + '" aria-label="' + date + ' · ' + esc(parts) + ' · ' + stats.sets + ' 组">' +
@@ -510,10 +508,14 @@ function renderRecordsBody(scr) {
     });
   });
 
-  // 左滑删除：删掉这一天的全部记录
+  // 两个动作都只针对滑开的当天。分享不使用批量复制的勾选集合。
   attachSwipeDelete(list, {
     wrapSelector: ".log-wrap",
     contentSelector: ".log-card",
+    onExport: date => {
+      const day = days.find(d => d.date === date);
+      openRecordShare(day ? day.logs : []);
+    },
     onDelete: date => {
       const day = days.find(d => d.date === date);
       const n = day ? day.logs.length : 0;
@@ -1035,7 +1037,10 @@ function renderSessionBody(scr) {
       if (confirmed && !saveDraft()) return;
       sessOpen = alreadyOpen && !confirmed ? null : { e, s };
       renderSessionBody(scr);
-      if (event.detail === 0) list.querySelector('.set-row[data-e="' + e + '"][data-s="' + s + '"]')?.focus({ preventScroll: true });
+      const currentRow = list.querySelector('.set-row[data-e="' + e + '"][data-s="' + s + '"]');
+      if (confirmed) atlasFeedback(currentRow?.querySelector(".sr-state"), "check");
+      if (sessOpen) atlasFeedback(list.querySelector(".set-edit"), "editor");
+      if (event.detail === 0) currentRow?.focus({ preventScroll: true });
       if (sessOpen) list.querySelector(".rep-chips")?.scrollIntoView?.({ block: "nearest" });
     });
   });
@@ -1121,7 +1126,10 @@ function renderSessionBody(scr) {
       autoMarkSet(set);
       if (!saveDraft()) return;
       renderSessionBody(scr);
-      if (ev.detail === 0) list.querySelector('.rep-chip[data-rep="' + set.reps + '"]')?.focus({ preventScroll: true });
+      const currentChip = list.querySelector('.rep-chip[data-rep="' + set.reps + '"]');
+      atlasFeedback(currentChip, "commit");
+      atlasFeedback(list.querySelector(".set-row.open .sr-state"), "check");
+      if (ev.detail === 0) currentChip?.focus({ preventScroll: true });
     });
     editEl.querySelector("#stReps").addEventListener("change", event => {
       set.reps = Math.max(0, Math.trunc(Number(event.target.value) || 0));
@@ -1142,6 +1150,8 @@ function renderSessionBody(scr) {
       }
       repChips.querySelectorAll(".rep-chip").forEach(chip => chip.classList.toggle("on", Number(chip.dataset.rep) === reps));
       repaintEditedSet();
+      atlasFeedback(event.target, "commit");
+      if (reps > 0) atlasFeedback(row.querySelector(".sr-state"), "check");
     });
 
     // 重量边输边存：点下一组时数据已经在了
@@ -1155,6 +1165,7 @@ function renderSessionBody(scr) {
       if (!readWt(ev)) return;
       ev.target.value = fmtWeight(setWeight(set));
       repaintEditedSet();
+      atlasFeedback(ev.target, "commit");
     });
 
     function undoCompletion() {
@@ -1182,6 +1193,9 @@ function renderSessionBody(scr) {
         set.rir = (r === "") ? null : parseInt(r, 10);
         if (!saveDraft()) return;
         renderSessionBody(scr);
+        const currentChip = list.querySelector(".rir-chip.on");
+        atlasFeedback(currentChip, "commit");
+        if (ev.detail === 0) currentChip?.focus({ preventScroll: true });
       });
     });
 
@@ -1700,19 +1714,23 @@ function weekBarsSVG(weekly) {
   let bars = "";
   weekly.forEach((w, i) => {
     const x = padX + step * i + (step - bw) / 2;
-    const h = w.count ? Math.max(3, (base - top) * (w.count / max)) : 1.5;
+    const h = (base - top) * (w.count / max);
     const y = base - h;
-    bars += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) +
-      '" rx="2" fill="var(--accent)" opacity="' + (w.isThis ? "1" : ".44") + '"/>';
-    if (w.count) {
+    if (h > 0) {
+      const r = Math.min(3, h, bw / 2), right = x + bw;
+      const path = "M " + x + " " + base + " V " + (y + r) + " A " + r + " " + r + " 0 0 1 " + (x + r) + " " + y +
+        " H " + (right - r) + " A " + r + " " + r + " 0 0 1 " + right + " " + (y + r) + " V " + base + " Z";
+      bars += '<path class="st-chart-bar" d="' + path + '" fill="var(--accent)" fill-opacity="' + (w.isThis ? "1" : ".67") + '"/>';
       bars += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 4).toFixed(1) +
-        '" font-size="8" fill="#8a97ad" text-anchor="middle">' + w.count + '</text>';
+        '" font-size="9" fill="var(--text)" text-anchor="middle">' + w.count + '</text>';
     }
-    bars += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 8) +
-      '" font-size="7" fill="#55617a" text-anchor="middle">' + (w.isThis ? "本周" : esc(w.label)) + '</text>';
+    bars += '<text class="st-chart-week" x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 8) +
+      '" font-size="8" fill="var(--text-dim)" text-anchor="middle">' + (w.isThis ? "本周" : esc(w.label)) + '</text>';
   });
+  const accessibleLabel = weekly.map(w => (w.isThis ? "本周" : w.label) + " " + w.count + " 次").join("，");
   return '<svg class="st-week-chart" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">' +
-    '<line x1="' + padX + '" y1="' + base + '" x2="' + (W - padX) + '" y2="' + base + '" stroke="rgba(255,255,255,.08)" stroke-width="1"/>' +
+    '<title>' + esc(accessibleLabel) + '</title>' +
+    '<line x1="' + padX + '" y1="' + base + '" x2="' + (W - padX) + '" y2="' + base + '" stroke="var(--glass-border)" stroke-width="1"/>' +
     bars + '</svg>';
 }
 
@@ -1798,10 +1816,34 @@ function renderStats(root) {
 // ============================================================
 // 通用弹层
 // ============================================================
+function showSheetEl(mask, sheet) {
+  sheet.__opener = document.activeElement;
+  const show = () => {
+    if (!sheet.isConnected || sheet.dataset.closing) return;
+    mask.classList.add("show");
+    sheet.classList.add("show");
+  };
+  if (atlasEffects.reduced() || typeof window.requestAnimationFrame !== "function") show();
+  else window.requestAnimationFrame(show);
+}
+
 function closeSheetEl(mask, sheet) {
+  if (sheet.dataset.closing) return false;
+  sheet.dataset.closing = "true";
   mask.classList.remove("show");
   sheet.classList.remove("show");
-  setTimeout(() => { mask.remove(); sheet.remove(); }, 380);
+  if (sheet.contains(document.activeElement)) {
+    document.activeElement.blur();
+    if (sheet.__opener?.isConnected) sheet.__opener.focus({ preventScroll: true });
+  }
+  // 允许新弹层同帧出现。退场节点既不接收事件，也不占用其控件 ID。
+  sheet.querySelectorAll("button[id]").forEach(node => node.removeAttribute("id"));
+  sheet.inert = true;
+  sheet.setAttribute("aria-hidden", "true");
+  const remove = () => { mask.remove(); sheet.remove(); };
+  if (atlasEffects.reduced()) remove();
+  else setTimeout(remove, 220);
+  return true;
 }
 
 // ---------- 检查更新（GitHub Releases；应用内下载安装） ----------
@@ -2096,7 +2138,7 @@ function openUpdateSheet(info) {
   const mask = el('<div class="sheet-mask"></div>');
   document.body.appendChild(mask);
   document.body.appendChild(sheet);
-  requestAnimationFrame(() => { mask.classList.add("show"); sheet.classList.add("show"); });
+  showSheetEl(mask, sheet);
   const close = () => {
     delete sheet.dataset.updateOpen;
     closeSheetEl(mask, sheet);
@@ -2182,13 +2224,13 @@ function openConfirmSheet(cfg) {
     '</div></div>');
   document.body.appendChild(mask);
   document.body.appendChild(sheet);
-  requestAnimationFrame(() => { mask.classList.add("show"); sheet.classList.add("show"); });
+  showSheetEl(mask, sheet);
   const close = () => closeSheetEl(mask, sheet);
   mask.addEventListener("click", close);
   sheet.querySelector("#cfCancel").addEventListener("click", () => { haptic("tap"); close(); });
   sheet.querySelector("#cfOk").addEventListener("click", () => {
     haptic("select");
-    close();
+    if (!close()) return;
     setTimeout(() => cfg.onOk && cfg.onOk(), 60);
   });
 }

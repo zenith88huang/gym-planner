@@ -29,6 +29,7 @@ const ICONS = {
   download:  SVG_HEAD + '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>',
   upload:    SVG_HEAD + '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 19h16"/></svg>',
   list:      SVG_HEAD + '<path d="M8 6h12M8 12h12M8 18h8"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>',
+  picture:   SVG_HEAD + '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m3 17 5-4 3.5 3 4.5-5 5 5"/></svg>',
   chart:     SVG_HEAD + '<path d="M4 19V11M10 19V5M16 19v-5M22 19H2"/></svg>',
   stats:     SVG_HEAD + '<path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg>',
   calendar:  SVG_HEAD + '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg>',
