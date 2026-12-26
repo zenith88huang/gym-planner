@@ -2,17 +2,27 @@
 
 一款数据留在本机的 Android 训练年鉴。训练时单手记组，回看时按日期、动作、器械和肌群追溯记录。
 
-**v5.6.0 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.6.0/FormAtlas-v5.6.0.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.6/README.md)
+**v5.7.0 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.7.0/FormAtlas-v5.7.0.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.7/README.md)
 
 已安装旧版时可从「设置 → 检查更新」进入系统安装器。沿用 GymPlanner 应用 ID 和签名，可覆盖升级。训练记录和草稿使用原有的 v4 存档格式。
 
 ## 本版界面
 
-以下为 v5.6.0 本地页面使用模拟数据的 Edge 移动视口截图。点击图片可看原图。
+五栏导航使用随按压和切换形变的弹性透镜。日历、训练确认、复盘图表、动作库和浮层沿用同一套反馈。周统计柱顶保留 3px 圆角。可在「设置 → 外观」分别减少动态效果、降低透明度。
 
-| 周记录 | 训练录入 | 按日回看 | 动作库 · 深色 |
+| 周记录 | 训练录入 | 左滑记录 | 动作库 · 深色 |
 | :---: | :---: | :---: | :---: |
-| ![周视图与主练覆盖](docs/v5.6/evidence/records-390-light.png) | ![行内编辑重量次数与 RIR](docs/v5.6/evidence/session-390-light.png) | ![同日不同器械的组表](docs/v5.6/evidence/history-390-light.png) | ![深色主题与高亮缩略图](docs/v5.6/evidence/main-390-dark.png) |
+| ![周视图与主练覆盖](docs/v5.7/evidence/records-390-light.png) | ![行内编辑重量次数与 RIR](docs/v5.7/evidence/session-390-light.png) | ![图片操作在删除上方](docs/v5.7/evidence/swipe-390-light.png) | ![深色主题与高亮缩略图](docs/v5.7/evidence/main-390-dark.png) |
+
+截图来自 v5.7.0 APK 解包后的页面，使用 Edge 移动视口和模拟数据。
+
+## 把一天的训练分享给朋友
+
+在「记录」左滑一条日记录，点删除按钮上方的图片图标。预览后选「保存图片」或「系统分享」，由你选择保存位置或接收方。长记录会自动分页。右滑收起操作，删除仍需确认，勾选多天复制文字的方式不变。
+
+图片仅包含该日记录，同日多场一起展示。生成过程在本机完成，其他勾选日期、备注和设备标识不会进入图片。自定义动作名会出现在图中，分享前请检查预览。
+
+[查看浅色样图](docs/v5.7/evidence/export-390-light.png) · [深色样图](docs/v5.7/evidence/export-320-dark.png) · [窄屏预览](docs/v5.7/evidence/bridge-320-dark.png)
 
 ## 从一场训练开始
 
@@ -40,7 +50,7 @@ npm install --no-save --no-package-lock --ignore-scripts jsdom@26.1.0
 node test-ui.js
 ```
 
-渲染复核、手势和设备测试见[本轮验证记录](docs/v5.6/README.md)。构建需要 JDK 17、Android SDK 34 与 build-tools 34.0.0。通过 `JDK_HOME`、`SDK_HOME`、`GYM_KEYSTORE` 指定本地工具和签名文件，使用原签名构建覆盖安装包。版本取自 [data.js](data.js)。
+渲染复核、手势和升级测试见[本轮验证记录](docs/v5.7/README.md)。构建需要 JDK 17、Android SDK 34 与 build-tools 34.0.0。通过 `JDK_HOME`、`SDK_HOME`、`GYM_KEYSTORE` 指定本地工具和签名文件，构建环境需安全注入 `FORM_ATLAS_SIGNING_PASSWORD`。覆盖安装须使用原签名。版本取自 [data.js](data.js)。
 
 ```powershell
 ./build-apk.ps1
@@ -50,7 +60,7 @@ Bash 环境可用 `bash build-apk.sh`。产物为 `dist/FormAtlas-v<版本>.apk`
 
 ## 文档索引
 
-- [工程入口](AGENTS.md) · [v5.6 变更与实测](docs/v5.6/README.md) · [UI 研究、许可与筛选流程](docs/v5.6/UI研究与取舍.md)
+- [工程入口](AGENTS.md) · [v5.7 变更与实测](docs/v5.7/README.md) · [v5.6 变更与实测](docs/v5.6/README.md) · [UI 研究、许可与筛选流程](docs/v5.6/UI研究与取舍.md)
 - [设计宪章](docs/v5.1/01-设计宪章.md) · [设计锚点](docs/v5.1/02-设计锚点.md) · [补充讨论](docs/v5.1/10-讨论锚点记录.md) · [验收清单](REQUIREMENTS_CHECKLIST.md)
 - 历史版本　[v5.5](docs/v5.5/README.md) · [v5.4](docs/v5.4/README.md) · [v5.3](docs/v5.3/README.md) · [v5.2](docs/v5.2/README.md) · [v5.1](docs/v5.1/README.md)
 - 早期资料　[v4 记录设计](docs/design-v4-weight-free-log.md) · [旧版图文指南](docs/guide/README.md) · [演示工程](docs/video/README.md)

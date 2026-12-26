@@ -16,7 +16,7 @@
 5. **单位 `kg / lbs / 片` 切换只换标签、不换算数值**，且全局生效（历史记录、草稿、summary、PR 同步重算）；`片` 不折算 kg，容量记「片次」。
 6. **按天归并**：记录页一卡一天、复制文本一天一段、动作历史一天一块；同一天多次训练的同名动作组成拼接（顺序用 `openedAt`，别用 `startAt`——补录都锚在 12:00 会撞）。
 7. **界面文案简洁、纯事实**：不要加「你应该…」「建议…」；无记录时写「暂无 / 还没有记录」。
-8. **保护用户已认可的交互价值**。保留独立候选区、左滑退回、长按纠序、5–15 次数预设和行内编辑。当前版本见 [v5.6 变更与验收](docs/v5.6/README.md)，设计依据见 v5.1 只读基线及 `REQUIREMENTS_CHECKLIST §9` 的合并裁决。
+8. **保护用户已认可的交互价值**。保留独立候选区、左滑退回、长按纠序、5–15 次数预设和行内编辑。当前版本见 [v5.7 变更与验收](docs/v5.7/README.md)，设计依据见 v5.1 只读基线及 `REQUIREMENTS_CHECKLIST §9` 的合并裁决。
 9. 改动必须过测试：`node test.js`（数据层）+ `node test-ui.js`（jsdom 界面）。新功能同时补断言。
 
 ## 2. 目录与职责
@@ -80,6 +80,12 @@ summary = { sets, exercises, volumeKg, plateVolume, plateSets, pr }
 - `exerciseVolumeGroups` 按负重、分机片次、自重次数分别生成趋势。PR 继续从原场次重算。器械图、缺图序号和合计说明在 `screens.js` 的动作详情渲染函数里。
 - 训练组行使用原生按钮，`attachDragSort` 的训练页配置允许从该按钮开始长按。输入失焦时更新现有单元格，避免替换紧接着要接收点击的节点。底栏短线依赖 `aria-current`。取舍与复核流程见 [UI 研究](docs/v5.6/UI研究与取舍.md)。
 
+### v5.7.0 维护要点
+
+- `lens.js/css` 负责底栏弹性透镜及降级偏好，`feedback.js/css` 负责页面与局部反馈。保留五个真实按钮、训练入口及周统计 3px 柱顶。动效不能阻塞输入和存档。
+- `share.js/css` 只接收被操作日卡的记录，图片与删除各有独立热区。保留勾选复制、删除确认及系统返回键关闭预览。Android 端由 `RecordShareExport.java` 与 `RecordShareProvider.java` 处理保存与临时只读分享。新增文件需同步两个构建脚本及测试。
+- 运行 [离线验收脚本](docs/v5.7/README.md) 时仅用模拟数据，勿提交本地存档、签名材料或测试目录。
+
 ## 4. 检查更新（v4.8.0 起）
 
 **前端**（`store.js` + `screens.js`）：
@@ -110,8 +116,8 @@ NODE_PATH=<jsdom 所在 node_modules> node test-ui.js
 bash build-apk.sh        # 产物 dist/FormAtlas-v<APP_VERSION>.apk
 ```
 
-- 工具链路径：`ANDROID_DEV`（默认 `C:/Users/CJY/AndroidDev`）、`JDK_HOME`、`SDK_HOME`、`GYM_KEYSTORE`。
-- Windows PowerShell 可用 `./build-apk.ps1`。覆盖安装必须使用原签名。
+- 构建工具默认位于用户主目录的 `AndroidDev`，可通过 `ANDROID_DEV`、`JDK_HOME`、`SDK_HOME`、`GYM_KEYSTORE` 覆盖。
+- Windows PowerShell 可用 `./build-apk.ps1`。覆盖安装必须使用原签名。构建时从环境注入 `FORM_ATLAS_SIGNING_PASSWORD`。
 - 改完前端：先 `node --check <file>`，再跑两套测试；改完 Java：`bash build-apk.sh` 必须编译通过，并用 `aapt2 dump badging dist/xxx.apk` 核对 versionCode/versionName/权限、用 `zipfile`/`strings` 核对 dex 里有新类与字符串。
 - jsdom 没有布局。还需在浏览器验窄屏渲染，在 Android 真机验长按拖动、左滑、软键盘和振动。
 
@@ -121,29 +127,13 @@ bash build-apk.sh        # 产物 dist/FormAtlas-v<APP_VERSION>.apk
 2. 跑两套测试，全绿。
 3. `bash build-apk.sh` 或 `./build-apk.ps1` → `dist/FormAtlas-v<版本>.apk`。
 4. 更新 `README.md` 的版本号 / 功能列表；必要时更新本文件与设计稿。
-5. `git add -A && git commit -m "v<版本>: <一句话>"`，推送 `main`。
-6. 建 Release 并上传 APK（`<TOKEN>` 需要 `repo` 权限的 GitHub token）：
-
-```bash
-VER=4.9.0
-# 1) 建 release（非 prerelease）
-curl -sS -X POST https://api.github.com/repos/zenith88huang/gym-planner/releases \
-  -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
-  -d "{\"tag_name\":\"v$VER\",\"name\":\"v$VER · 标题\",\"body\":\"更新说明\",\"prerelease\":false}"
-# 2) 上传 APK 资产（用上一步返回的 upload_url 去掉 {?name,label}）
-curl -sS -X POST "https://uploads.github.com/repos/zenith88huang/gym-planner/releases/<ID>/assets?name=FormAtlas-v$VER.apk" \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
-  --data-binary "@dist/FormAtlas-v$VER.apk"
-```
-
-7. 验证：`curl -sS https://api.github.com/repos/zenith88huang/gym-planner/releases/latest` 里 `tag_name` 是新版本且 `assets[].browser_download_url` 可访问。
-8. 旧版 App 用户：首页右上角 →「检查更新」→ 立即更新。
-
-> 网络提示：本开发机（WorkBuddy 沙箱）到 `github.com` 的默认 DNS / 代理不稳。`api.github.com`、`uploads.github.com` 直连可用；`github.com` 需要 `curl --resolve github.com:443:<IP>`（可用 IP：140.82.112.3 / 140.82.121.4 / 20.27.177.113）或走仓库旁的 `gh-sync.sh`。这只影响开发机，不影响手机端。
+5. 逐项暂存本版文件，检查差异及隐私，提交后核对远程基线，正常快进推送 `main`。
+6. 创建指向已推送提交的草稿 Release，上传签名 APK。核对资产名、大小、SHA-256，避免覆盖既有标签或发布。
+7. 发布正式版后核对 latest、标签提交和 APK 下载入口，验证应用内检查更新依赖的字段。
 
 ## 7. 测试约定
 
-- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.6.0）为 **数据层 268 项 + 界面 334 项**。
+- `test-body.js`、`test-ui-body.js` 末尾打印 `结果: N 通过, 0 失败` / `UI 测试结果: N 通过, 0 失败`，有失败会 `throw`。当前基线（v5.7.0）为 **数据层 268 项 + 界面 355 项**。
 - 界面测试是**同步**执行：测同步路径的功能（如检查更新的原生桥分支）用 `window.AndroidBridge = {...}` stub + 直接 `.click()`；异步路径（`fetch`）在测试末尾只断言请求已发出，完整异步流程用临时探针验证后删除。
 - 新增界面测试如果会往 `state.logs` 里塞记录，**测完要清理**再继续后面的断言（后面的用例按记录条数写死了）。
 - `window.AndroidBridge = undefined` 可以模拟「网页预览 / 没有原生桥」。
