@@ -292,12 +292,12 @@ function selectedLogs() {
 }
 
 // 一组组数据的小表：行=重量/次数/RIR，列=第 N 组（记录页与动作历史共用）
-function setsTableHTML(sets, unit) {
+function setsTableHTML(sets, unit, offset = 0) {
   const u = unitLabel(unit);
   const hasRir = sets.some(s => s.rir !== null && s.rir !== undefined);
 
   let head = '<tr class="la-no"><th></th>';
-  sets.forEach((s, i) => { head += '<th>' + (i + 1) + '</th>'; });
+  sets.forEach((s, i) => { head += '<th>' + (offset + i + 1) + '</th>'; });
   head += '</tr>';
 
   // 自重动作（全部组重量为 0）不画一排 0，直接标「自重」
@@ -2183,7 +2183,7 @@ function volumeChartSVG(series) {
     return '<div class="chart-empty">至少 2 次记录才会出现趋势</div>';
   }
   const W = 320, H = 150, padX = 16, padTop = 30, padBottom = 24;
-  const vals = series.map(p => p.volumeKg);
+  const vals = series.map(p => p.value);
   const max = Math.max.apply(null, vals);
   const min = Math.min.apply(null, vals);
   const span = (max - min) || max || 1;
@@ -2191,25 +2191,24 @@ function volumeChartSVG(series) {
   const X = i => padX + (W - padX * 2) * (i / (n - 1));
   const Y = v => (H - padBottom) - ((H - padTop - padBottom) * ((v - min) / span));
 
-  const pts = series.map((p, i) => X(i).toFixed(1) + "," + Y(p.volumeKg).toFixed(1)).join(" ");
+  const pts = series.map((p, i) => X(i).toFixed(1) + "," + Y(p.value).toFixed(1)).join(" ");
   const dots = series.map((p, i) =>
-    '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p.volumeKg).toFixed(1) + '" r="2.6" fill="var(--accent)"/>').join("");
+    '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p.value).toFixed(1) + '" r="2.6" fill="var(--accent)"/>').join("");
   const labels = series.map((p, i) => {
     const back = n - 1 - i;
     const t = back === 0 ? "本次" : (back === 1 ? "上次" : back + "次前");
     return '<text x="' + X(i).toFixed(1) + '" y="' + (H - 7) + '" font-size="7.5" fill="#55617a" text-anchor="middle">' + t + '</text>';
   }).join("");
-  const volTxt = p => (p.volumeText || fmtVolume(p.volumeKg));
   const maxP = series[vals.indexOf(max)];
   const lastP = series[n - 1];
   // 最大值正好是最后一次时，只保留右侧「本次」标签，别重复画两个一样的数
-  const topTxt = maxP === lastP ? "" : '<text x="' + padX + '" y="10" font-size="8.5" fill="var(--text-dim)">' + volTxt(maxP) + '</text>';
-  const lastTxt = '<text x="' + (W - padX) + '" y="' + (Y(lastP.volumeKg) - 17).toFixed(1) +
-    '" font-size="8.5" fill="var(--accent)" text-anchor="end">' + volTxt(lastP) + '</text>';
+  const topTxt = maxP === lastP ? "" : '<text x="' + padX + '" y="10" font-size="8.5" fill="var(--text-dim)">' + maxP.volumeText + '</text>';
+  const lastTxt = '<text x="' + (W - padX) + '" y="' + (Y(lastP.value) - 17).toFixed(1) +
+    '" font-size="8.5" fill="var(--accent)" text-anchor="end">' + lastP.volumeText + '</text>';
   // 每个点上方标当次的重量（最大重量）：一眼看出这次进步来自「加重量」还是「加次数」
   const wtLabels = series.map((p, i) =>
     p.weightText
-      ? '<text x="' + X(i).toFixed(1) + '" y="' + (Y(p.volumeKg) - 6).toFixed(1) +
+      ? '<text x="' + X(i).toFixed(1) + '" y="' + (Y(p.value) - 6).toFixed(1) +
           '" font-size="7.2" fill="var(--text-dim)" text-anchor="middle">' + esc(p.weightText) + '</text>'
       : ""
   ).join("");
@@ -2220,14 +2219,57 @@ function volumeChartSVG(series) {
     '</svg>';
 }
 
+function equipmentHistoryArtHTML(equipmentId) {
+  if (!equipmentId) return '<span class="hist-count">未记录</span>';
+  const equipment = Object.values(EQUIPMENT).find(item => item.id === equipmentId);
+  return '<span class="equipment-history-name" role="img" aria-label="' + esc(equipment?.name || "已记录，暂无配图") + '">' +
+    (equipmentArtHTML(equipmentId) || '<span class="equipment-art" aria-hidden="true"><span class="equipment-empty-frame"></span></span>') + '</span>';
+}
+
 function equipmentHistoryHTML(ex) {
   return equipmentOptions(ex).map(equipment => {
     const history = equipmentHistory(ex, equipment.id);
     return '<div class="set-card glass equipment-history"><div class="sd-row"><span class="sd-label">同机历史</span>' +
-      '<span class="hist-count equipment-history-name" role="img" aria-label="' + esc(equipment.name) + '">' + equipmentArtHTML(equipment.id) + '</span></div>' + (history.length
+      equipmentHistoryArtHTML(equipment.id) + '</div>' + (history.length
         ? history.map(({ log, entry }) => '<div class="hist-day"><div class="hist-date">' +
           fmtDateShort(logDate(log)) + '</div>' + setsTableHTML(entry.sets.filter(setDone), entry.unit) + '</div>').join("")
         : '<div class="sd-note">暂无这台器械的记录</div>') + '</div>';
+  }).join("");
+}
+
+function dayEntryHistoryHTML(entry) {
+  const groups = dayEntrySetGroups(entry);
+  const hasEquipment = groups.some(group => group.equipmentId);
+  let offset = 0;
+  return groups.map(({ equipmentId, unit, sets }) => {
+    const source = hasEquipment ? equipmentHistoryArtHTML(equipmentId) : "";
+    const table = setsTableHTML(sets, unit, offset);
+    offset += sets.length;
+    return '<div class="hist-source" data-equipment-id="' + esc(equipmentId || "") + '">' + source + table + '</div>';
+  }).join("");
+}
+
+function exerciseVolumeHistoryHTML(groups) {
+  if (!groups.length) {
+    return '<div class="set-card glass"><div class="sd-note">还没有这个动作的记录</div></div>' +
+      '<div class="chart-card glass"><div class="chart-title">容量趋势</div>' + volumeChartSVG([]) + '</div>';
+  }
+  return groups.map(({ kind, equipmentId, best, series }) => {
+    const bodyweight = kind === "reps";
+    const source = kind === "plates" ? equipmentHistoryArtHTML(equipmentId) : "";
+    return '<div class="hist-volume-group" data-volume-kind="' + kind + '" data-equipment-id="' + esc(equipmentId || "") + '">' +
+      '<div class="set-card glass">' +
+        '<div class="sd-row"><span class="sd-label">' + (bodyweight ? "最近一次（自重）" : "历史最大容量") + '</span>' +
+          '<span class="sd-value">' + (bodyweight ? "自重" : best.volumeText) + '</span></div>' +
+        '<div class="sd-note">' + fmtDateShort(best.date) + '</div>' +
+        '<div class="sd-sets">' + esc(best.setsText) + '</div>' +
+      '</div>' +
+      '<div class="chart-card glass">' +
+        '<div class="sd-row"><div class="chart-title">' + (bodyweight ? "次数趋势" : (kind === "plates" ? "片次趋势" : "容量趋势")) +
+          '<span class="chart-sub">最近 ' + series.length + ' 次（右侧为最近）</span></div>' + source + '</div>' +
+        volumeChartSVG(series) +
+      '</div>' +
+    '</div>';
   }).join("");
 }
 
@@ -2259,8 +2301,7 @@ function renderExDetail(root, params) {
   const history = !liveExercise && entriesOfExercise(params.id).find(entry => entry.exerciseId === params.id);
   const ex = liveExercise || (history && { ...history, id: history.exerciseId });
   if (!ex) { navigate("main", null, { replace: true }); return null; }
-  const best = exerciseMaxVolume(ex.id, ex.name);
-  const series = exerciseVolumeSeries(ex.id, ex.name, 8);
+  const volumeGroups = exerciseVolumeGroups(ex.id, ex.name);
   const histDays = exerciseHistoryDays(ex.id, ex.name);   // 新→旧，一天一块
   const unit = ex.unit || "kg";
 
@@ -2282,20 +2323,7 @@ function renderExDetail(root, params) {
         (unit === "片" ? '<div class="sd-note">按片记录时容量记作「片次」，不与 kg 相加</div>' : '') +
       '</div>' : '') +
       exMappingCardHTML(ex, !!liveExercise) +
-      (best
-        ? '<div class="set-card glass">' +
-            '<div class="sd-row"><span class="sd-label">' + (best.isBodyweight ? "最近一次（自重）" : "历史最大容量") + '</span>' +
-              '<span class="sd-value">' + best.volumeText + '</span></div>' +
-            '<div class="sd-note">' + fmtDateShort(best.date) +
-              (best.isBodyweight ? ' · 自主动作没有重量，按总次数看趋势' : '') + '</div>' +
-            '<div class="sd-sets">' + esc(best.setsText) + '</div>' +
-          '</div>'
-        : '<div class="set-card glass"><div class="sd-note">还没有这个动作的记录</div></div>') +
-      '<div class="chart-card glass">' +
-        '<div class="chart-title">' + (best && best.isBodyweight ? "次数趋势" : "容量趋势") +
-          '<span class="chart-sub">最近 ' + series.length + ' 次（右侧为最近）</span></div>' +
-        volumeChartSVG(series) +
-      '</div>' +
+      exerciseVolumeHistoryHTML(volumeGroups) +
       equipmentHistoryHTML(ex) +
       '<div class="set-card glass hist-card">' +
         '<div class="sd-row"><span class="sd-label">历史记录</span>' +
@@ -2305,7 +2333,7 @@ function renderExDetail(root, params) {
               '<div class="hist-day">' +
                 '<div class="la-head"><span class="hist-date">' + fmtDateShort(d.date) + '</span>' +
                   '<span class="la-vol">' + entryVolumeDisplay(d.entry).text + '</span></div>' +
-                setsTableHTML(d.entry.sets, d.entry.unit) +
+                dayEntryHistoryHTML(d.entry) +
               '</div>').join("")
           : '<div class="sd-note">还没有这个动作的记录</div>') +
       '</div>' +

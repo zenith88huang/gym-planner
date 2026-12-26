@@ -47,7 +47,6 @@ function approxKg(w, unit) {
 // 「片」= 器械片数，不知道每片多重（动滑轮等），只在同器械内可比，无法折算 kg
 const UNITS = ["kg", "lbs", "片"];
 function isPlateUnit(unit) { return unit === "片"; }
-function volumeUnitLabel(unit) { return isPlateUnit(unit) ? "片次" : "kg"; }
 
 // 安卓原生存储优先（WebView 中 file:// localStorage 可能被禁用）
 function hasNativeStore() {
@@ -416,8 +415,9 @@ function setVolumeRaw(entry, set) {
 }
 // 单组容量折算 kg；「片」无法折算，返回 0（单独走 entryPlateVolume）
 function setVolumeKg(entry, set) {
-  if (isPlateUnit(entry.unit)) return 0;
-  return toKg(setVolumeRaw(entry, set), entry.unit);
+  const unit = (set.source || entry).unit;
+  if (isPlateUnit(unit)) return 0;
+  return toKg(setVolumeRaw(entry, set), unit);
 }
 // 一个动作的原始容量（该动作自己单位下的 重量×次数 之和）
 function entryVolumeRaw(entry) {
@@ -425,11 +425,11 @@ function entryVolumeRaw(entry) {
   return done.reduce((n, s) => n + setVolumeRaw(entry, s), 0);
 }
 function entryVolumeKg(entry) {
-  if (isPlateUnit(entry.unit)) return 0;
-  return toKg(entryVolumeRaw(entry), entry.unit);
+  return (entry.sets || []).filter(setDone).reduce((n, set) => n + setVolumeKg(entry, set), 0);
 }
 function entryPlateVolume(entry) {
-  return isPlateUnit(entry.unit) ? entryVolumeRaw(entry) : 0;
+  return (entry.sets || []).filter(set => setDone(set) && isPlateUnit((set.source || entry).unit))
+    .reduce((n, set) => n + setVolumeRaw(entry, set), 0);
 }
 function logVolumeKg(log) {
   return log.entries.reduce((n, e) => n + entryVolumeKg(e), 0);
@@ -439,11 +439,13 @@ function logPlateVolume(log) {
 }
 // 一个动作的总容量在界面上怎么显示：{ value, text }
 function entryVolumeDisplay(entry) {
-  if (isPlateUnit(entry.unit)) {
-    const v = entryVolumeRaw(entry);
-    return { value: v, text: Math.round(v) + " 片次" };
-  }
   const kg = entryVolumeKg(entry);
+  const plate = entryPlateVolume(entry);
+  const hasPlate = isPlateUnit(entry.unit) || (entry.sets || []).some(set => setDone(set) && isPlateUnit(set.source?.unit));
+  if (hasPlate) {
+    const text = Math.round(plate) + " 片次";
+    return kg ? { value: null, text: fmtVolume(kg) + " + " + text } : { value: plate, text };
+  }
   // 自重动作重量为 0，容量恒为 0，别显示「0 kg」
   if (!kg) return { value: 0, text: "自重" };
   return { value: kg, text: fmtVolume(kg) };
@@ -930,7 +932,7 @@ function groupLogsByDate(logs) {
 
 // 一天里多次训练的同名动作合并成一个条目，组按训练先后拼接
 function mergeDayEntries(dayLogs) {
-  const out = [], map = {};
+  const map = new Map();
   // 先按时间正序，保证「先做的组在前」
   // 用 openedAt（真实开始时刻）：startAt 对补录固定在当天 12:00，同日多次会撞时间
   (dayLogs || []).slice().sort((a, b) =>
@@ -940,34 +942,51 @@ function mergeDayEntries(dayLogs) {
       const done = (en.sets || []).filter(setDone);
       if (!done.length) return;
       const key = exerciseNameKey(en.name) || en.exerciseId || "";
-      if (!map[key]) {
-        map[key] = {
+      const source = { equipmentId: en.equipmentId || null, unit: unitLabel(en.unit) };
+      if (!map.has(key)) {
+        map.set(key, {
           id: key, exerciseId: en.exerciseId, name: en.name, part: en.part,
-          unit: en.unit || "kg", sets: []
-        };
-        out.push(map[key]);
+          unit: source.unit, sets: []
+        });
       }
-      map[key].sets = map[key].sets.concat(done);
+      // 派生快照，保留原始组和 PR 标记，且不改变场次的持久化结构。
+      const merged = map.get(key);
+      done.forEach(set => merged.sets.push({ ...set, source }));
     });
   });
-  return out;
+  return [...map.values()];
+}
+
+// 只归并相邻的同机同单位组，保留同日换机再回到原机的先后顺序。
+function dayEntrySetGroups(entry) {
+  const groups = [];
+  entry.sets.forEach(set => {
+    const { equipmentId, unit } = set.source;
+    let group = groups[groups.length - 1];
+    if (!group || group.equipmentId !== equipmentId || group.unit !== unit) {
+      group = { equipmentId, unit, sets: [] };
+      groups.push(group);
+    }
+    group.sets.push(set);
+  });
+  return groups;
 }
 
 // 一天的整体统计
 function dayStats(dayLogs) {
-  const exMap = {};
+  const exercises = new Set();
   let sets = 0, dur = 0, hasDur = false;
   (dayLogs || []).forEach(l => {
     (l.entries || []).forEach(en => {
       const done = (en.sets || []).filter(setDone);
-      if (done.length) { sets += done.length; exMap[exerciseNameKey(en.name) || en.exerciseId || ""] = 1; }
+      if (done.length) { sets += done.length; exercises.add(exerciseNameKey(en.name) || en.exerciseId || ""); }
     });
     if (l.durationMin) { dur += l.durationMin; hasDur = true; }
   });
   return {
     times: (dayLogs || []).length,
     sets: sets,
-    exercises: Object.keys(exMap).length,
+    exercises: exercises.size,
     durationMin: hasDur ? dur : 0
   };
 }
@@ -989,68 +1008,56 @@ function exerciseHistoryDays(exerciseId, name) {
 }
 
 // ---------- 动作容量统计 ----------
-// 某动作历史容量最大的那一次：{ volumeKg, volumeText, volumeUnit, date, setsText, entry }
-// 只在同一动作内比较，而同一动作的单位是统一的（改单位会同步历史），所以可比
-function exerciseMaxVolume(exerciseId, name) {
-  let best = null, lastDone = null;
-  (state.logs || []).forEach(log => {                    // logs 是新→旧
-    (log.entries || []).forEach(en => {
-      if (!matchesExercise(en, exerciseId, name)) return;
-      const done = (en.sets || []).filter(setDone);
-      if (done.length && !lastDone) {
-        lastDone = { entry: en, date: log.date || fmtDateFull(log.startAt), logId: log.id };
-      }
-      const dv = entryVolumeDisplay(en);
-      if (!dv.value) return;                            // 自重动作容量恒为 0，后面单独兜底
-      if (!best || dv.value > best.volumeKg + 0.001) {
-        best = {
-          volumeKg: dv.value, volumeText: dv.text, volumeUnit: volumeUnitLabel(en.unit),
-          date: log.date || fmtDateFull(log.startAt), entry: en, logId: log.id
-        };
+// 历史最大值与趋势共用可比口径：重量折 kg，片次按器械分开，自重单列次数。
+function exerciseVolumeGroups(exerciseId, name, limit = 8) {
+  const groups = new Map();
+  (state.logs || []).slice().sort(logSortNewestFirst).forEach(log => {
+    (log.entries || []).slice().reverse().forEach(entry => {
+      if (!matchesExercise(entry, exerciseId, name)) return;
+      const done = (entry.sets || []).filter(setDone);
+      if (!done.length) return;
+      const volume = entryVolumeDisplay(entry);
+      const kind = !volume.value ? "reps" : (isPlateUnit(entry.unit) ? "plates" : "weight");
+      const equipmentId = kind === "plates" ? entry.equipmentId || null : null;
+      const key = JSON.stringify([kind, equipmentId]);
+      if (!groups.has(key)) groups.set(key, { kind, equipmentId, best: null, series: [] });
+      const group = groups.get(key);
+      const value = kind === "reps" ? done.reduce((sum, set) => sum + setTotalReps(set), 0) : volume.value;
+      const maxWeight = done.reduce((max, set) => Math.max(max, setWeight(set)), 0);
+      const point = {
+        value, volumeText: kind === "reps" ? value + " 次" : volume.text,
+        weightText: maxWeight > 0 ? fmtWeight(maxWeight) + unitLabel(entry.unit) : "自重",
+        date: logDate(log)
+      };
+      if (group.series.length < limit) group.series.unshift(point);
+      if (!group.best || (kind !== "reps" && value > group.best.value + 0.001)) {
+        group.best = { ...point, entry, logId: log.id, setsText: done.map(set => {
+          const weight = setWeight(set);
+          return (weight > 0 ? fmtWeight(weight) + unitLabel(entry.unit) + "×" : "") + setTotalReps(set);
+        }).join(" / ") };
       }
     });
   });
-  // 自重动作没有容量可比，退化成「最近一次的表现」
-  if (!best && lastDone) {
-    best = {
-      volumeKg: 0, volumeText: "自重", volumeUnit: "自重", isBodyweight: true,
-      date: lastDone.date, entry: lastDone.entry, logId: lastDone.logId
-    };
-  }
-  if (!best) return null;
-  best.setsText = (best.entry.sets || []).filter(setDone).map(s => {
-    const w = setWeight(s);
-    return (w > 0 ? fmtWeight(w) + unitLabel(best.entry.unit) + "×" : "") + setTotalReps(s);
-  }).join(" / ");
-  return best;
+  return [...groups.values()];
 }
 
-// 某动作的容量序列（旧→新），默认最近 8 次
-// 自重动作容量恒为 0，改用「总次数」当纵轴，否则趋势图永远是空的
+// 旧调用返回单个可比组，动作详情通过 exerciseVolumeGroups 查看全部组。
+function exerciseMaxVolume(exerciseId, name) {
+  const groups = exerciseVolumeGroups(exerciseId, name);
+  const group = groups.find(item => item.kind !== "reps") || groups[0];
+  if (!group) return null;
+  const isBodyweight = group.kind === "reps";
+  return { ...group.best, isBodyweight, volumeKg: isBodyweight ? 0 : group.best.value,
+    volumeText: isBodyweight ? "自重" : group.best.volumeText,
+    volumeUnit: isBodyweight ? "自重" : (group.kind === "plates" ? "片次" : "kg") };
+}
+
 function exerciseVolumeSeries(exerciseId, name, limit) {
-  const out = [];
-  (state.logs || []).slice().reverse().forEach(log => {     // logs 是新→旧，反转成旧→新
-    (log.entries || []).forEach(en => {
-      if (!matchesExercise(en, exerciseId, name)) return;
-      const done = (en.sets || []).filter(setDone);
-      if (!done.length) return;
-      const dv = entryVolumeDisplay(en);
-      let val = dv.value, txt = dv.text;
-      if (!val) {
-        val = done.reduce((n, s) => n + setTotalReps(s), 0);
-        txt = val + " 次";
-      }
-      let maxW = 0;
-      done.forEach(s => { const w = setWeight(s); if (w > maxW) maxW = w; });
-      out.push({
-        volumeKg: val, volumeText: txt, volumeUnit: volumeUnitLabel(en.unit),
-        weightText: maxW > 0 ? fmtWeight(maxW) + unitLabel(en.unit) : "自重",
-        date: log.date || fmtDateFull(log.startAt)
-      });
-    });
-  });
-  const n = limit || 8;
-  return out.length > n ? out.slice(out.length - n) : out;
+  const groups = exerciseVolumeGroups(exerciseId, name, limit || 8);
+  const group = groups.find(item => item.kind !== "reps") || groups[0];
+  if (!group) return [];
+  const volumeUnit = group.kind === "plates" ? "片次" : "kg";
+  return group.series.map(point => ({ ...point, volumeKg: point.value, volumeUnit }));
 }
 
 // ---------- 候选池排序：上一次练过的动作排前面（v4.6） ----------
@@ -1262,27 +1269,30 @@ function padDisplay(s, width) {
 function buildLogsText(logs) {
   if (!logs || !logs.length) return "";
   const header = ["动作", "组数", "重量", "次数", "RIR"];
+  const machines = Object.values(EQUIPMENT);
   const sections = [];
 
   groupLogsByDate(logs).forEach(g => {
     const stats = dayStats(g.logs);
-    const rows = mergeDayEntries(g.logs).map(en => {
-      const done = en.sets;
-      const ws = [];
-      done.forEach(set => {
-        const w = fmtWeight(setWeight(set));
-        if (ws.indexOf(w) < 0) ws.push(w);
+    const rows = mergeDayEntries(g.logs).flatMap(en => {
+      const groups = dayEntrySetGroups(en);
+      const hasEquipment = groups.some(group => group.equipmentId);
+      return groups.map(({ equipmentId, unit, sets }) => {
+        const machine = machines.find(item => item.id === equipmentId);
+        const source = hasEquipment ? "（" + (machine?.name || equipmentId || "未记录") + "）" : "";
+        const weights = sets.map(set => setWeight(set));
+        const uniform = weights.every(weight => weight === weights[0]);
+        const wTxt = uniform && weights[0] === 0 ? "自重" :
+          (uniform ? fmtWeight(weights[0]) : weights.map(fmtWeight).join("/")) + " " + unit;
+        const hasRir = sets.some(set => set.rir != null);
+        return [
+          en.name + source,
+          String(sets.length),
+          wTxt,
+          sets.map(set => setTotalReps(set)).join(" / "),
+          hasRir ? sets.map(set => set.rir == null ? "-" : String(set.rir)).join(" / ") : ""
+        ];
       });
-      const bodyweight = done.every(set => setWeight(set) === 0);
-      const wTxt = bodyweight ? "自重" : (ws.length === 1 ? ws[0] : ws.join("/")) + " " + unitLabel(en.unit);
-      const hasRir = done.some(set => set.rir !== null && set.rir !== undefined);
-      return [
-        en.name,
-        String(done.length),
-        wTxt,
-        done.map(set => setTotalReps(set)).join(" / "),
-        hasRir ? done.map(set => (set.rir === null || set.rir === undefined) ? "-" : String(set.rir)).join(" / ") : ""
-      ];
     });
     sections.push({
       date: g.date,

@@ -1378,6 +1378,13 @@ body::before {
 .hist-card { padding: 14px 16px 8px; }
 .hist-count { font-size: 11.5px; color: var(--text-faint); }
 .hist-day { padding: 9px 0 5px; }
+.hist-source + .hist-source {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--glass-border);
+}
+.hist-source > .equipment-history-name .equipment-art { width: 34px; height: 40px; }
+.hist-source > .hist-count { padding-block: 5px; color: var(--text-dim); }
 .hist-day + .hist-day { border-top: 1px dashed rgba(255,255,255,.07); }
 .hist-date { font-size: 12px; color: var(--text-dim); font-weight: 600; }
 
@@ -1633,7 +1640,9 @@ body::before {
 
 /* W4 续：动作详情 5 卡 → 账页式无框分节；日详情外层大卡 → 无框。 */
 .exdetail-screen .card-list > .set-card.glass,
-.exdetail-screen .card-list > .chart-card.glass {
+.exdetail-screen .card-list > .chart-card.glass,
+.hist-volume-group > .set-card.glass,
+.hist-volume-group > .chart-card.glass {
   margin: 0 !important; padding: 14px 0 12px !important;
   background: transparent !important; border: 0 !important;
   border-top: 1px solid var(--glass-border) !important;
@@ -1641,6 +1650,7 @@ body::before {
 }
 .exdetail-screen .card-list > :first-child { border-top: 0 !important; padding-top: 4px !important; }
 .exdetail-screen .chart-card { padding-bottom: 8px !important; }
+.hist-volume-group .chart-title { flex: 1; flex-wrap: wrap; gap: 4px 12px; }
 .exdetail-screen .history-name { font-weight: 500; }
 .day-view-v52 {
   margin: 0 !important; padding: 16px 16px 14px !important;

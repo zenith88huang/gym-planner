@@ -768,6 +768,65 @@ ok(APP_VERSION === "5.5.0" && APP_VERSION_CODE === 31, "版本常量不符: " + 
   state = savedState;
 }
 
+// D-17：同日异机、异单位、未标旧档和换机再返回，来源随每个完成组保留。
+{
+  const savedState = state;
+  const machine = EQUIPMENT.machineLateralRaiseGrip;
+  const ex = { id: "d17", name: machine.exercise, part: machine.part, unit: "kg" };
+  const entry = (id, unit, equipmentId, values) => ({
+    ...ex, id, exerciseId: id === "legacy" ? "retired-id" : ex.id, unit,
+    ...(equipmentId ? { equipmentId } : {}),
+    sets: values.map(([weight, reps, rir, done], i) => ({ setNo: i + 1, weight, reps, rir, done: done ?? true }))
+  });
+  const log = (id, openedAt, entries) => ({
+    id, date: "2026-12-20", startAt: 1, openedAt, durationMin: 10, parts: [ex.part], entries
+  });
+  const old = log("early", 10, [entry("legacy", "kg", null, [[7, 8, 0]])]);
+  const first = log("first", 20, [entry("machine-first", "kg", machine.id, [[10, 5, null]])]);
+  const other = log("other", 30, [entry("different-machine", "lbs", "d17-alt", [[30, 6, null]])]);
+  const next = log("next", 40, [
+    entry("mixed-units", "片", machine.id, [[4, 5, null]]),
+    entry("return", "kg", machine.id, [[12, 7, 0], [10, 6, null], [12, 4, 2], [99, 12, null, false]]),
+    entry("different-plates", "片", "d17-alt", [[3, 8, null]])
+  ]);
+  state = readBackup(JSON.stringify({ version: 4, exercises: [ex], logs: [next, other, old, first] }));
+  recalcPRs();
+  const before = JSON.stringify(state);
+  const merged = mergeDayEntries(state.logs);
+  const groups = dayEntrySetGroups(merged[0]);
+  ok(merged.length === 1 && merged[0].sets.length === 8 && dayStats(state.logs).exercises === 1,
+    "D-17 同名和异 ID 旧档仍计作一个动作，未完成的 99 kg 组不进历史");
+  ok(groups.map(g => [g.equipmentId, g.unit, g.sets.length].join(":")).join("|") ===
+    ":kg:1|" + machine.id + ":kg:1|d17-alt:lbs:1|" + machine.id + ":片:1|" + machine.id + ":kg:3|d17-alt:片:1",
+    "D-17 同日相邻来源按 openedAt 排序，换机返回和同机异单位不得串组");
+  ok(merged[0].sets[0].source.equipmentId === null && merged[0].sets[0].rir === 0 &&
+    merged[0].sets[6].source.equipmentId === machine.id && merged[0].sets[6].rir === 2,
+    "D-17 完成组逐组携带原器械，RIR 的 0 和具体数值完整保留");
+  const kg = 56 + 50 + 30 * 6 * LB_TO_KG + 192;
+  const display = entryVolumeDisplay(merged[0]);
+  ok(Math.abs(entryVolumeKg(merged[0]) - kg) < 0.001 && entryPlateVolume(merged[0]) === 44 &&
+    display.value === null && display.text === "380 kg + 44 片次", "D-17 混合历史把磅折成 kg、片次单列");
+  const copy = buildLogsText(state.logs);
+  ok((copy.match(/2026-12-20/g) || []).length === 1 && copy.indexOf("（未记录）") < copy.indexOf("（" + machine.name + "）") &&
+    /（d17-alt）\s+1\s+30 lbs\s+6/.test(copy) && /12\/10\/12 kg\s+7 \/ 6 \/ 4\s+0 \/ - \/ 2/.test(copy),
+    "D-17 复制保留一天一段、来源、单位及各组重量次数对应关系");
+  ok(groups.map(g => g.sets.filter(set => set.pr).length).join(",") === "0,0,0,0,3,0" &&
+    groups[4].sets.map(set => set.prWeight).join(",") === "true,false,true", "D-17 PR 沿用原场次同机同单位基线");
+  ok(equipmentHistory(ex, machine.id).length === 3 && equipmentHistory(ex, "d17-alt").length === 2,
+    "D-17 同机历史独立匹配，未标旧档不分给任何已知器械");
+  const volume = exerciseVolumeGroups(ex.id, ex.name);
+  const byBasis = volume.map(({ kind, equipmentId, best, series }) => [kind, equipmentId, best.value, series.length].join(":"));
+  ok(byBasis.includes("weight::192:4") && byBasis.includes("plates:" + machine.id + ":20:1") &&
+    byBasis.includes("plates:d17-alt:24:1"), "D-17 历史最大及趋势仅对可比的容量组排序");
+  ok(JSON.stringify(state) === before && !("equipmentId" in state.logs[2].entries[0]),
+    "D-17 历史与复制只派生数据，原始组和未标旧档序列化保持一致");
+  state.logs.push({ ...log("different-day", 100, [entry("bodyweight", "kg", null, [[0, 100, null]])]), date: "2026-12-21" });
+  const bodyweight = exerciseVolumeGroups(ex.id, ex.name).find(group => group.kind === "reps");
+  ok(bodyweight.best.volumeText === "100 次" && bodyweight.series.length === 1,
+    "D-17 混合历史单列自重次数，不串入负重容量趋势");
+  state = savedState;
+}
+
 // W1-X03：同日多场按 openedAt（不是数组顺序/startAt），不读同日未来。
 {
   const savedState = state;
