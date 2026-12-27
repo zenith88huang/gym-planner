@@ -153,7 +153,7 @@ function readBackup(text) {
     if (!("entries" in item)) return data.version !== 4;
     return isObjectList(item.entries) && item.entries.every(isEntry);
   };
-  if (!isObject(data) || !isObjectList(data.exercises) ||
+  if (!isObject(data) || data.format === "form-atlas-training/1" || "_atlasReceiver" in data || !isObjectList(data.exercises) ||
       ("logs" in data && (!isObjectList(data.logs) || !data.logs.every(hasEntries))) ||
       (data.version === 4 && !("logs" in data)) ||
       (data.draft != null && (!isObject(data.draft) || !hasEntries(data.draft))) ||
@@ -196,9 +196,11 @@ function loadState() {
 }
 
 let state = loadState();
+let lastTrainingProjection = null;
 
 function saveState() {
   const saved = !stateReadFailed && rawWrite(JSON.stringify(state));
+  if (saved) syncTrainingHistory(false);
   if (!saved && typeof toast === "function") {
     toast(stateReadFailed ? "原存档无法读取。请在设置中恢复备份" : "写入失败，请重试");
   }
@@ -352,6 +354,65 @@ function lastAutoBackupText() {
   return "";
 }
 
+// Keep the transfer contract aligned with the read-only Atlas receiver.
+function projectTrainingSync(data) {
+  const fields = (record, names) => Object.fromEntries(names
+    .filter(name => Object.prototype.hasOwnProperty.call(record, name) &&
+      (record[name] === null || ["string", "number", "boolean"].includes(typeof record[name])))
+    .map(name => [name, record[name]]));
+  const used = new Set(data.logs.flatMap(log => log.entries.flatMap(e =>
+    [e.name.trim(), e.exerciseId || e.id])));
+  const mappings = Object.entries(data.ui.reviewMappings || {}).flatMap(([name, mapping]) => {
+    if (!used.has(name)) return [];
+    if (!mapping || typeof mapping !== "object" || Array.isArray(mapping)) return [];
+    return [[name, Object.fromEntries(["primary", "secondary"].filter(role => Array.isArray(mapping[role]))
+      .map(role => [role, mapping[role].filter(id => typeof id === "string")]))]];
+  });
+  const muscles = new Set(mappings.flatMap(([, roles]) => Object.values(roles).flat()));
+  return {
+    format: "form-atlas-training/1",
+    logs: data.logs.map(log => ({
+      ...fields(log, ["date", "startAt", "openedAt"]),
+      entries: log.entries.map(entry => ({
+        ...fields(entry, ["name", "part", "unit", "equipmentId", "exerciseId", "id"]),
+        sets: entry.sets.map(set => ({
+          ...fields(set, ["skipped", "rir", "afterRestReps"]),
+          done: setDone(set),
+          weight: setWeight(set),
+          reps: setReps(set),
+          ...(set.actual?.afterRestReps == null ? {} : {
+            actual: fields(set.actual, ["afterRestReps"])
+          })
+        }))
+      }))
+    })),
+    ui: {
+      reviewMappings: Object.fromEntries(mappings),
+      reviewCustomMuscles: Object.fromEntries(Object.entries(data.ui.reviewCustomMuscles || {})
+        .filter(([id, name]) => muscles.has(id) && typeof name === "string"))
+    }
+  };
+}
+
+function trainingSyncStatus() {
+  try {
+    return JSON.parse(window.AndroidBridge?.trainingSyncStatus?.() || "null");
+  } catch (e) { return null; }
+}
+
+function syncTrainingHistory(force = true) {
+  try {
+    if (stateReadFailed) return false;
+    const status = trainingSyncStatus();
+    if (!status?.enabled) { lastTrainingProjection = null; return false; }
+    const json = JSON.stringify(projectTrainingSync(state));
+    if (!force && status.phase !== "error" && json === lastTrainingProjection) return true;
+    if (window.AndroidBridge.writeTrainingSync(json, force) !== true) return false;
+    lastTrainingProjection = json;
+    return true;
+  } catch (e) { return false; }
+}
+
 function exportData(text = JSON.stringify(state, null, 2), name = backupFileName()) {
   const blob = new Blob([text], { type: "application/json" });
   const a = document.createElement("a");
@@ -378,6 +439,7 @@ function applyImportedJSON(text) {
     state = imported;
     stateReadFailed = false;
     autoBackup();
+    syncTrainingHistory(false);
     return true;
   } catch (e) {
     return false;

@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private SharedPreferences prefs;
     private RecordShareExport recordShare;
+    private TrainingSync trainingSync;
     private static final int REQ_PICK = 1001;
     private static final String RELEASE_API = "https://api.github.com/repos/zenith88huang/gym-planner/releases/latest";
     // v5.4：应用内更新会话/进度（下载线程与 JS 进度弹窗共享）。
@@ -66,6 +67,7 @@ public class MainActivity extends Activity {
 
         prefs = getSharedPreferences("gymplanner", Context.MODE_PRIVATE);
         recordShare = new RecordShareExport(this, savedInstanceState);
+        trainingSync = TrainingSync.get(this);
 
         Window w = getWindow();
         w.setStatusBarColor(0xFF0A0E15);
@@ -130,6 +132,21 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+
+        @JavascriptInterface
+        public String trainingSyncStatus() {
+            return trainingSync.statusJson();
+        }
+
+        @JavascriptInterface
+        public boolean setTrainingSyncEnabled(boolean enabled) {
+            return trainingSync.setEnabled(enabled);
+        }
+
+        @JavascriptInterface
+        public boolean writeTrainingSync(String projected, boolean force) {
+            return trainingSync.request(projected, force);
+        }
 
         @JavascriptInterface
         public String beginRecordShare(String date, int count) {

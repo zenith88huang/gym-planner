@@ -1,10 +1,16 @@
 # 修身策 · Form Atlas
 
-一款数据留在本机的 Android 训练年鉴。训练时单手记组，回看时按日期、动作、器械和肌群追溯记录。
+一款以本机存储为主的 Android 训练年鉴。训练时单手记组，回看时按日期、动作、器械和肌群追溯记录。
 
-**v5.7.0 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.7.0/FormAtlas-v5.7.0.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.7/README.md)
+**v5.8.0 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.8.0/FormAtlas-v5.8.0.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.8/README.md)
 
 已安装旧版时可从「设置 → 检查更新」进入系统安装器。沿用 GymPlanner 应用 ID 和签名，可覆盖升级。训练记录和草稿使用原有的 v4 存档格式。
+
+## 训练记录同步到电脑
+
+Android 10 及以上可在「设置 → 电脑同步」开启自动生成训练快照，默认关闭。开启时生成首份，以后保存、修改、删除训练或恢复存档时更新。只同步已保存训练和相关肌群归属，排除草稿、备注和外观偏好。完整备份和勾选复制继续可用。
+
+手机用 Syncthing-Fork 只发送 `Download/AtlasTraining`，电脑只接收。两端上线后可补传，电脑上的 Codex 通过只读接口按需查询。手机显示的生成时间仅代表本机写入。详见[一次性配对、验证与关闭](docs/v5.8/README.md)。
 
 ## 本版界面
 
@@ -50,7 +56,7 @@ npm install --no-save --no-package-lock --ignore-scripts jsdom@26.1.0
 node test-ui.js
 ```
 
-渲染复核、手势和升级测试见[本轮验证记录](docs/v5.7/README.md)。构建需要 JDK 17、Android SDK 34 与 build-tools 34.0.0。通过 `JDK_HOME`、`SDK_HOME`、`GYM_KEYSTORE` 指定本地工具和签名文件，构建环境需安全注入 `FORM_ATLAS_SIGNING_PASSWORD`。覆盖安装须使用原签名。版本取自 [data.js](data.js)。
+渲染复核、手势和升级测试见[本轮验证记录](docs/v5.8/README.md)。构建需要 JDK 17、Android SDK 34 与 build-tools 34.0.0。通过 `JDK_HOME`、`SDK_HOME`、`GYM_KEYSTORE` 指定本地工具和签名文件，构建环境需安全注入 `FORM_ATLAS_SIGNING_PASSWORD`。覆盖安装须使用原签名。版本取自 [data.js](data.js)。
 
 ```powershell
 ./build-apk.ps1
@@ -60,7 +66,7 @@ Bash 环境可用 `bash build-apk.sh`。产物为 `dist/FormAtlas-v<版本>.apk`
 
 ## 文档索引
 
-- [工程入口](AGENTS.md) · [v5.7 变更与实测](docs/v5.7/README.md) · [v5.6 变更与实测](docs/v5.6/README.md) · [UI 研究、许可与筛选流程](docs/v5.6/UI研究与取舍.md)
+- [工程入口](AGENTS.md) · [v5.8 变更与实测](docs/v5.8/README.md) · [v5.7 变更与实测](docs/v5.7/README.md) · [v5.6 变更与实测](docs/v5.6/README.md) · [UI 研究、许可与筛选流程](docs/v5.6/UI研究与取舍.md)
 - [设计宪章](docs/v5.1/01-设计宪章.md) · [设计锚点](docs/v5.1/02-设计锚点.md) · [补充讨论](docs/v5.1/10-讨论锚点记录.md) · [验收清单](REQUIREMENTS_CHECKLIST.md)
 - 历史版本　[v5.5](docs/v5.5/README.md) · [v5.4](docs/v5.4/README.md) · [v5.3](docs/v5.3/README.md) · [v5.2](docs/v5.2/README.md) · [v5.1](docs/v5.1/README.md)
 - 早期资料　[v4 记录设计](docs/design-v4-weight-free-log.md) · [旧版图文指南](docs/guide/README.md) · [演示工程](docs/video/README.md)

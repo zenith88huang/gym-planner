@@ -116,6 +116,8 @@ window.__importBackupJson = function (text) {
 };
 
 // 启动：记录页是首页
+// Retry an interrupted export from durable state, never from a failed or missing store.
+try { if (!stateReadFailed && trainingSyncStatus()?.enabled && rawRead()) syncTrainingHistory(false); } catch (e) {}
 applyAppTheme();
 navigate("records", null, { resetStack: true });
 if (stateReadFailed) {

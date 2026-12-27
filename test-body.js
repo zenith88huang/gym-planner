@@ -560,7 +560,7 @@ ok(raw.version === 4, "持久化版本错误");
 
 // 23. 应用更新：版本比较 / release 解析 / 当前版本读取
 {
-ok(APP_VERSION === "5.7.0" && APP_VERSION_CODE === 33, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+ok(APP_VERSION === "5.8.0" && APP_VERSION_CODE === 34, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
   ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
   ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
   ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");
@@ -970,5 +970,45 @@ ok(APP_VERSION === "5.7.0" && APP_VERSION_CODE === 33, "版本常量不符: " + 
   localStorage._d = savedLs;
 }
 
+{
+  const sent = [];
+  let enabled = false, writable = true, phase = "saved";
+  global.window = global;
+  global.AndroidBridge = {
+    saveData: () => writable, loadData: () => "", replaceData: () => writable,
+    trainingSyncStatus: () => JSON.stringify({ enabled, phase }),
+    writeTrainingSync: json => { sent.push(JSON.parse(json)); return true; }
+  };
+  stateReadFailed = false;
+  state = defaultState();
+  state.exercises = [{id:"unused",name:"PRIVATE",part:"胸"}];
+  state.logs = [{ id:"a", date:"2026-12-27", notes:"PRIVATE", entries:[
+    { name:"卧推", part:"胸", equipmentId:"bar", unit:"kg", sets:[
+      { done:true,actual:{reps:8,weight:50,afterRestReps:1},memo:"PRIVATE" }] }] }];
+  state.ui.reviewMappings = { PRIVATE:{primary:["PRIVATE"]} };
+  state.draft = { notes:"PRIVATE" };
+  ok(saveState() && !sent.length, "默认关闭");
+  enabled = true;
+  ok(saveState() && sent.length === 1 && !JSON.stringify(sent).includes("PRIVATE"), "只发已存训练及关联字段");
+  const entry = sent[0].logs[0].entries[0];
+  ok(!("exercises" in sent[0]) && !applyImportedJSON(JSON.stringify(sent[0])), "同步快照禁止用于覆盖恢复");
+  ok(!applyImportedJSON(JSON.stringify({...defaultState(),_atlasReceiver:{}})), "拒绝恢复电脑查询副本");
+  ok(entry.equipmentId === "bar" && entry.sets[0].weight === 50 && entry.sets[0].actual.afterRestReps === 1, "旧格式兼容");
+  state.draft.notes = "changed";
+  ok(saveState() && sent.length === 1, "草稿变化无需同步");
+  state.logs[0].entries[0].sets[0].weight = 60;
+  writable = false;
+  ok(!saveState() && sent.length === 1, "落盘失败不发送");
+  writable = true;
+  ok(saveState() && sent[1].logs[0].entries[0].sets[0].weight === 60, "编辑触发");
+  phase = "error";
+  ok(saveState() && sent.length === 3, "写入出错可重试");
+  phase = "saved";
+  state.draft = null;
+  ok(deleteLog("a") === 1 && sent[3].logs.length === 0, "删除最后记录生成空快照");
+  ok(!applyImportedJSON("bad") && sent.length === 4, "失败恢复不发送");
+  delete global.AndroidBridge;
+  delete global.window;
+}
 console.log("\n结果: " + pass + " 通过, " + fail + " 失败");
 if (fail) throw new Error("tests failed");

@@ -1172,5 +1172,23 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   navigate("records", null, { replace: true, resetStack: true });
 }
 
+{
+  const received = [];
+  let enabled = false;
+  window.AndroidBridge = {
+    trainingSyncStatus: () => JSON.stringify({ supported: true, enabled }),
+    setTrainingSyncEnabled: value => { enabled = value; return true; },
+    writeTrainingSync: json => { received.push(JSON.parse(json)); return true; }
+  };
+  navigate("settings", null, { resetStack: true });
+  ok(!cur("#settingsTrainingSync").checked && cur("#settingsTrainingSyncNow").disabled && !received.length,
+    "电脑同步不应默认开启或自动授权");
+  cur("#settingsTrainingSync").click();
+  ok(enabled && received.length === 1 && received[0].format === "form-atlas-training/1", "明确开启时立即输出");
+  cur("#settingsTrainingSyncNow").click();
+  ok(received.length === 2, "可以主动重试");
+  cur("#settingsTrainingSync").click();
+  ok(!enabled && !syncTrainingHistory() && received.length === 2,"关闭后停止输出");
+}
 console.log("\nUI 测试结果: " + pass + " 通过, " + fail + " 失败");
 if (fail) throw new Error("ui tests failed");

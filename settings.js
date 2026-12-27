@@ -194,6 +194,12 @@ function renderSettings(root) {
       '<button type="button" class="atlas-settings-row" id="settingsBackup">立即备份 <span aria-hidden="true">›</span></button>' +
       (restorePoint ? '<button type="button" class="atlas-settings-row" id="settingsRestorePoint">导出恢复前存档 <span aria-hidden="true">›</span></button>' : '') +
       '<button type="button" class="atlas-settings-row" id="settingsRestore">从备份恢复 <span aria-hidden="true">›</span></button></section>' +
+      '<section class="atlas-settings-card"><h2>电脑同步</h2>' +
+      '<label class="atlas-settings-row atlas-update-toggle"><span>自动生成训练快照</span><input id="settingsTrainingSync" type="checkbox"></label>' +
+      '<p>开启后导出全部已保存训练及相关肌群归属。训练结束、修改或删除后更新，保留最近 7 份。关闭不会清除已有副本。</p>' +
+      '<p>配对 Syncthing 后同步 Download/AtlasTraining。快照不能用于恢复存档。</p>' +
+      '<p id="settingsTrainingSyncStatus" role="status"></p>' +
+      '<button type="button" class="atlas-settings-row" id="settingsTrainingSyncNow">立即生成快照 <span aria-hidden="true">›</span></button></section>' +
       '<section class="atlas-settings-card"><h2>应用更新</h2>' +
       '<button type="button" class="atlas-settings-row" id="settingsCheckUpdate">检查更新 <span>v' + esc(currentAppVersion()) + '</span></button>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>在首页提示新版本</span><input id="settingsUpdateNotice" type="checkbox"></label></section>' +
@@ -224,6 +230,40 @@ function renderSettings(root) {
     else exportData(restorePoint, name);
   });
   scr.querySelector("#settingsRestore").addEventListener("click", restoreSettingsBackup);
+  const syncToggle = scr.querySelector("#settingsTrainingSync");
+  const syncNow = scr.querySelector("#settingsTrainingSyncNow");
+  const syncStatus = scr.querySelector("#settingsTrainingSyncStatus");
+  let syncPoll;
+  const refreshSyncStatus = (message = "") => {
+    clearTimeout(syncPoll);
+    const status = trainingSyncStatus();
+    syncToggle.disabled = !status?.supported;
+    syncToggle.checked = status?.enabled === true;
+    syncNow.disabled = !syncToggle.checked;
+    let detail = "需要 Android 10 或更新版本的 App。";
+    if (status?.supported) {
+      detail = syncToggle.checked ? "等待生成快照。" : "已关闭。";
+      if (syncToggle.checked && status.successAt) detail = "上次本机生成 " + status.successAt + "。";
+      if (syncToggle.checked && status.phase === "pending") detail = "正在生成快照…";
+      if (syncToggle.checked && status.phase === "error") detail += " " + status.attemptAt + " 生成失败，可重试。";
+      if (syncToggle.checked && status.phase === "cleanup") detail += " 旧快照清理失败，可重试。";
+    }
+    syncStatus.textContent = message || detail;
+    if (syncToggle.checked && status.phase === "pending") {
+      syncPoll = setTimeout(() => { if (scr.isConnected) refreshSyncStatus(); }, 500);
+    }
+  };
+  const syncImmediately = () => refreshSyncStatus(syncTrainingHistory() ? "" : "无法生成快照，请检查本机存档后重试。");
+  syncToggle.addEventListener("change", () => {
+    let saved = false;
+    try { saved = window.AndroidBridge?.setTrainingSyncEnabled?.(syncToggle.checked) === true; }
+    catch (e) {}
+    if (!saved) refreshSyncStatus("设置保存失败，请重试。");
+    else if (syncToggle.checked) syncImmediately();
+    else refreshSyncStatus();
+  });
+  syncNow.addEventListener("click", syncImmediately);
+  refreshSyncStatus();
   scr.querySelector("#settingsCheckUpdate").addEventListener("click", checkAppUpdate);
   scr.querySelector("#settingsUpdateNotice").addEventListener("change", event => {
     saveAtlasSettings({ updateNotices: event.target.checked });
