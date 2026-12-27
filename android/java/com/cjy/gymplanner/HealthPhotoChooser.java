@@ -18,7 +18,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 final class HealthPhotoChooser extends WebChromeClient {
-    static final int REQUEST = 1002;
+    // MainActivity already uses 1001 for backup import and 1002 for share-image saving.
+    static final int REQUEST = 1003;
     private static final String STATE_KEY = "pendingHealthCapture";
     private static final int CAMERA_GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     private static final long MAX_CAPTURE_BYTES = 24 * 1024 * 1024;

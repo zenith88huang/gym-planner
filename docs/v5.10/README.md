@@ -1,6 +1,6 @@
-# v5.10.0 · 日常记录
+# v5.10 · 日常记录
 
-[签名 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.10.0/FormAtlas-v5.10.0.apk) · [电脑接收器基础配置](../v5.8/README.md)
+[签名 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.10.1/FormAtlas-v5.10.1.apk) · [电脑接收器基础配置](../v5.8/README.md)
 
 在「记录 → 日常记录」录入晨重、餐食和照片、围度及体型进展照。均支持补日期、更正和删除。围度可留空部分项目或重复测量，并附说明。饮食最多六张图，可记正餐、加餐、饮料或补剂。体型照分为正面自然、侧面自然、背面自然、正面屈肘展肌及背面屈肘展肌，可在取景时避开面部。
 
@@ -19,3 +19,10 @@
 离线 Edge 覆盖四类实际入口、失败回滚、图片重编码、深浅色、训练长图。Node 集成和双 Syncthing 回环测试覆盖分类授权、文件完整性、离线删除、旧文件清理和原有训练查询。Android 相机、相册和 vivo 实机恢复大备份仍待验证。
 
 原包名和签名，versionCode 38。公开 APK SHA-256 为 `3f4e1db907e71a0745fc07fa30e1e02b82c9d0ca14ea1bd687f3375980462df7`。
+
+
+## v5.10.1 修复照片导入
+
+照片选择和长图保存原先共用 Android 请求码。修复后，相册和相机结果分发到照片功能。纯 JVM 回归用实际分发函数复现旧版冲突，并核对新版相册、相机、取消、长图保存和备份导入的分发。vivo 更新后的实机流程待复测。
+
+运行 `python docs/v5.10/test-photo-dispatch.py` 复现。版本码 39，签名沿用。APK SHA-256 为 `bfed9fc63f2a6c4167fab50b7ba87ec9245812e135cb7ab385f8e84c06c0ef77`。
