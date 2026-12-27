@@ -3,6 +3,16 @@ const HEALTH_PHOTO_PREFIX = "data:image/jpeg;base64,";
 const HEALTH_MEASURE_KEYS = ["chest","waist","armL","armR","thighL","thighR","calfL","calfR"];
 
 function cleanHealthPhoto(value) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const {sha256,bytes,width,height,quality}=value;
+    if (typeof sha256!=="string" || !/^[a-f0-9]{64}$/.test(sha256) ||
+        ![bytes,width,height].every(n=>Number.isSafeInteger(n)&&n>0) ||
+        bytes>32*1024*1024 || width*height>64000000 || Math.max(width,height)>65535 ||
+        !["original","compact","legacy"].includes(quality) || Object.keys(value).length!==5) {
+      throw new Error("照片索引无效");
+    }
+    return {sha256,bytes,width,height,quality};
+  }
   if (typeof value !== "string" || !value.startsWith(HEALTH_PHOTO_PREFIX) || value.length > 246000) {
     throw new Error("照片格式无效");
   }
@@ -72,7 +82,7 @@ function normalizeHealth(records, transfer = false) {
       if (!Array.isArray(photos) || photos.length>(kind==="meal"?6:1)) throw new Error("照片数量无效");
       entry.photos=photos.map(photo=>{
         const clean=cleanHealthPhoto(photo);
-        bytes+=clean.length;
+        if (typeof clean==="string") bytes+=clean.length;
         return clean;
       });
       if (!entry.photos.length && !transfer && (kind==="progress" || !entry.note)) throw new Error("请添加照片或说明");

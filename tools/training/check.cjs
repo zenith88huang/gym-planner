@@ -80,7 +80,11 @@ try{
   const selective=projection(data,{meal:true,progressPhotos:true})
   assert.deepEqual(selective.health.map(x=>x.id),['e','p'])
   assert.deepEqual(selective.health[0].photos,[])
-  save(11,projection(data,{weight:true,measure:true,meal:true,mealPhotos:true,progressPhotos:true}));tick()
+  function legacyProjection(flags) {
+    const {grants, ...legacy} = projection(data, flags)
+    return {...legacy, format:'form-atlas-training/1'}
+  }
+  save(11,legacyProjection({weight:true,measure:true,meal:true,mealPhotos:true,progressPhotos:true}));tick()
   function records(kind) {return query('health_records',{from:date,to:date,kind}).structuredContent}
   assert.equal(records('weight').rows[0].weight,70)
   assert.deepEqual(records('measure').rows[0].measurements,{waist:77,armR:32})
@@ -98,11 +102,11 @@ try{
   assert(query('health_records',{from:date,to:date,kind:'progress'}).isError)
   save(13,projection(data,{}));tick()
   assert.equal(records('meal').rows.length,0)
-  save(14,projection(data,{progressPhotos:true}));tick()
+  save(14,legacyProjection({progressPhotos:true}));tick()
   assert.equal(records('progress').rows.length,1)
   fs.unlinkSync(file(14));tick()
   assert(!Object.hasOwn(JSON.parse(fs.readFileSync(path.join(out,'current.json'),'utf8')),'health'))
-  save(14,projection(data,{progressPhotos:true}));tick()
+  save(14,legacyProjection({progressPhotos:true}));tick()
   assert.equal(records('progress').rows.length,0)
   console.log('PASS: category consent, compact image lookup, metadata stripping, revocation and stale reference')
   const status=path.join(out,'status.json'),s=JSON.parse(fs.readFileSync(status))

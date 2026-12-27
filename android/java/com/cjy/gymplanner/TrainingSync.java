@@ -16,6 +16,15 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
+import java.security.MessageDigest;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -33,6 +42,7 @@ final class TrainingSync {
     private static final String DIRECTORY = "Download/AtlasTraining/";
     private static final String PREFIX = "健身计划自动备份_";
     private static final Pattern SNAPSHOT = Pattern.compile(PREFIX + "[0-9]{8}_[0-9]{6}\\.json");
+    private static final Pattern MEDIA = Pattern.compile("atlas-media-[0-9a-f]{64}[.]bin");
     private static final int KEEP = 7;
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     private static final List<String> HEALTH_FLAGS = Arrays.asList("weight", "measure", "meal", "mealPhotos", "progressPhotos");
@@ -55,6 +65,7 @@ final class TrainingSync {
     private String queued;
     private boolean queuedForce;
     private boolean queuedPurge;
+    private boolean pendingChecked;
 
     private TrainingSync(Context context) {
         this.context = context;
@@ -201,6 +212,10 @@ final class TrainingSync {
             String attemptAt = format("yyyy-MM-dd HH:mm:ss", System.currentTimeMillis());
             String phase;
             try {
+                if (!pendingChecked) {
+                    cleanInterruptedRows();
+                    pendingChecked = true;
+                }
                 if (!purgeRevokedSnapshots(requestGeneration)) {
                     phase = "cleanup";
                 } else if (snapshot != null) {
@@ -225,7 +240,31 @@ final class TrainingSync {
         if (!healthPurge.isFile()) return true;
         try {
             ContentResolver resolver = context.getContentResolver();
-            return cleanup(resolver, ownedSnapshots(resolver), 0) && healthPurge.delete();
+            List<SnapshotFile> history = ownedSnapshots(resolver);
+            List<SnapshotFile> remove = ownedFiles(resolver, MEDIA);
+            // Preserve content still shared through another category, even if the next export is delayed.
+            if (enabled() && !history.isEmpty()) {
+                try {
+                    JSONObject previous = new JSONObject(new String(readIndex(resolver,history.get(0).uri),StandardCharsets.UTF_8));
+                    JSONArray records = previous.optJSONArray("health");
+                    Set<String> keep = new HashSet<>();
+                    JSONObject flags = healthFlags();
+                    if (records != null) for (int i=0;i<records.length();i++) {
+                        JSONObject row = records.getJSONObject(i);
+                        String kind = row.getString("kind");
+                        if (!(("meal".equals(kind) && flags.optBoolean("mealPhotos")) ||
+                                ("progress".equals(kind) && flags.optBoolean("progressPhotos")))) continue;
+                        JSONArray photos = row.optJSONArray("photos");
+                        if (photos != null) for (int j=0;j<photos.length();j++) {
+                            keep.add("atlas-media-" + photos.getJSONObject(j).getString("sha256") + ".bin");
+                        }
+                    }
+                    remove.removeIf(file -> keep.contains(file.name));
+                } catch (Exception unknown) { /* A failed read cannot authorize a file. */ }
+            }
+            boolean ok = cleanup(resolver, history, 0);
+            ok &= cleanup(resolver, remove, 0);
+            return ok && healthPurge.delete();
         } catch (IOException | RuntimeException error) {
             return false;
         }
@@ -241,7 +280,34 @@ final class TrainingSync {
         }
     }
 
+    // Only this single writer creates pending rows under the dedicated directory.
+    @SuppressWarnings("deprecation")
+    private void cleanInterruptedRows() throws IOException {
+        ContentResolver resolver = context.getContentResolver();
+        Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+        List<SnapshotFile> unfinished = new ArrayList<>();
+        String[] columns = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.OWNER_PACKAGE_NAME, MediaStore.MediaColumns.IS_PENDING};
+        try (Cursor cursor = resolver.query(MediaStore.setIncludePending(collection), columns,
+                MediaStore.MediaColumns.RELATIVE_PATH + " = ? AND " + MediaStore.MediaColumns.IS_PENDING + " = 1",
+                new String[]{DIRECTORY}, null)) {
+            if (cursor == null) throw new IOException("cannot inspect interrupted writes");
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(1);
+                if (name == null || cursor.getLong(3) != 1 || !context.getPackageName().equals(cursor.getString(2))) continue;
+                name = name.replaceFirst("^\\.pending-[0-9]+-", "");
+                if (MEDIA.matcher(name).matches() || SNAPSHOT.matcher(name).matches())
+                    unfinished.add(new SnapshotFile(name, ContentUris.withAppendedId(collection,cursor.getLong(0))));
+            }
+        }
+        if (!cleanup(resolver, unfinished, 0)) throw new IOException("pending cleanup failed");
+    }
+
     private List<SnapshotFile> ownedSnapshots(ContentResolver resolver) throws IOException {
+        return ownedFiles(resolver, SNAPSHOT);
+    }
+
+    private List<SnapshotFile> ownedFiles(ContentResolver resolver, Pattern pattern) throws IOException {
         Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
         List<SnapshotFile> files = new ArrayList<>();
         String[] columns = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
@@ -251,7 +317,7 @@ final class TrainingSync {
             if (cursor == null) throw new IOException("snapshot directory unavailable");
             while (cursor.moveToNext()) {
                 String name = cursor.getString(1);
-                if (name != null && SNAPSHOT.matcher(name).matches() &&
+                if (name != null && pattern.matcher(name).matches() &&
                         context.getPackageName().equals(cursor.getString(2))) {
                     files.add(new SnapshotFile(name, ContentUris.withAppendedId(collection, cursor.getLong(0))));
                 }
@@ -280,6 +346,9 @@ final class TrainingSync {
 
     private static boolean validHealthProjection(String snapshot, JSONObject flags) throws JSONException {
         JSONObject root = new JSONObject(snapshot);
+        if (!"form-atlas-training/2".equals(root.getString("format"))) return false;
+        JSONObject grants = root.getJSONObject("grants");
+        for (String key : HEALTH_FLAGS) if (grants.getBoolean(key) != flags.optBoolean(key)) return false;
         if (!root.has("health")) return true;
         JSONArray records = root.getJSONArray("health");
         for (int i = 0; i < records.length(); i++) {
@@ -305,58 +374,211 @@ final class TrainingSync {
         return true;
     }
 
-    private boolean publish(String snapshot, int requestGeneration, boolean force, JSONObject flags) throws Exception {
-        if (snapshot.length() > MAX_BYTES) throw new IOException("snapshot too large");
-        byte[] bytes = snapshot.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length > MAX_BYTES || !validHealthProjection(snapshot, flags)) {
-            throw new IOException("invalid or unauthorized snapshot");
+    private static final class Index {
+        final Map<String,Integer> media = new HashMap<>();
+        final Set<String> records = new HashSet<>();
+        final Set<String> links = new HashSet<>();
+
+        Index(JSONObject root) throws Exception {
+            JSONArray logs = root.optJSONArray("logs");
+            if (logs != null) for (int i=0; i<logs.length(); i++) {
+                JSONObject log = logs.getJSONObject(i);
+                // Treat edits as private replacements too. Preserve duplicate-session multiplicity.
+                String key = "training/" + digest(log.toString().getBytes(StandardCharsets.UTF_8));
+                int occurrence = 0;
+                while (!records.add(key + "/" + occurrence)) occurrence++;
+            }
+            if (!root.has("health")) return;
+            JSONArray recordsJson = root.getJSONArray("health");
+            for (int i=0; i<recordsJson.length(); i++) {
+                JSONObject entry = recordsJson.getJSONObject(i);
+                String id = entry.getString("kind") + "/" + entry.getString("id");
+                records.add(id);
+                if (!entry.has("photos")) continue;
+                JSONArray photos = entry.getJSONArray("photos");
+                for (int j=0; j<photos.length(); j++) {
+                    JSONObject photo = photos.getJSONObject(j);
+                    String hash = photo.getString("sha256");
+                    int size = photo.getInt("bytes");
+                    if (!hash.matches("[a-f0-9]{64}") || size < 1 || size > 32*1024*1024 ||
+                            (media.containsKey(hash) && media.get(hash) != size)) {
+                        throw new IOException("invalid media reference");
+                    }
+                    media.put(hash,size);
+                    links.add(id + "/" + hash);
+                }
+            }
         }
-        ContentResolver resolver = context.getContentResolver();
-        Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-        List<SnapshotFile> older = ownedSnapshots(resolver);
-        int keep = healthManaged.isFile() ? 1 : KEEP;
-        String previous = status.getString("latestName", "");
-        String latest = older.isEmpty() ? "" : older.get(0).name;
-        String digest = android.util.Base64.encodeToString(
-                java.security.MessageDigest.getInstance("SHA-256").digest(bytes), android.util.Base64.NO_WRAP);
-        if (!force && !latest.isEmpty() && latest.equals(previous) &&
-                digest.equals(status.getString("contentDigest", ""))) return cleanup(resolver, older, keep);
-        String name = nextName(latest.compareTo(previous) > 0 ? latest : previous, System.currentTimeMillis());
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder result = new StringBuilder();
+        for (byte b : bytes) result.append(Integer.toHexString(256 + (b & 255)).substring(1));
+        return result.toString();
+    }
+
+    private static String digest(byte[] bytes) throws Exception {
+        return hex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    }
+
+    private static byte[] readIndex(ContentResolver resolver, Uri uri) throws Exception {
+        try (InputStream in = resolver.openInputStream(uri)) {
+            if (in == null) throw new IOException("index unavailable");
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] block = new byte[16384];
+            int n;
+            while ((n = in.read(block)) != -1) {
+                if (buffer.size() + n > MAX_BYTES) throw new IOException("oversized index");
+                buffer.write(block,0,n);
+            }
+            return buffer.toByteArray();
+        }
+    }
+
+    // Verify the actual published bytes, not a cached count or a timestamp.
+    synchronized boolean confirmedMedia(String snapshotSha256, String mediaSha256) {
+        if (!enabled() || running || healthPurge.isFile() || !"saved".equals(status.getString("phase","")) ||
+                !status.getString("contentDigest","").equals(snapshotSha256)) return false;
+        try {
+            ContentResolver resolver = context.getContentResolver();
+            SnapshotFile latest = ownedSnapshots(resolver).get(0);
+            if (!latest.name.equals(status.getString("latestName",""))) return false;
+            byte[] bytes = readIndex(resolver, latest.uri);
+            String json = new String(bytes, StandardCharsets.UTF_8);
+            return digest(bytes).equals(snapshotSha256) && validHealthProjection(json, healthFlags()) &&
+                    new Index(new JSONObject(json)).media.containsKey(mediaSha256);
+        } catch (Exception e) { return false; }
+    }
+
+    private static void copyChecked(InputStream in, OutputStream out, int size, String expected) throws Exception {
+        if (in == null) throw new IOException("media unavailable");
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        int total = 0, n;
+        byte[] block = new byte[65536];
+        while ((n = in.read(block)) != -1) {
+            if ((total += n) > size) throw new IOException("media grew");
+            digest.update(block,0,n);
+            if (out != null) out.write(block,0,n);
+        }
+        if (total != size || !hex(digest.digest()).equals(expected)) throw new IOException("media mismatch");
+    }
+
+    private void writeRow(ContentResolver resolver, int token, String name, byte[] index,
+                          String hash, int size) throws Exception {
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+        values.put(MediaStore.MediaColumns.MIME_TYPE, index == null ? "application/octet-stream" : "application/json");
         values.put(MediaStore.MediaColumns.RELATIVE_PATH, DIRECTORY);
         values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-        Uri row = resolver.insert(collection, values);
-        if (row == null) throw new IOException("snapshot creation failed");
+        Uri row = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (row == null) throw new IOException("creation failed");
         boolean published = false;
         try {
             try (Cursor cursor = resolver.query(row, new String[]{MediaStore.MediaColumns.DISPLAY_NAME},
                     null, null, null)) {
                 if (cursor == null || !cursor.moveToFirst() || !name.equals(cursor.getString(0))) {
-                    throw new IOException("snapshot name collision");
+                    throw new IOException("name collision");
                 }
             }
             ParcelFileDescriptor descriptor = resolver.openFileDescriptor(row, "w");
-            if (descriptor == null) throw new IOException("snapshot stream unavailable");
+            if (descriptor == null) throw new IOException("stream unavailable");
             try (ParcelFileDescriptor.AutoCloseOutputStream output =
                          new ParcelFileDescriptor.AutoCloseOutputStream(descriptor)) {
-                output.write(bytes);
+                if (index != null) output.write(index);
+                else try (InputStream in = new FileInputStream(HealthMedia.file(context,hash))) {
+                    copyChecked(in,output,size,hash);
+                }
                 output.getFD().sync();
             }
             synchronized (this) {
-                if (requestGeneration != generation || !enabled()) return false;
+                if (token != generation || !enabled() || queued != null) throw new IOException("superseded");
                 values.clear();
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                if (resolver.update(row, values, null, null) != 1) throw new IOException("snapshot publish failed");
+                if (resolver.update(row, values, null, null) != 1) throw new IOException("publish failed");
                 published = true;
-                status.edit().putString("latestName", name).putString("contentDigest", digest)
-                        .putString("successAt", format("yyyy-MM-dd HH:mm:ss", System.currentTimeMillis())).apply();
             }
         } finally {
             if (!published) resolver.delete(row, null, null);
         }
-        return cleanup(resolver, older, keep - 1);
+    }
+
+    private boolean publish(String snapshot, int token, boolean force, JSONObject flags) throws Exception {
+        if (snapshot.length() > MAX_BYTES) throw new IOException("snapshot too large");
+        byte[] bytes = snapshot.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_BYTES || !validHealthProjection(snapshot, flags))
+            throw new IOException("invalid or unauthorized snapshot");
+        Index next = new Index(new JSONObject(snapshot));
+        ContentResolver resolver = context.getContentResolver();
+        List<SnapshotFile> older = ownedSnapshots(resolver);
+        String previous = status.getString("latestName", "");
+        String latest = older.isEmpty() ? "" : older.get(0).name;
+        String hash = digest(bytes);
+        boolean same = false;
+        // Keep history for additions. A removal invalidates older snapshots that could restore a deleted row or link.
+        List<SnapshotFile> invalid = new ArrayList<>();
+        for (SnapshotFile old : older) {
+            try {
+                byte[] priorBytes = readIndex(resolver, old.uri);
+                if (!force && old.name.equals(previous) && old.name.equals(latest) &&
+                        hash.equals(status.getString("projectionDigest", "")) &&
+                        digest(priorBytes).equals(status.getString("contentDigest", ""))) same = true;
+                JSONObject prior = new JSONObject(new String(priorBytes,StandardCharsets.UTF_8));
+                if (prior.has("health") && !"form-atlas-training/2".equals(prior.getString("format"))) {
+                    invalid.add(old);
+                    continue;
+                }
+                Index priorIndex = new Index(prior);
+                if (!next.records.containsAll(priorIndex.records) || !next.links.containsAll(priorIndex.links))
+                    invalid.add(old);
+            } catch (Exception unreadable) {
+                // A corrupt file owned by this app cannot be used for rollback or block a corrected index.
+                invalid.add(old);
+            }
+        }
+        Map<String,SnapshotFile> found = new HashMap<>();
+        List<SnapshotFile> obsolete = new ArrayList<>();
+        for (SnapshotFile file : ownedFiles(resolver,MEDIA)) {
+            String key = file.name.substring(12,76);
+            if (!next.media.containsKey(key)) obsolete.add(file);
+            else found.put(key,file);
+        }
+        boolean clean = true;
+        try {
+            for (Map.Entry<String,Integer> entry : next.media.entrySet()) {
+                String key = entry.getKey();
+                SnapshotFile file = found.get(key);
+                if (file != null) {
+                    try (InputStream in = resolver.openInputStream(file.uri)) {
+                        copyChecked(in,null,entry.getValue(),key);
+                        continue;
+                    } catch (IOException corrupt) {
+                        try (InputStream in = new FileInputStream(HealthMedia.file(context,key))) {
+                            copyChecked(in,null,entry.getValue(),key);
+                        }
+                        if (resolver.delete(file.uri,null,null) != 1) throw corrupt;
+                    }
+                }
+                writeRow(resolver,token,"atlas-media-"+key+".bin",null,key,entry.getValue());
+            }
+            if (!same) {
+                String name = nextName(latest.compareTo(previous) > 0 ? latest : previous, System.currentTimeMillis());
+                // Unique per publication: an old receipt cannot confirm a re-grant of identical data.
+                if (!snapshot.startsWith("{")) throw new IOException("invalid projection");
+                byte[] published = ("{\"publication\":\"" + java.util.UUID.randomUUID() + "\"," +
+                        snapshot.substring(1)).getBytes(StandardCharsets.UTF_8);
+                if (published.length > MAX_BYTES) throw new IOException("index too large");
+                writeRow(resolver,token,name,published,null,0);
+                status.edit().putString("latestName",name).putString("contentDigest",digest(published))
+                        .putString("projectionDigest",hash)
+                        .putString("successAt", format("yyyy-MM-dd HH:mm:ss", System.currentTimeMillis())).apply();
+            }
+        } finally {
+            // Even a failed replacement must not leave revoked records or removed media available.
+            clean = cleanup(resolver,invalid,0);
+            clean &= cleanup(resolver,obsolete,0);
+        }
+        older.removeAll(invalid);
+        return cleanup(resolver, older, same ? KEEP : KEEP-1) && clean;
     }
 
     static String nextName(String latest, long time) throws IOException {

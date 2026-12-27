@@ -1,17 +1,16 @@
 'use strict'
 const fs=require('node:fs'),path=require('node:path'),Atlas=require('./atlas.js')
 const {HEALTH_KINDS,HEALTH_PHOTO_PREFIX}=require('../../health-data.js')
+const {readMedia,readAuthorizedHealth,readRegular}=require('./receive.cjs')
 const check=x=>{if(!x)throw Error('invalid')}
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)
 const args=process.argv.slice(2)
 const training=args.at(-1)==='--training'
 if(training)args.pop()
 if(args.length!==4||args[0]!=='--out'||!path.isAbsolute(args[1])||args[2]!=='--days'||!/^(?:[1-9]|[1-8][0-9]|9[0-2])$/.test(args[3]))process.exit(2)
-const root=args[1],days=Number(args[3])
+const root=args[1],days=Number(args[3]),inbox=path.join(path.dirname(root),'Inbox')
 function read(name,limit){
-  const f=path.join(root,name),s=fs.lstatSync(f)
-  check(s.isFile()&&!s.isSymbolicLink()&&s.size<=limit&&s.nlink===1)
-  return JSON.parse(fs.readFileSync(f,'utf8'))
+  return JSON.parse(readRegular(path.join(root,name),limit).toString('utf8'))
 }
 function latest(){
   const status=read('status.json',8192), now=Date.now(), age=now-Date.parse(status.checkedAt)
@@ -29,7 +28,7 @@ function latest(){
   const snapshot={source:status.sourceStamp,checkedAt:status.checkedAt,scope,notice:'电脑已收到的快照，未确认手机在线。回答时注明备份时间。'}
   if(training)Object.assign(snapshot,{acceptedAt:status.acceptedAt,lastTrainingDate:db.dates[0]??null,
     freshness:stale?'historical':'recent',notice:stale?'仅历史快照，已超过24小时。务必说明备份时间，不能确认手机最新状态。':snapshot.notice})
-  return {db,snapshot,health:Array.isArray(cur.health)?cur.health:[]}
+  return {db,snapshot,meta,hasHealth:Array.isArray(cur.health)}
 }
 const paging=new Map()
 const date={type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$',description:'本地日期 YYYY-MM-DD'}
@@ -69,15 +68,31 @@ function run(params){
   }
   let view
   try{view=latest()}catch{return {isError:true,content:[{type:'text',text:'接收器未就绪、快照冲突或已过期。请核对本地同步状态，不能推断最新训练。'}]}}
-  const {db,snapshot,health}=view
+  const {db,snapshot,meta,hasHealth}=view
+  let health=[]
+  if (hasHealth && ['health_records','health_photo'].includes(item.name)) {
+    const directory=fs.lstatSync(inbox)
+    check(directory.isDirectory()&&!directory.isSymbolicLink())
+    health=readAuthorizedHealth(inbox,meta,root)
+  }
   const inScope = record => record.at.slice(0,10)>=snapshot.scope.from && record.at.slice(0,10)<=snapshot.scope.to
   if(item.name==='health_photo'){
     check(a.source===snapshot.source&&snapshot.freshness==='recent')
     const record=health.find(row=>row.id===a.recordId&&inScope(row))
     const photo=record?.photos?.[a.index-1]
-    check(typeof photo==='string'&&photo.length<=246000&&photo.startsWith(HEALTH_PHOTO_PREFIX))
+    check(photo)
+    let jpeg
+    if (typeof photo==='string') {
+      check(photo.length<=246000&&photo.startsWith(HEALTH_PHOTO_PREFIX))
+      jpeg=photo.slice(HEALTH_PHOTO_PREFIX.length)
+    } else {
+      jpeg=readMedia(inbox,photo).toString('base64')
+    }
+    // Reject a concurrent deletion, revocation or new index while reading the attachment.
+    check(latest().meta.revision===meta.revision)
+    readAuthorizedHealth(inbox,meta,root)
     return {content:[{type:'text',text:JSON.stringify({kind:record.kind,at:record.at,snapshot})},
-      {type:'image',mimeType:'image/jpeg',data:photo.slice(HEALTH_PHOTO_PREFIX.length)}]}
+      {type:'image',mimeType:'image/jpeg',data:jpeg}]}
   }
   const key=JSON.stringify([item.name,a.date,a.from,a.to,a.exercise,a.equipment,a.unit,a.kind])
   if(a.offset&&paging.get(key)!==snapshot.source)return {isError:true,content:[{type:'text',text:'快照已变化或未读首页，请从第一页重新查询。'}]}
@@ -88,6 +103,7 @@ function run(params){
     const rows=health.filter(r=>r.kind===a.kind&&r.at.slice(0,10)>=from&&r.at.slice(0,10)<=to)
       .sort((x,y)=>y.at.localeCompare(x.at)||x.id.localeCompare(y.id))
     const start=a.offset||0,end=start+Math.min(a.limit??12,12)
+    if(hasHealth)readAuthorizedHealth(inbox,meta,root)
     data={rows:rows.slice(start,end).map(({photos,...row})=>({...row,photoCount:photos?.length||0})),
       nextOffset:end<rows.length?end:null,snapshot}
   } else data=item.name==='latest_training'

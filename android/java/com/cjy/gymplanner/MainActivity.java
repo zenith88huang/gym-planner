@@ -19,12 +19,14 @@ import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import org.json.JSONObject;
+import org.json.JSONException;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -49,6 +51,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private RecordShareExport recordShare;
     private HealthPhotoChooser healthPhotos;
+    private HealthMediaActions healthMedia;
     private LocalState localState;
     private TrainingSync trainingSync;
     private static final ExecutorService BACKUP_IO = Executors.newSingleThreadExecutor();
@@ -74,6 +77,8 @@ public class MainActivity extends Activity {
         recordShare = new RecordShareExport(this, savedInstanceState);
         healthPhotos = new HealthPhotoChooser(this, savedInstanceState);
         trainingSync = TrainingSync.get(this);
+        healthMedia = new HealthMediaActions(this, localState, trainingSync, savedInstanceState);
+        healthMedia.cleanMoves();
 
         Window w = getWindow();
         w.setStatusBarColor(0xFF0A0E15);
@@ -93,9 +98,15 @@ public class MainActivity extends Activity {
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return HealthMedia.respond(MainActivity.this, request);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if ("file:///android_asset/index.html".equals(uri.toString())) return false;
+                if ("appassets.androidplatform.net".equals(uri.getHost())) return true;
                 if (request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (RuntimeException ignored) { }
                 }
@@ -114,6 +125,7 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(state);
         recordShare.saveState(state);
         healthPhotos.saveState(state);
+        healthMedia.saveState(state);
     }
 
     @Override
@@ -132,6 +144,14 @@ public class MainActivity extends Activity {
                 if ("saved".equals(result)) Toast.makeText(this, "图片已保存", Toast.LENGTH_SHORT).show();
                 if ("error".equals(result)) Toast.makeText(this, "图片操作失败", Toast.LENGTH_SHORT).show();
             });
+        });
+    }
+
+    void emitHealthMedia(String callback, String data) {
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed() && webView != null) {
+                webView.evaluateJavascript("window." + callback + " && window." + callback + "(" + data + ")", null);
+            }
         });
     }
 
@@ -187,6 +207,41 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void pickHealthMedia(String source, String quality, int count, boolean requestMove) {
+            runOnUiThread(() -> healthMedia.pick(source, quality, count, requestMove));
+        }
+
+        @JavascriptInterface
+        public boolean healthMediaMovePending(String sha256) {
+            return healthMedia.pending(sha256);
+        }
+
+        @JavascriptInterface
+        public void confirmHealthMediaMoves(String moves) {
+            healthMedia.confirmMoves(moves);
+        }
+
+        @JavascriptInterface
+        public void moveHealthMedia(String sha256) {
+            runOnUiThread(() -> healthMedia.move(sha256));
+        }
+
+        @JavascriptInterface
+        public void forgetHealthMediaMove(String sha256) {
+            healthMedia.forget(sha256);
+        }
+
+        @JavascriptInterface
+        public void pickHealthReceipts() {
+            runOnUiThread(() -> healthMedia.pickReceipts());
+        }
+
+        @JavascriptInterface
+        public boolean healthReceiptsConfigured() {
+            return healthMedia.receiptsConfigured();
+        }
+
+        @JavascriptInterface
         public String beginRecordShare(String date, int count) {
             return recordShare.begin(date, count);
         }
@@ -214,12 +269,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean saveData(String json) {
-            return localState.save(json);
+            boolean saved = localState.save(json);
+            if (saved) healthMedia.cleanMoves();
+            return saved;
         }
 
         @JavascriptInterface
         public boolean replaceData(String json, String original) {
-            return localState.replace(json, original);
+            boolean saved = localState.replace(json, original);
+            if (saved) healthMedia.cleanMoves();
+            return saved;
         }
 
         @JavascriptInterface
@@ -233,7 +292,7 @@ public class MainActivity extends Activity {
                 try {
                     String location = writeBackup(json, name);
                     showBackupMessage("备份已保存到 " + location);
-                } catch (IOException | RuntimeException error) {
+                } catch (IOException | JSONException | RuntimeException error) {
                     showBackupMessage("保存备份失败，请检查可用空间后重试");
                 }
             });
@@ -451,24 +510,31 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String writeBackup(String json, String name) throws IOException {
+    private String writeBackup(String json, String name) throws IOException, JSONException {
         if (name == null || !name.endsWith(".json") || !new File(name).getName().equals(name) ||
                 json == null || json.length() > LocalState.MAX_BYTES) throw new IOException("invalid backup");
-        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length > LocalState.MAX_BYTES) throw new IOException("backup too large");
+        HealthBackup.Export backup = new HealthBackup.Export(this, json);
+        if (backup.archive()) name = name.substring(0, name.length() - 5) + ".zip";
         if (Build.VERSION.SDK_INT < 29) {
             File directory = getExternalFilesDir(null);
             if (directory == null) throw new IOException("backup directory unavailable");
             File file = new File(directory, name);
-            try (FileOutputStream output = new FileOutputStream(file)) {
-                output.write(bytes);
-                output.getFD().sync();
+            File temporary = File.createTempFile("atlas-backup-", ".pending", directory);
+            try {
+                try (FileOutputStream output = new FileOutputStream(temporary)) {
+                    backup.write(this, output);
+                    output.getFD().sync();
+                }
+                java.nio.file.Files.move(temporary.toPath(), file.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                temporary.delete();
             }
             return file.getAbsolutePath();
         }
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+        values.put(MediaStore.MediaColumns.MIME_TYPE, backup.archive() ? "application/zip" : "application/json");
         values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/");
         values.put(MediaStore.MediaColumns.IS_PENDING, 1);
         Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
@@ -477,7 +543,7 @@ public class MainActivity extends Activity {
         try {
             try (OutputStream output = getContentResolver().openOutputStream(uri)) {
                 if (output == null) throw new IOException("backup stream unavailable");
-                output.write(bytes);
+                backup.write(this, output);
             }
             values.clear();
             values.put(MediaStore.MediaColumns.IS_PENDING, 0);
@@ -497,22 +563,14 @@ public class MainActivity extends Activity {
 
     private void readBackup(Uri uri) {
         BACKUP_IO.execute(() -> {
-            try (InputStream stream = getContentResolver().openInputStream(uri);
-                 ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
-                if (stream == null) throw new IOException("backup stream unavailable");
-                byte[] buffer = new byte[16384];
-                int count;
-                while ((count = stream.read(buffer)) != -1) {
-                    if (bytes.size() + count > LocalState.MAX_BYTES) throw new IOException("backup too large");
-                    bytes.write(buffer, 0, count);
-                }
-                String json = bytes.toString(StandardCharsets.UTF_8.name());
+            try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                String json = HealthBackup.read(this, stream);
                 String js = "window.__importBackupJson && window.__importBackupJson(" + JSONObject.quote(json) + ")";
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) webView.evaluateJavascript(js, null);
                 });
-            } catch (IOException | RuntimeException error) {
-                showBackupMessage("读取备份失败，请确认文件可访问且未超过 32 MiB");
+            } catch (IOException | JSONException | RuntimeException error) {
+                showBackupMessage("无法读取完整备份，请检查文件和附件后重试");
             }
         });
     }
@@ -724,6 +782,18 @@ public class MainActivity extends Activity {
         }
         if (req == HealthPhotoChooser.REQUEST) {
             healthPhotos.result(res, data);
+            return;
+        }
+        if (req == HealthMediaActions.PICK) {
+            healthMedia.pickResult(res, data);
+            return;
+        }
+        if (req == HealthMediaActions.RECEIPTS) {
+            healthMedia.receiptsResult(res, data);
+            return;
+        }
+        if (req == HealthMediaActions.MOVE) {
+            healthMedia.moveResult(res);
             return;
         }
         if (req == REQ_PICK && res == RESULT_OK && data != null && data.getData() != null) {

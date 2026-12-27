@@ -209,7 +209,7 @@ function renderSettings(root) {
       '<button type="button" class="atlas-settings-row" id="settingsRestore">从备份恢复 <span aria-hidden="true">›</span></button></section>' +
       '<section class="atlas-settings-card"><h2>电脑同步</h2>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>自动生成训练快照</span><input id="settingsTrainingSync" type="checkbox"></label>' +
-      '<p>保存、修改或删除后更新训练快照。同步日常资料时，同步目录仅保留最新快照。</p>' +
+      '<p>保存、修改或删除后更新训练快照。最多保留七份索引，共用照片。删除或撤权时会清理相关旧索引。</p>' +
       '<p>配对 Syncthing 后同步 Download/AtlasTraining。快照不能用于恢复存档。</p>' +
       '<p id="settingsTrainingSyncStatus" role="status"></p>' +
       '<button type="button" class="atlas-settings-row" id="settingsTrainingSyncNow">立即生成快照 <span aria-hidden="true">›</span></button>' +
@@ -217,12 +217,16 @@ function renderSettings(root) {
       '<p>各项默认关闭。开启后配对电脑可读取。关闭后在下次同步撤回访问。请在 Syncthing 两端关闭此文件夹的版本控制。</p>' +
       [["weight","晨重"],["measure","围度"],["meal","饮食说明"],["mealPhotos","饮食照片"],["progressPhotos","体型照片"]]
         .map(([key,label])=>'<label class="atlas-settings-row atlas-update-toggle"><span>'+label+'</span><input type="checkbox" data-health-sync="'+key+'"></label>').join("") +
+      (typeof window.AndroidBridge?.pickHealthReceipts === "function" ?
+        '<button type="button" class="atlas-settings-row" id="healthReceipt">授权电脑回执目录 <span>›</span></button>' +
+        '<p>仅移动相册照片时需要。请选配对电脑发来的 AtlasReceipts 文件夹。</p>' : '') +
       '</details></section>' +
       '<section class="atlas-settings-card"><h2>应用更新</h2>' +
       '<button type="button" class="atlas-settings-row" id="settingsCheckUpdate">检查更新 <span>v' + esc(currentAppVersion()) + '</span></button>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>在首页提示新版本</span><input id="settingsUpdateNotice" type="checkbox"></label></section>' +
     '</div>';
 
+  scr.querySelector("#healthReceipt")?.addEventListener("click", () => window.AndroidBridge.pickHealthReceipts());
   const refreshSelected = () => {
     const settings = atlasSettings();
     scr.querySelectorAll("[data-mode]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === settings.mode)));

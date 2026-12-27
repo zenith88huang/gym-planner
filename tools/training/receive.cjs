@@ -10,6 +10,11 @@ const {normalizeHealth} = require('../../health-data.js');
 const pattern = /^健身计划自动备份_(\d{8}_\d{6})( \(\d+\))?\.json$/u;
 const stampPattern = /^\d{8}_\d{6}$/u;
 const maxBytes = 16 * 1024 * 1024;
+const mediaLimit = 32 * 1024 * 1024;
+const pixelLimit = 64000000;
+const grantsKeys = ['weight', 'measure', 'meal', 'mealPhotos', 'progressPhotos'];
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const canonicalName = stamp => '健身计划自动备份_' + stamp + '.json';
 const settleMs = 2000;
 const pollMs = 5000;
 const freshnessMs = 24 * 3600 * 1000;
@@ -105,29 +110,154 @@ function project(data) {
   };
 }
 
+function readTrainingIndex(bytes) {
+  const index = decode(bytes);
+  if (!object(index)) throw issue('invalid_backup');
+  const v2 = index.format === 'form-atlas-training/2';
+  const keys = v2 ? ['format', 'logs', 'ui', 'health', 'grants', 'publication'] : ['format', 'logs', 'ui', 'health'];
+  if ((!v2 && index.format !== 'form-atlas-training/1') ||
+      Object.keys(index).some(key => !keys.includes(key))) throw issue('invalid_backup');
+  const health = Object.hasOwn(index, 'health') ? normalizeHealth(index.health, true) : undefined;
+  if (!v2) {
+    if (health?.some(row => row.photos?.some(photo => typeof photo !== 'string'))) throw issue('invalid_backup');
+    return { index, health };
+  }
+  if (Object.hasOwn(index, 'publication') &&
+      (typeof index.publication !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(index.publication))) {
+    throw issue('invalid_backup');
+  }
+  const grants = index.grants;
+  if (!object(grants) || Object.keys(grants).length !== grantsKeys.length ||
+      grantsKeys.some(key => !Object.hasOwn(grants, key) || typeof grants[key] !== 'boolean')) {
+    throw issue('invalid_backup');
+  }
+  const media = new Map();
+  for (const row of health || []) {
+    const allowed = row.kind === 'meal' ? grants.meal || grants.mealPhotos :
+      grants[row.kind === 'progress' ? 'progressPhotos' : row.kind];
+    if (!allowed ||
+        (row.kind === 'meal' && ((row.photos.length && !grants.mealPhotos) || (row.note && !grants.meal))) ||
+        (row.kind === 'progress' && (!row.photos.length || row.note))) throw issue('invalid_backup');
+    for (const photo of row.photos || []) {
+      if (!object(photo) || !/^[a-f0-9]{64}$/u.test(photo.sha256) ||
+          !Number.isInteger(photo.bytes) || photo.bytes < 1 || photo.bytes > mediaLimit ||
+          !Number.isInteger(photo.width) || !Number.isInteger(photo.height) ||
+          photo.width < 1 || photo.height < 1 || photo.width * photo.height > pixelLimit ||
+          !['original', 'compact', 'legacy'].includes(photo.quality)) throw issue('invalid_backup');
+      const previous = media.get(photo.sha256);
+      if (previous && (photo.bytes !== previous.bytes || photo.width !== previous.width ||
+          photo.height !== previous.height)) throw issue('invalid_backup');
+      media.set(photo.sha256, photo);
+    }
+  }
+  return { index, health, media };
+}
+
+function jpegDimensions(bytes) {
+  if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8 ||
+      bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) throw issue('invalid_media');
+  let dimensions;
+  let entropy = false;
+  for (let i = 2; i < bytes.length;) {
+    if (entropy && bytes[i] !== 0xff) { i++; continue; }
+    if (bytes[i++] !== 0xff) break;
+    while (bytes[i] === 0xff) i++;
+    const marker = bytes[i++];
+    if (entropy && (marker === 0 || (marker >= 0xd0 && marker <= 0xd7))) continue;
+    if (marker === 0xd9 && entropy && dimensions && i === bytes.length) return dimensions;
+    if (i + 2 > bytes.length) break;
+    const length = bytes.readUInt16BE(i);
+    if (length < 2 || i + length >= bytes.length) break;
+    if ([0xc0, 0xc1, 0xc2].includes(marker)) {
+      if (length < 8 || dimensions) break;
+      dimensions = {width: bytes.readUInt16BE(i + 5), height: bytes.readUInt16BE(i + 3)};
+    }
+    entropy = marker === 0xda;
+    if (entropy && !dimensions) break;
+    i += length;
+  }
+  throw issue('invalid_media');
+}
+
+function readMedia(inbox, photo) {
+  if (!/^[a-f0-9]{64}$/u.test(photo.sha256)) throw issue('invalid_media');
+  const file = path.join(inbox, 'atlas-media-' + photo.sha256 + '.bin');
+  let bytes;
+  try { bytes = readRegular(file, photo.bytes); }
+  catch (error) {
+    if (error.code === 'ENOENT') throw issue('missing_media');
+    throw error;
+  }
+  if (bytes.length !== photo.bytes || digest(bytes) !== photo.sha256) throw issue('invalid_media');
+  const {width, height} = jpegDimensions(bytes);
+  if (width !== photo.width || height !== photo.height) throw issue('invalid_media');
+  return bytes;
+}
+
+// Keep only verified file identity in memory. Queries reread and hash the requested photo.
+let mediaCache = new Map();
+function verifyMedia(inbox, media) {
+  const verified = new Map();
+  for (const [hash, photo] of media) {
+    const file = path.join(inbox, 'atlas-media-' + hash + '.bin');
+    let info;
+    try { info = fs.lstatSync(file, {bigint: true}); }
+    catch (error) {
+      if (error.code === 'ENOENT') throw issue('missing_media');
+      throw error;
+    }
+    const cached = mediaCache.get(file);
+    if (!cached || !sameFile(cached.info, info) ||
+        cached.bytes !== photo.bytes || cached.width !== photo.width || cached.height !== photo.height) {
+      readMedia(inbox, photo);
+      if (!sameFile(info, fs.lstatSync(file, {bigint: true}))) throw issue('settling');
+    }
+    verified.set(file, {...photo, info});
+  }
+  mediaCache = verified;
+}
+
 function validatedCandidate(file, stableAt, training) {
   const bytes = readRegular(file, maxBytes, stableAt);
   let data;
   let projected;
+  let media;
   try {
-    data = decode(bytes);
     if (training) {
-      if (data.format !== 'form-atlas-training/1' ||
-          Object.keys(data).some(k=>!['format','logs','ui','health'].includes(k))) throw issue('invalid_backup');
-      const health = Object.hasOwn(data,'health') ? normalizeHealth(data.health,true) : undefined;
-      data = {version:4, exercises:[], logs:data.logs, ui:data.ui, health};
+      const { index, health, media: refs } = readTrainingIndex(bytes);
+      data = {version:4, exercises:[], logs:index.logs, ui:index.ui, health};
+      if (refs) {
+        data.grants = index.grants;
+        media = refs;
+      }
+    } else {
+      data = decode(bytes);
     }
     Atlas.parse(data);
     projected = project(data);
-    if (training && data.health !== undefined) projected.health = data.health;
+    if (training && data.health !== undefined) {
+      projected.health = data.health.map(({photos, ...row}) => ({...row, photoCount: photos?.length || 0}));
+    }
     Atlas.parse(projected);
   } catch {
     throw issue('invalid_backup');
   }
   return {
     data: projected,
-    revision: createHash('sha256').update(JSON.stringify(data)).digest('hex')
+    media,
+    snapshotSha256: digest(bytes),
+    revision: digest(JSON.stringify(data))
   };
+}
+
+function readAuthorizedHealth(inbox, meta, out) {
+  if (out && observedWatermark(out) > meta.sourceStamp) throw issue('source_changed');
+  const before = newestBackup(inbox, Date.now());
+  if (before.stamp !== meta.sourceStamp || before.matches.length !== 1 ||
+      !before.matches[0].canonical || !meta.snapshotSha256) throw issue('source_changed');
+  const bytes = readRegular(path.join(inbox, canonicalName(meta.sourceStamp)), maxBytes);
+  if (digest(bytes) !== meta.snapshotSha256) throw issue('source_changed');
+  return readTrainingIndex(bytes).health || [];
 }
 
 function atomicJson(directory, name, data, limit) {
@@ -155,7 +285,7 @@ function watermark(data) {
       typeof data.acceptedAt !== 'string' || !Number.isFinite(Date.parse(data.acceptedAt))) {
     throw issue('invalid_watermark');
   }
-  return fields(data, ['sourceStamp', 'revision', 'acceptedAt']);
+  return fields(data, ['sourceStamp', 'revision', 'acceptedAt', 'snapshotSha256', 'healthRevoked']);
 }
 
 function readCurrent(directory) {
@@ -222,7 +352,47 @@ function newestBackup(inbox, now) {
   return { stamp, matches, invalidName, future: stampTime(stamp) > now + futureMs };
 }
 
-function scan(inbox, out, now = Date.now(), training = false) {
+function observedWatermark(out) {
+  try {
+    const saved = decode(readRegular(path.join(out, 'watermark.json'), 128));
+    if (!Number.isFinite(stampTime(saved.sourceStamp))) throw issue('invalid_watermark');
+    return saved.sourceStamp;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return '';
+  }
+}
+
+function markObserved(out, observed, accepted) {
+  const saved = observedWatermark(out);
+  const high = accepted && accepted > saved ? accepted : saved;
+  if (observed && (!high || observed > high)) {
+    atomicJson(out, 'watermark.json', {sourceStamp: observed}, 128);
+    return observed;
+  }
+  return high;
+}
+
+function updateReceipt(directory, snapshotSha256) {
+  if (!directory) return;
+  const file = path.join(directory, 'atlas-receipt.json');
+  if (!snapshotSha256) {
+    try { fs.unlinkSync(file); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    return;
+  }
+  const value = {format: 'form-atlas-receipt/1', snapshotSha256};
+  try {
+    const old = decode(readRegular(file, 512));
+    if (old.format === value.format && old.snapshotSha256 === snapshotSha256 &&
+        Object.keys(old).length === 2) return;
+  } catch (error) {
+    if (error.receiverCode === 'unsafe_file') throw error;
+  }
+  atomicJson(directory, 'atlas-receipt.json', value, 512);
+}
+
+function scan(inbox, out, now = Date.now(), training = false, receipts) {
   const statusBefore = previousStatus(out);
   let conflictStamp = Number.isFinite(stampTime(statusBefore.conflictStamp)) ? statusBefore.conflictStamp : null;
   let current = null;
@@ -230,6 +400,7 @@ function scan(inbox, out, now = Date.now(), training = false) {
   let state = 'io_error';
   let reason = 'current_unavailable';
   let observedStamp = null;
+  let receiptHash;
   try {
     current = readCurrent(out);
     if ((!current && (last || statusBefore.damaged)) || (current && last &&
@@ -237,15 +408,19 @@ function scan(inbox, out, now = Date.now(), training = false) {
           last.revision !== current.revision)))) throw issue('current_unavailable');
     last = current;
 
+    const inboxStat = fs.lstatSync(inbox);
+    if (!inboxStat.isDirectory() || inboxStat.isSymbolicLink()) throw issue('unsafe_file');
     const realInbox = fs.realpathSync(inbox);
     separate(realInbox, out);
     const candidate = newestBackup(realInbox, now);
     observedStamp = candidate.stamp;
     if (candidate.future) throw issue('future_stamp');
-    if (!candidate.stamp || (last && candidate.stamp < last.sourceStamp)) {
+    const highStamp = training ? markObserved(out, candidate.stamp, last?.sourceStamp) : last?.sourceStamp;
+    if (!candidate.stamp || (highStamp && candidate.stamp < highStamp)) {
       if (training && current?.hasHealth) {
         const data = decode(readRegular(path.join(out,'current.json'),maxBytes));
         delete data.health;
+        data._atlasReceiver.healthRevoked = true;
         atomicJson(out,'current.json',data,maxBytes);
       }
       const blocked = conflictStamp && (!last || conflictStamp >= last.sourceStamp);
@@ -261,29 +436,37 @@ function scan(inbox, out, now = Date.now(), training = false) {
       }
       const snapshots = candidate.matches.map(item =>
         validatedCandidate(path.join(realInbox, item.name), now - settleMs, training));
-      const [{ revision, data }] = snapshots;
+      const [{ revision, data, media, snapshotSha256 }] = snapshots;
       if (!candidate.matches.some(item => item.canonical) ||
           snapshots.some(s => s.revision !== revision) ||
           (last && candidate.stamp === last.sourceStamp && last.revision !== revision)) {
         conflictStamp = candidate.stamp;
         throw issue('same_second_conflict');
       }
-      if (!last || candidate.stamp > last.sourceStamp) {
+      if (media) {
+        verifyMedia(realInbox, media);
+        // Check again before acknowledging the raw index. A newer index can arrive during media validation.
+        readAuthorizedHealth(realInbox, {sourceStamp: candidate.stamp, snapshotSha256});
+      }
+      const isNew = !last || candidate.stamp > last.sourceStamp;
+      if (isNew || (training && !last.snapshotSha256 && !last.healthRevoked)) {
         const accepted = { sourceStamp: candidate.stamp, revision, acceptedAt: new Date(now).toISOString() };
+        if (training) accepted.snapshotSha256 = snapshotSha256;
         atomicJson(out, 'current.json', { ...data, _atlasReceiver: accepted }, maxBytes);
         current = last = accepted;
         reason = 'accepted';
       } else {
         reason = 'duplicate';
       }
+      if (media && !last.healthRevoked && last.snapshotSha256 === snapshotSha256) receiptHash = snapshotSha256;
       if (conflictStamp && last.sourceStamp > conflictStamp) conflictStamp = null;
       state = 'ready';
     }
   } catch (error) {
     reason = error.receiverCode || 'filesystem_or_current_error';
     if (reason === 'same_second_conflict') state = 'conflict';
-    else if (reason === 'settling') state = 'waiting';
-    else if (['future_stamp', 'invalid_stamp', 'invalid_backup', 'file_size', 'unsafe_file'].includes(reason)) state = 'invalid';
+    else if (['settling', 'missing_media', 'source_changed'].includes(reason)) state = 'waiting';
+    else if (['future_stamp', 'invalid_stamp', 'invalid_backup', 'invalid_media', 'file_size', 'unsafe_file'].includes(reason)) state = 'invalid';
   }
   const expires = current ? stampTime(current.sourceStamp) + freshnessMs : NaN;
   const status = {
@@ -300,6 +483,7 @@ function scan(inbox, out, now = Date.now(), training = false) {
     conflictStamp
   };
   atomicJson(out, 'status.json', status, 8192);
+  if (training) updateReceipt(receipts, receiptHash);
   return status;
 }
 
@@ -307,12 +491,15 @@ function argsOf(args) {
   const options = Object.create(null);
   while (args.length) {
     const flag = args.shift();
-    if (!['--inbox', '--out', '--once', '--training'].includes(flag) || Object.hasOwn(options, flag)) throw issue('usage');
+    if (!['--inbox', '--out', '--once', '--training', '--receipts'].includes(flag) || Object.hasOwn(options, flag)) throw issue('usage');
     options[flag] = flag === '--once' || flag === '--training' ? true : args.shift();
     if (!options[flag] || (typeof options[flag] === 'string' && options[flag].startsWith('--'))) throw issue('usage');
   }
   if (!options['--inbox'] || !options['--out']) throw issue('usage');
-  return { inbox: path.resolve(options['--inbox']), out: path.resolve(options['--out']), once: options['--once'], training: options['--training'] };
+  if (options['--receipts'] && !options['--training']) throw issue('usage');
+  return { inbox: path.resolve(options['--inbox']), out: path.resolve(options['--out']),
+    once: options['--once'], training: options['--training'],
+    receipts: options['--receipts'] && path.resolve(options['--receipts']) };
 }
 
 function processIdentity(pid) {
@@ -388,10 +575,18 @@ function run() {
     separate(resolveExistingParent(options.inbox), resolveExistingParent(options.out));
     fs.mkdirSync(options.out, { recursive: true, mode: 0o700 });
     options.out = fs.realpathSync(options.out);
+    if (options.receipts) {
+      const receiptDir = fs.lstatSync(options.receipts);
+      if (!receiptDir.isDirectory() || receiptDir.isSymbolicLink()) throw issue('unsafe_file');
+      const realReceipts = fs.realpathSync(options.receipts);
+      separate(resolveExistingParent(options.inbox), realReceipts);
+      separate(options.out, realReceipts);
+      options.receipts = realReceipts;
+    }
   } catch (error) {
     const reason = error.receiverCode || 'directory_error';
     process.stderr.write('receiver: ' + reason + '\n');
-    if (reason === 'usage') process.stderr.write('node receive.cjs --inbox DIR --out DIR [--once]\n');
+    if (reason === 'usage') process.stderr.write('node receive.cjs --inbox DIR --out DIR [--once] [--training [--receipts DIR]]\n');
     process.exitCode = 2;
     return;
   }
@@ -408,7 +603,7 @@ function run() {
             catch (error) { if (error.code !== 'ENOENT') throw error; }
           }
         }
-        const { state, reason, freshness } = scan(options.inbox, options.out, Date.now(), options.training);
+        const { state, reason, freshness } = scan(options.inbox, options.out, Date.now(), options.training, options.receipts);
         if (options.once) {
           process.stdout.write(JSON.stringify({ state, reason, freshness }) + '\n');
           process.exitCode = ['ready', 'waiting'].includes(state) ? 0 : 1;
@@ -425,4 +620,4 @@ function run() {
 }
 
 if (require.main === module) run();
-module.exports = { scan };
+module.exports = { scan, readMedia, readAuthorizedHealth, readRegular };

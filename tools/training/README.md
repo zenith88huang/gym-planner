@@ -1,0 +1,52 @@
+# 电脑同步与只读查询
+
+电脑保留现有 `atlas-training` 文件夹 ID，模式为仅接收。让它接收手机修身策已经授权的备份文件和增量照片。建议把接收目录命名为 `Inbox`，查询缓存放在同一父目录下的 `Private`。这两个目录应仅对当前用户可读，且 `Private` 不加入同步。仅使用现有已配对手机和电脑。
+
+手机的「移动照片」需要单独的接收确认。若要使用，电脑创建文件夹 ID 为 `atlas-receipts` 的仅发送文件夹，目录为同级 `Receipts`，只共享给现有配对手机。手机在 Syncthing-Fork 接受该文件夹后，选「仅接收」，保存到内部存储的 `Download/AtlasReceipts`。随后从修身策的回执设置授权读取这一个目录。该目录只传输 `atlas-receipt.json`，其中记录一份完整索引的 SHA-256。
+
+## 手动配置
+
+电脑的 `Inbox` 和 `Receipts` 应分别限制为以下规则。已有自定义规则时，先核对再更新适用的文件夹。用 PowerShell 生成规则文本，在 Syncthing 的对应文件夹中分别粘贴。训练索引、照片与回执均只接受根目录文件。
+
+```powershell
+'/*/**'
+'!/健身计划自动备份_' + ('[0-9]' * 8) + '_' + ('[0-9]' * 6) + '.json'
+'!/atlas-media-' + ('[0123456789abcdef]' * 64) + '.bin'
+'*'
+```
+
+```text
+/*/**
+!/atlas-receipt.json
+*
+```
+
+保持两侧 Syncthing 的删除传播开启，同步文件夹不保留旧文件版本。关闭照片授权后，仍可使用其他已授权类别。接收器只使用最新可验证索引，检测到更新的索引后会拒绝回退。等待附件补齐时，查询可能暂时不可用。
+
+在电脑启动接收器并注册 MCP。两条命令中的路径改为自己的本机目录，已有 `atlas_training` 注册时继续使用相同参数，更新其脚本路径后重启 MCP 客户端。不使用移动功能时，接收器可以省略 `--receipts`。
+
+```powershell
+$inbox = Join-Path $env:LOCALAPPDATA 'AtlasTraining\Inbox'
+$private = Join-Path $env:LOCALAPPDATA 'AtlasTraining\Private'
+$receipts = Join-Path $env:LOCALAPPDATA 'AtlasTraining\Receipts'
+$receiver = (Resolve-Path tools/training/receive.cjs).Path
+$live = (Resolve-Path tools/training/live.cjs).Path
+$node = (Get-Command node -CommandType Application).Source
+New-Item -ItemType Directory -Path $private,$receipts -Force | Out-Null
+& $node $receiver --inbox $inbox --out $private --training --receipts $receipts
+```
+
+在另一终端使用这些变量的相同值注册 MCP。
+
+```powershell
+codex mcp add atlas_training -- $node $live --out $private --days 92 --training
+```
+
+`health_records` 返回日期范围内已授权的字段和照片张数。用户明确要求查看照片时，才用同一份快照时间、记录 ID 与照片序号调用 `health_photo`，每次读取一张。照片不进入查询缓存。文件字节数、SHA-256、JPEG 尺寸与安全路径检查均通过后才回执。收到回执仍须由用户在 Android 系统弹窗中确认转入回收站。
+
+## 合成验收
+
+```powershell
+node tools/training/check.cjs
+node tools/training/check-media.cjs
+```

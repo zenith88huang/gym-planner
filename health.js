@@ -143,10 +143,35 @@ function healthNumberHTML(name, label, value, required = false) {
     max="999.9" step="any" name="${name}" value="${esc(value ?? "")}"${required ? " required" : ""}></label>`;
 }
 
+function nativeHealthMedia() {
+  return typeof window.AndroidBridge?.pickHealthMedia === "function";
+}
+
+function healthImageUrl(photo, thumb = false) {
+  if (typeof photo === "string") return photo;
+  return "https://appassets.androidplatform.net/health-media/" + cleanHealthPhoto(photo).sha256 +
+    ".jpg" + (thumb ? "?thumb=1" : "");
+}
+
+window.__atlasHealthReceiptDirectory = result => {
+  toast(result.status === "ok" ? "已授权回执目录" : "未授权回执目录，原图保留");
+};
+
+window.__atlasHealthMediaMove = result => {
+  const messages = {moved:"已移入系统回收站", cancelled:"已取消，原图保留",
+    waiting:"尚未确认电脑收齐，请稍后重试。原图保留", unchanged:"原图保留，请检查来源和回执"};
+  toast(messages[result.status] || "暂不支持移动这张照片，原图保留");
+};
+
 function healthPhotoHTML(kind, limit) {
   return `<fieldset class="health-photo-field">
     <legend>照片</legend>
     ${kind === "progress" ? '<p class="health-help">可以在取景时避开脸部。</p>' : ""}
+    ${nativeHealthMedia() ? `<div class="health-quality">
+      ${healthSelectHTML("quality","新增照片", {original:"原画质",compact:"节省空间"}, "original")}
+      <label><input name="move" type="checkbox"> 移动本次相册照片</label>
+      <p class="health-help" hidden>保存后重新打开记录，点照片下方「确认移动」。需开启对应照片同步并配置电脑回执，最后由系统确认移入回收站。</p>
+    </div>` : ""}
     <div class="health-photo-actions">
       <button type="button" class="health-action" data-photo-source="camera">拍照</button>
       <button type="button" class="health-action" data-photo-source="gallery">从相册选</button>
@@ -162,6 +187,7 @@ function healthPhotoHTML(kind, limit) {
 function buildHealthEditor(scr, kind, record) {
   const photoLimit = kind === "meal" ? 6 : kind === "progress" ? 1 : 0;
   let photos = record?.photos?.slice() || [];
+  const moveTokens = new Map();
   let busy = false;
   const fields = kind === "weight" ? healthNumberHTML("weight", "体重（kg）", record?.weight, true)
     : kind === "meal" ? healthSelectHTML("mealType", "类别", HEALTH_MEAL_LABELS, record?.mealType)
@@ -210,21 +236,93 @@ function buildHealthEditor(scr, kind, record) {
         const tile = el(`<div class="health-photo-tile"><button type="button" class="health-photo-thumb" aria-label="查看第 ${index + 1} 张照片"><img alt=""></button>
           <button type="button" class="health-photo-remove" aria-label="移除第 ${index + 1} 张照片">${ICONS.x}</button></div>`);
         const image = tile.querySelector("img");
-        image.src = data;
+        image.src = healthImageUrl(data, true);
+        image.onerror = () => { image.alt = "照片暂不可用"; };
         tile.firstElementChild.onclick = () => {
-          preview.querySelector("img").src = data;
+          preview.querySelector("img").src = healthImageUrl(data);
           preview.hidden = false;
           preview.scrollIntoView?.({ block: "nearest" });
         };
         tile.lastElementChild.disabled = busy;
-        tile.lastElementChild.onclick = () => { photos.splice(index, 1); setError(""); refreshPhotos(); };
+        tile.lastElementChild.onclick = () => {
+          photos.splice(index, 1);
+          if (data.sha256 && !photos.some(p => p.sha256 === data.sha256)) moveTokens.delete(data.sha256);
+          setError("");
+          refreshPhotos();
+        };
+        if (data.quality === "original" && record?.photos?.some(p => p.sha256 === data.sha256) &&
+            window.AndroidBridge?.healthMediaMovePending?.(data.sha256)) {
+          const move = el('<button type="button" class="health-action health-confirm-move">确认移动</button>');
+          move.disabled = busy;
+          move.onclick = () => {
+            if (!window.AndroidBridge.healthReceiptsConfigured()) {
+              toast("请先在设置 → 日常记录同步中授权回执目录。原图保留");
+              return;
+            }
+            window.AndroidBridge.moveHealthMedia(data.sha256);
+          };
+          const keep = el('<button type="button" class="health-action health-confirm-move">保留原图</button>');
+          keep.disabled = busy;
+          keep.onclick = () => {
+            window.AndroidBridge.forgetHealthMediaMove(data.sha256);
+            move.remove();
+            keep.remove();
+            toast("已取消移动，原图保留");
+          };
+          tile.append(move, keep);
+        }
         gallery.appendChild(tile);
       });
     }
 
+    if (nativeHealthMedia()) {
+      const move = fieldsByName.move;
+      const quality = fieldsByName.quality;
+      const help = form.querySelector(".health-quality p");
+      quality.onchange = () => {
+        move.disabled = quality.value !== "original";
+        if (move.disabled) move.checked = false;
+        help.hidden = !move.checked;
+      };
+      move.onchange = () => { help.hidden = !move.checked; };
+    }
     sources.forEach(button => {
       const input = fieldsByName[button.dataset.photoSource];
-      button.onclick = () => input.click();
+      button.onclick = () => {
+        if (!nativeHealthMedia()) return input.click();
+        if (busy || photos.length >= photoLimit) return;
+        busy = true;
+        setError("");
+        refreshPhotos();
+        const finish = result => {
+          if (window.__atlasHealthMedia !== finish) return;
+          window.__atlasHealthMedia = null;
+          if (!scr.isConnected) return;
+          busy = false;
+          try {
+            if (result.status === "cancelled") return;
+            if (result.status !== "ok" || !result.photos?.length ||
+                photos.length + result.photos.length > photoLimit) throw new Error();
+            const added = result.photos.map(cleanHealthPhoto);
+            if (added.some(p => typeof p === "string")) throw new Error();
+            photos = photos.concat(added);
+            if (fieldsByName.move.checked && input.name === "gallery") {
+              for (const photo of added) {
+                const token = result.moves?.[photo.sha256];
+                if (photo.quality === "original" && token) moveTokens.set(photo.sha256, token);
+              }
+              toast(result.moveUnavailable ? "部分照片不支持移动，原图保留" :
+                "相册原图保留。保存后可重新打开记录确认移动");
+            }
+          } catch (_) { setError("未能添加照片，请检查存储空间和格式（单张最多 32 MiB、6400 万像素）"); }
+          finally { refreshPhotos(); }
+        };
+        window.__atlasHealthMedia = finish;
+        try {
+          window.AndroidBridge.pickHealthMedia(input.name, fieldsByName.quality.value, photoLimit - photos.length,
+            input.name === "gallery" && fieldsByName.move.checked && fieldsByName.quality.value === "original");
+        } catch (_) { finish({status:"error"}); }
+      };
       input.onchange = async () => {
         const files = Array.from(input.files || []);
         input.value = "";
@@ -268,6 +366,10 @@ function buildHealthEditor(scr, kind, record) {
       setError("记录未写入，请重试或检查本机存储空间");
       haptic("error");
       return;
+    }
+    if (moveTokens.size && next.some(row => row.photos === photos)) {
+      try { window.AndroidBridge.confirmHealthMediaMoves(JSON.stringify(Object.fromEntries(moveTokens))); }
+      catch (_) { message = "已保存，未能申请移动。相册原图保留"; }
     }
     haptic("save");
     toast(message);

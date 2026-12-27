@@ -749,6 +749,7 @@ window.fetch = undefined;
 {
   const original = state;
   const equipmentId = EQUIPMENT.machineLateralRaiseGrip.id;
+  const priorDate = calView.date; calView.date = "2026-12-23";
   const exercise = { id: "raise", name: "器械侧平举", part: "肩", order: 1, unit: "片" };
   const oldEntry = { id: "old-raise", exerciseId: exercise.id, name: exercise.name, part: exercise.part, unit: "片",
     sets: [{ setNo: 1, weight: 2, reps: 11, rir: 0, done: true }] };
@@ -777,6 +778,7 @@ window.fetch = undefined;
   ok(state.logs.find(log => log.date === "2026-12-24").entries[0].equipmentId === equipmentId, "从训练页保存器械记录");
   navigate("exDetail", { id: exercise.id }, { replace: true });
   ok(curAll(".equipment-history .hist-day").length === 2 && /10/.test(cur(".equipment-history").textContent), "同机历史显示新记录和补选的旧记录");
+  calView.date = priorDate;
   const shoulder = reviewWeekStats("2026-12-24").muscles;
   ok(shoulder["deltoid-side"].direct === 2 && shoulder.deltoid.direct === 0,
     "同周原始组只计中束，父级不再重复累加: " + shoulder["deltoid-side"].direct + "/" + shoulder.deltoid.direct);
@@ -1184,7 +1186,8 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   ok(!cur("#settingsTrainingSync").checked && cur("#settingsTrainingSyncNow").disabled && !received.length,
     "电脑同步不应默认开启或自动授权");
   cur("#settingsTrainingSync").click();
-  ok(enabled && received.length === 1 && received[0].format === "form-atlas-training/1", "明确开启时立即输出");
+  ok(enabled && received.length === 1 && received[0].format === "form-atlas-training/2" &&
+    Object.values(received[0].grants).every(v => v === false), "明确开启时立即输出，日常授权默认关闭");
   cur("#settingsTrainingSyncNow").click();
   ok(received.length === 2, "可以主动重试");
   cur("#settingsTrainingSync").click();

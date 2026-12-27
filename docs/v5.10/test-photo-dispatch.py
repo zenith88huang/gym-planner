@@ -39,10 +39,18 @@ class HealthPhotoChooser {
     Intent lastData;
     void result(int result, Intent data) { results++; lastResult=result; lastData=data; }
 }
+class HealthMediaActions {
+    static final int PICK = 1004, RECEIPTS = 1005, MOVE = 1006;
+    int picks, receipts, moves;
+    void pickResult(int result, Intent data) { picks++; }
+    void receiptsResult(int result, Intent data) { receipts++; }
+    void moveResult(int result) { moves++; }
+}
 public class MainActivity extends Base {
     static final int REQ_PICK = %d;
     final RecordShareExport recordShare = new RecordShareExport();
     final HealthPhotoChooser healthPhotos = new HealthPhotoChooser();
+    final HealthMediaActions healthMedia = new HealthMediaActions();
     String imported;
     void readBackup(String source) { imported=source; }
     @Override protected void onActivityResult(%s
@@ -58,6 +66,10 @@ public class MainActivity extends Base {
         assert app.healthPhotos.results == 3 && app.healthPhotos.lastResult == 0;
         app.onActivityResult(RecordShareExport.REQUEST_SAVE, RESULT_OK, gallery);
         assert app.recordShare.results == 1 && app.healthPhotos.results == 3;
+        app.onActivityResult(HealthMediaActions.PICK, RESULT_OK, gallery);
+        app.onActivityResult(HealthMediaActions.RECEIPTS, RESULT_OK, gallery);
+        app.onActivityResult(HealthMediaActions.MOVE, 0, null);
+        assert app.healthMedia.picks == 1 && app.healthMedia.receipts == 1 && app.healthMedia.moves == 1;
         app.onActivityResult(REQ_PICK, RESULT_OK, new Intent("synthetic-backup"));
         assert "synthetic-backup".equals(app.imported);
         System.out.println("PASS: gallery, camera, cancellation, image export and backup dispatch");

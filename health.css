@@ -138,3 +138,7 @@ html[data-motion="reduce"] .health-screen button:active { transform: none; }
   .health-index-bar, .health-screen .card-list { padding-inline: 12px; }
   .health-record-row { gap: 6px; }
 }
+.health-quality { display: grid; gap: 6px; margin: 6px 0; }
+.health-quality > label:not(.health-field) { display:flex; align-items:center; gap:6px; min-height:40px; font-size:14px; }
+.health-quality input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); }
+.health-confirm-move { width:100%; margin-top:4px; font-size:13px; padding:0; }

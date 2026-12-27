@@ -68,8 +68,12 @@ function rawRead() {
 function rawWrite(json, preserveOriginal = false) {
   try {
     if (hasNativeStore()) {
+      let original = "";
+      if (preserveOriginal) {
+        try { original = rawRead() || ""; } catch (_) { /* Native restore preserves the original file. */ }
+      }
       const ok = preserveOriginal
-        ? AndroidBridge.replaceData(json, rawRead() || "") === true
+        ? AndroidBridge.replaceData(json, original) === true
         : AndroidBridge.saveData(json) !== false;
       if (ok) {
         // D-15：native 成功落盘后同步旧 localStorage 镜像；写不了就删掉旧镜像，
@@ -387,7 +391,9 @@ function projectTrainingSync(data, flags) {
   });
   const muscles = new Set(mappings.flatMap(([, roles]) => Object.values(roles).flat()));
   const snapshot = {
-    format: "form-atlas-training/1",
+    format: "form-atlas-training/2",
+    grants: Object.fromEntries(["weight","measure","meal","mealPhotos","progressPhotos"]
+      .map(key => [key, flags?.[key] === true])),
     logs: data.logs.map(log => ({
       ...fields(log, ["date", "startAt", "openedAt"]),
       durationMin: Number.isInteger(log.durationMin) && log.durationMin > 0 &&
@@ -446,12 +452,7 @@ function syncTrainingHistory(force = true) {
     const status = trainingSyncStatus();
     if (!status?.enabled) { lastTrainingProjection = null; return false; }
     const snapshot = projectTrainingSync(state, readHealthSyncFlags());
-    let json = JSON.stringify(snapshot);
-    if (snapshot.health && new Blob([json]).size > 16 * 1024 * 1024 - 4096) {
-      delete snapshot.health;
-      json = JSON.stringify(snapshot);
-      if (typeof toast === "function") toast("日常记录超出同步容量，已仅发送训练记录");
-    }
+    const json = JSON.stringify(snapshot);
     if (!force && !["error","cleanup"].includes(status.phase) && json === lastTrainingProjection) return true;
     if (window.AndroidBridge.writeTrainingSync(json, force) !== true) return false;
     lastTrainingProjection = json;
