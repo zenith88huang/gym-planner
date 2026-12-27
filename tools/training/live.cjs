@@ -42,12 +42,12 @@ function tool(name,description,properties,required) {
     inputSchema:{type:'object',properties,required,additionalProperties:false}}
 }
 const tools=[
-  tool('training_day','单日训练按场次和组返回。次数含休后次数。默认 12 组，可按 nextOffset 翻页。',{date,...page},['date']),
+  tool('training_day','单日训练按场次和组返回。sessionDurations 为各场时长（分钟），null 未记录，durationCapped 表示封顶。时长按日返回，翻页不要重复相加。次数含休后次数。默认 12 组。',{date,...page},['date']),
   tool('exercise_history','按动作查历史，日期降序，同日场次正序。最多 92 天，分页只影响 rows。',{...range,...filters,...page},['from','to','exercise']),
   tool('volume','只返回容量汇总。lbs 折算 kg，自重单列，片次按动作与器械分列。最多 92 天。',{...range,...filters},['from','to']),
   tool('muscle_sets','只返回肌群主练、协同和未归属组数，不向父级重复累加。最多 92 天。',{...range},['from','to'])
 ]
-if(training)tools.unshift(tool('latest_training','最近一个训练日的汇总及备份时间。超过24小时仅作历史参考，不能确认手机最新状态。',{},[]))
+if(training)tools.unshift(tool('latest_training','最近训练日汇总、每场时长 sessionDurations 和快照时间。durationMin 为分钟，null 未知，durationCapped 表示封顶。超过24小时仅作历史参考。',{},[]))
 function run(params){
   const item=tools.find(t=>t.name===params?.name)
   const a=params?.arguments

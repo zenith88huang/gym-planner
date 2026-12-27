@@ -373,6 +373,9 @@ function projectTrainingSync(data) {
     format: "form-atlas-training/1",
     logs: data.logs.map(log => ({
       ...fields(log, ["date", "startAt", "openedAt"]),
+      durationMin: Number.isInteger(log.durationMin) && log.durationMin > 0 &&
+        log.durationMin <= DURATION_CAP_MIN ? log.durationMin : null,
+      durationCapped: log.durationCapped === true,
       entries: log.entries.map(entry => ({
         ...fields(entry, ["name", "part", "unit", "equipmentId", "exerciseId", "id"]),
         sets: entry.sets.map(set => ({

@@ -91,7 +91,7 @@ function project(data) {
     version: 4,
     exercises: data.exercises.map(exercise => fields(exercise, ['id', 'name', 'part'])),
     logs: data.logs.map(log => ({
-      ...fields(log, ['date', 'startAt', 'openedAt']),
+      ...fields(log, ['date', 'startAt', 'openedAt', 'durationMin', 'durationCapped']),
       entries: log.entries.map(entry => ({
         ...fields(entry, ['name', 'part', 'unit', 'equipmentId', 'exerciseId', 'id']),
         sets: entry.sets.map(set => ({

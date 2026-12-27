@@ -75,12 +75,16 @@ const Atlas = (() => {
       const date=l.date?day(l.date):localDay(l.startAt)
       const time=l.openedAt||l.startAt||0
       check(Number.isFinite(time))
-      return {date,time,entries:l.entries}
+      const durationMin = Number.isInteger(l.durationMin) && l.durationMin > 0 && l.durationMin <= 300
+        ? l.durationMin : null
+      return {date,time,entries:l.entries,durationMin,durationCapped:durationMin === 300 && l.durationCapped === true}
     }).filter(l=>!scope||(l.date>=scope.from&&l.date<=scope.to))
     sessions.sort((a,b)=>a.date.localeCompare(b.date)||a.time-b.time)
     const dayCounts=new Map(), numbering=new Map()
-    for(const {entries,date} of sessions) {
+    for(const item of sessions) {
+      const {entries,date} = item
       const session=(sessionCounts.get(date)||0)+1
+      item.session = session
       sessionCounts.set(date,session)
       for(const e of entries) {
         check(object(e)&&Array.isArray(e.sets))
@@ -133,6 +137,18 @@ const Atlas = (() => {
       const meta={from,to,days:new Set(selected.map(r=>r.date)).size}
       if(tool==='muscle_sets')return {...meta,...muscles(selected)}
       const summary={...meta,...totals(selected)}
+      if (tool==='training_day' || (tool==='volume' && !a.exercise && !a.equipment && !a.unit)) {
+        const recorded = sessions.filter(s => s.date >= from && s.date <= to &&
+          s.entries.some(e => e.sets.some(set => set.done === true)))
+        const known = recorded.filter(s => s.durationMin !== null)
+        const minutes = known.reduce((sum,s) => sum+s.durationMin,0)
+        summary.durationMin = known.length && known.length === recorded.length ? minutes : null
+        summary.knownDurationMin = known.length ? minutes : null
+        summary.missingDurationCount = recorded.length-known.length
+        summary.durationCapped = recorded.some(s => s.durationCapped)
+        if (from===to) summary.sessionDurations = recorded.map(({session,durationMin,durationCapped}) =>
+          ({session,durationMin,durationCapped}))
+      }
       if(tool==='volume')return summary
       if(tool==='exercise_history')selected.sort((a,b)=>b.date.localeCompare(a.date))
       const start=a.offset??0,end=start+(a.limit??12)
