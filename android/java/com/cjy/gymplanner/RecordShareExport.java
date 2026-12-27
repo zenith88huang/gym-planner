@@ -23,6 +23,9 @@ import java.util.regex.Pattern;
 final class RecordShareExport {
     static final int REQUEST_SAVE = 1002;
     private static final int MAX_PAGES = 24;
+    // PNG dimensions produced by share.js at 2× scale.
+    private static final int PNG_WIDTH = 800;
+    private static final int MAX_PNG_HEIGHT = 8192;
     private static final int MAX_CHUNK_BASE64 = 32 * 1024;
     private static final long MAX_PAGE_BYTES = 4 * 1024 * 1024;
     private static final long MAX_BATCH_BYTES = 32 * 1024 * 1024;
@@ -140,7 +143,7 @@ final class RecordShareExport {
                     input.readInt() != 13 || input.readInt() != 0x49484452) return false;
             int width = input.readInt();
             int height = input.readInt();
-            if (width != 800 || height <= 0 || height > 3500) return false;
+            if (width != PNG_WIDTH || height <= 0 || height > MAX_PNG_HEIGHT) return false;
             input.seek(input.length() - 12);
             return input.readInt() == 0 && input.readInt() == 0x49454e44 && input.readInt() == 0xae426082;
         }

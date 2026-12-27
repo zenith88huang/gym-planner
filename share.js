@@ -49,7 +49,9 @@ function buildRecordShareModel(logs) {
 
 const RECORD_SHARE_WIDTH = 400;
 const RECORD_SHARE_SCALE = 2;
-const RECORD_SHARE_LIMIT = 4096;
+// Keep this pixel ceiling aligned with RecordShareExport.MAX_PNG_HEIGHT.
+const RECORD_SHARE_MAX_PNG_HEIGHT = 8192;
+const RECORD_SHARE_LIMIT = RECORD_SHARE_MAX_PNG_HEIGHT / RECORD_SHARE_SCALE;
 const RECORD_SHARE_FALLBACK_LIMIT = 1750;
 // Same per-PNG and total limits as the Android sharing bridge.
 const RECORD_SHARE_PAGE_BYTES = 4 * 1024 * 1024;
