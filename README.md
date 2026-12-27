@@ -2,7 +2,7 @@
 
 一款以本机存储为主的 Android 训练年鉴。训练时单手记组，回看时按日期、动作、器械和肌群追溯记录。
 
-**v5.8.0 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.8.0/FormAtlas-v5.8.0.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.8/README.md)
+**v5.9.0 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.9.0/FormAtlas-v5.9.0.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.9/README.md)
 
 已安装旧版时可从「设置 → 检查更新」进入系统安装器。沿用 GymPlanner 应用 ID 和签名，可覆盖升级。训练记录和草稿使用原有的 v4 存档格式。
 
@@ -24,7 +24,7 @@ Android 10 及以上可在「设置 → 电脑同步」开启自动生成训练�
 
 ## 把一天的训练分享给朋友
 
-在「记录」左滑一条日记录，点删除按钮上方的图片图标。预览后选「保存图片」或「系统分享」，由你选择保存位置或接收方。长记录会自动分页。右滑收起操作，删除仍需确认，勾选多天复制文字的方式不变。
+在「记录」左滑一条日记录，点删除按钮上方的图片图标。默认导出一张高清长图，动作标题右侧带主练肌群缩略图。超过单图限制时预览会提示分页。预览后可保存或打开系统分享，也可继续勾选日期复制文字。
 
 图片仅包含该日记录，同日多场一起展示。生成过程在本机完成，其他勾选日期、备注和设备标识不会进入图片。自定义动作名会出现在图中，分享前请检查预览。
 
@@ -66,7 +66,7 @@ Bash 环境可用 `bash build-apk.sh`。产物为 `dist/FormAtlas-v<版本>.apk`
 
 ## 文档索引
 
-- [工程入口](AGENTS.md) · [v5.8 变更与实测](docs/v5.8/README.md) · [v5.7 变更与实测](docs/v5.7/README.md) · [v5.6 变更与实测](docs/v5.6/README.md) · [UI 研究、许可与筛选流程](docs/v5.6/UI研究与取舍.md)
+- [工程入口](AGENTS.md) · [v5.9 变更与实测](docs/v5.9/README.md) · [v5.8 变更与实测](docs/v5.8/README.md) · [v5.7 变更与实测](docs/v5.7/README.md) · [v5.6 变更与实测](docs/v5.6/README.md) · [UI 研究、许可与筛选流程](docs/v5.6/UI研究与取舍.md)
 - [设计宪章](docs/v5.1/01-设计宪章.md) · [设计锚点](docs/v5.1/02-设计锚点.md) · [补充讨论](docs/v5.1/10-讨论锚点记录.md) · [验收清单](REQUIREMENTS_CHECKLIST.md)
 - 历史版本　[v5.5](docs/v5.5/README.md) · [v5.4](docs/v5.4/README.md) · [v5.3](docs/v5.3/README.md) · [v5.2](docs/v5.2/README.md) · [v5.1](docs/v5.1/README.md)
 - 早期资料　[v4 记录设计](docs/design-v4-weight-free-log.md) · [旧版图文指南](docs/guide/README.md) · [演示工程](docs/video/README.md)

@@ -37,7 +37,11 @@ function buildRecordShareModel(logs) {
       model.bodyweightReps += group.bodyweightReps;
       return group;
     });
-    return { name: exerciseNameKey(entry.name).replace(/\s+/gu, " ") || "未命名动作", groups };
+    const primary = reviewExerciseMapping(entry).primary || [];
+    const relief = reliefSrcForMuscle(primary[0]);
+    const masks = [...new Set(primary.filter(id => reliefSrcForMuscle(id) === relief)
+      .map(reliefMaskForMuscle).filter(Boolean))];
+    return { name: exerciseNameKey(entry.name).replace(/\s+/gu, " ") || "未命名动作", groups, relief, masks };
   });
   if (!Number.isFinite(model.kg) || !Number.isFinite(model.bodyweightReps)) throw new Error("容量数值无效");
   return model.setCount ? model : null;
@@ -45,7 +49,12 @@ function buildRecordShareModel(logs) {
 
 const RECORD_SHARE_WIDTH = 400;
 const RECORD_SHARE_SCALE = 2;
-const RECORD_SHARE_LIMIT = 1750;
+const RECORD_SHARE_LIMIT = 4096;
+const RECORD_SHARE_FALLBACK_LIMIT = 1750;
+// Same per-PNG and total limits as the Android sharing bridge.
+const RECORD_SHARE_PAGE_BYTES = 4 * 1024 * 1024;
+const RECORD_SHARE_BATCH_BYTES = 32 * 1024 * 1024;
+const RECORD_SHARE_THUMB = 23;
 const RECORD_SHARE_MAX_PAGES = 24;
 const RECORD_SHARE_MARGIN = 29;
 const RECORD_SHARE_FONT = '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
@@ -89,7 +98,7 @@ function recordShareWrap(ctx, text, font, maxWidth) {
   return lines;
 }
 
-function recordShareLayout(ctx, model, theme) {
+function recordShareLayout(ctx, model, theme, limit = RECORD_SHARE_LIMIT) {
   const left = RECORD_SHARE_MARGIN;
   const right = RECORD_SHARE_WIDTH - left;
   const title = { font: "650 19px " + RECORD_SHARE_FONT, color: theme.ink };
@@ -114,7 +123,7 @@ function recordShareLayout(ctx, model, theme) {
     page.height += height;
   }
   function room(height) {
-    return page.height + height + 56 <= RECORD_SHARE_LIMIT;
+    return page.height + height + 56 <= limit;
   }
   function tableHeader() {
     add(25, y => {
@@ -132,7 +141,8 @@ function recordShareLayout(ctx, model, theme) {
   startPage();
   model.entries.forEach((entry, index) => {
     const action = String(index + 1).padStart(2, "0");
-    const lines = recordShareWrap(ctx, entry.name, title.font, right - left - 35);
+    const lines = recordShareWrap(ctx, entry.name, title.font, right - left - 35 -
+      (entry.thumbnail ? RECORD_SHARE_THUMB + 7 : 0));
     if (!room(112)) startPage();
     add(10, y => rule(y));
     lines.forEach((line, lineIndex) => {
@@ -141,6 +151,9 @@ function recordShareLayout(ctx, model, theme) {
       add(25, y => {
         if (!lineIndex) header(action, left, y + 13, true);
         recordShareText(ctx, line, left + 35, y + 13, title);
+        if (!lineIndex && entry.thumbnail) {
+          ctx.drawImage(entry.thumbnail, right - RECORD_SHARE_THUMB, y + 1, RECORD_SHARE_THUMB, RECORD_SHARE_THUMB);
+        }
       });
     });
     entry.groups.forEach(group => {
@@ -233,6 +246,42 @@ function shareCanSend(files) {
   } catch (error) { return false; }
 }
 
+async function recordShareThumbnails(entries, accent) {
+  if (typeof RECORD_SHARE_MUSCLE_ASSETS === "undefined") return;
+  const cache = new Map();
+  const size = RECORD_SHARE_THUMB * RECORD_SHARE_SCALE;
+  for (const entry of entries) {
+    if (!entry.relief) continue;
+    const key = [entry.relief, ...entry.masks].join("|");
+    if (!cache.has(key)) {
+      const src = name => RECORD_SHARE_MUSCLE_ASSETS[name];
+      const base = await __hlLoadMask(src(entry.relief));
+      const canvas = document.createElement("canvas");
+      const layer = document.createElement("canvas");
+      canvas.width = canvas.height = layer.width = layer.height = size;
+      const ctx = canvas.getContext("2d");
+      const tint = layer.getContext("2d");
+      const ratio = Math.min(size / base.naturalWidth, size / base.naturalHeight);
+      const w = base.naturalWidth * ratio, h = base.naturalHeight * ratio;
+      const x = (size - w) / 2, y = (size - h) / 2;
+      ctx.drawImage(base, x, y, w, h);
+      for (const name of entry.masks) {
+        const mask = await __hlLoadMask(src(name));
+        tint.globalCompositeOperation = "source-over";
+        tint.clearRect(0, 0, size, size);
+        tint.fillStyle = accent;
+        tint.fillRect(x, y, w, h);
+        tint.globalCompositeOperation = "destination-in";
+        tint.drawImage(mask, x, y, w, h);
+        ctx.globalAlpha = 0.73;
+        ctx.drawImage(layer, 0, 0);
+      }
+      cache.set(key, canvas);
+    }
+    entry.thumbnail = cache.get(key);
+  }
+}
+
 async function prepareRecordShare(session, model) {
   if (activeRecordShare !== session) return;
   const canvas = document.createElement("canvas");
@@ -242,18 +291,29 @@ async function prepareRecordShare(session, model) {
       throw new Error("无法生成图片");
     }
     const theme = recordShareTheme();
-    const pages = recordShareLayout(ctx, model, theme);
-    const files = [];
-    for (let index = 0; index < pages.length; index++) {
-      paintRecordSharePage(canvas, ctx, model, theme, pages[index], index, pages.length);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-      if (activeRecordShare !== session) return;
-      if (!blob || !blob.size) throw new Error("无法生成图片");
-      const suffix = pages.length > 1 ? "-" + String(index + 1).padStart(3, "0") : "";
-      files.push(new File([blob], `FormAtlas-${model.date}${suffix}.png`, { type: "image/png" }));
+    await recordShareThumbnails(model.entries, theme.accent);
+    if (activeRecordShare !== session) return;
+    async function encodePages(limit) {
+      const pages = recordShareLayout(ctx, model, theme, limit);
+      const files = [];
+      let total = 0;
+      for (let index = 0; index < pages.length; index++) {
+        paintRecordSharePage(canvas, ctx, model, theme, pages[index], index, pages.length);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+        if (activeRecordShare !== session || !blob?.size || blob.size > RECORD_SHARE_PAGE_BYTES) return null;
+        total += blob.size;
+        if (total > RECORD_SHARE_BATCH_BYTES) return null;
+        const suffix = pages.length > 1 ? "-" + String(index + 1).padStart(3, "0") : "";
+        files.push(new File([blob], `FormAtlas-${model.date}${suffix}.png`, { type: "image/png" }));
+      }
+      return files;
     }
+    let files = await encodePages(RECORD_SHARE_LIMIT);
+    if (!files && activeRecordShare === session) files = await encodePages(RECORD_SHARE_FALLBACK_LIMIT);
+    if (activeRecordShare !== session) return;
+    if (!files) throw new Error("无法生成图片");
     session.files = files;
-    session.status.textContent = "";
+    session.status.textContent = files.length > 1 ? `记录较长，已分为 ${files.length} 张图片。` : "";
     sharePreviewPage(session, 0);
     session.save.textContent = session.bridge || files.length === 1 ? "保存图片" : "保存当前页";
     session.save.disabled = false;

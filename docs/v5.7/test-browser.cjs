@@ -127,16 +127,35 @@ async function run(b,width,mode) {
     const log=structuredClone(state.logs[0]),e=log.entries[0]
     log.entries=[e]
     e.name='超长名称用于模拟分行'.repeat(9)
-    e.sets=Array.from({length:185},(_,i)=>({setNo:i+1,reps:i+1,weight:12,rir:0,done:true}))
+    window.shareLongLog=log
+    e.sets=Array.from({length:100},(_,i)=>({setNo:i+1,reps:i+1,weight:12,rir:0,done:true}))
     paint=[]
     openRecordShare([log])
+  })
+  await p.waitForSelector('#recordShareSave:enabled',{timeout:12000})
+  const singleLong=await p.evaluate(async()=>{
+    const [file]=activeRecordShare.files
+    const bitmap=await createImageBitmap(file)
+    const height=bitmap.height
+    bitmap.close()
+    const model=buildRecordShareModel([shareLongLog])
+    await recordShareThumbnails(model.entries,recordShareTheme().accent)
+    const entry=model.entries[0]
+    return {height,count:activeRecordShare.files.length,thumb:entry.thumbnail?.width,mask:entry.masks.length,last:paint.includes('100')}
+  })
+  assert(singleLong.height>3500&&singleLong.height<=8192&&singleLong.count===1&&singleLong.thumb===46&&singleLong.mask&&singleLong.last)
+  await p.evaluate(()=>{
+    closeRecordShare()
+    shareLongLog.entries[0].sets.push(...Array.from({length:85},(_,i)=>({setNo:i+101,reps:i+101,weight:12,rir:0,done:true})))
+    openRecordShare([shareLongLog])
   })
   await p.waitForSelector('#recordShareSave:enabled',{timeout:12000})
   const long=await p.evaluate(async()=>{
     const images=await Promise.all(activeRecordShare.files.map(async file=>{const bitmap=await createImageBitmap(file);const h=bitmap.height;bitmap.close();return h}))
     return {images,last:paint.includes('185'),length:paint.join('').split('超长名称').length}
   })
-  assert(long.images.length>=4&&long.images.every(n=>n<=3500)&&long.last)
+  assert(long.images.length===2&&long.images.every(n=>n<=8192)&&long.last)
+  assert.match(await p.locator('#recordShareStatus').innerText(),/已分为 2 张/)
   await tap('#recordShareNext')
   assert.equal(await p.evaluate(()=>activeRecordShare.index),1)
   await tap('#recordShareSend')
