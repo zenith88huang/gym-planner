@@ -1,5 +1,6 @@
 'use strict'
 const fs=require('node:fs'),path=require('node:path'),Atlas=require('./atlas.js')
+const {HEALTH_KINDS,HEALTH_PHOTO_PREFIX}=require('../../health-data.js')
 const check=x=>{if(!x)throw Error('invalid')}
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)
 const args=process.argv.slice(2)
@@ -28,7 +29,7 @@ function latest(){
   const snapshot={source:status.sourceStamp,checkedAt:status.checkedAt,scope,notice:'电脑已收到的快照，未确认手机在线。回答时注明备份时间。'}
   if(training)Object.assign(snapshot,{acceptedAt:status.acceptedAt,lastTrainingDate:db.dates[0]??null,
     freshness:stale?'historical':'recent',notice:stale?'仅历史快照，已超过24小时。务必说明备份时间，不能确认手机最新状态。':snapshot.notice})
-  return {db,snapshot}
+  return {db,snapshot,health:Array.isArray(cur.health)?cur.health:[]}
 }
 const paging=new Map()
 const date={type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$',description:'本地日期 YYYY-MM-DD'}
@@ -48,6 +49,12 @@ const tools=[
   tool('muscle_sets','只返回肌群主练、协同和未归属组数，不向父级重复累加。最多 92 天。',{...range},['from','to'])
 ]
 if(training)tools.unshift(tool('latest_training','最近训练日汇总、每场时长 sessionDurations 和快照时间。durationMin 为分钟，null 未知，durationCapped 表示封顶。超过24小时仅作历史参考。',{},[]))
+if(training)tools.push(
+  tool('health_records','按类别和日期查询已授权日常记录。weight 为 kg，measure 为 cm。图片仅返回引用。空结果可能是未授权或没有记录。',{...range,...page,kind:{...name,enum:HEALTH_KINDS}},['from','to','kind']),
+  tool('health_photo','按当前快照的记录 ID 与从 1 开始的序号，读取单张已授权图片。用户要求图片分析时才调用。',{
+    recordId:name, index:{type:'integer',minimum:1,maximum:6}, source:name
+  },['recordId','index','source'])
+)
 function run(params){
   const item=tools.find(t=>t.name===params?.name)
   const a=params?.arguments
@@ -62,12 +69,30 @@ function run(params){
   }
   let view
   try{view=latest()}catch{return {isError:true,content:[{type:'text',text:'接收器未就绪、快照冲突或已过期。请核对本地同步状态，不能推断最新训练。'}]}}
-  const {db,snapshot}=view
-  const key=JSON.stringify([item.name,a.date,a.from,a.to,a.exercise,a.equipment,a.unit])
+  const {db,snapshot,health}=view
+  const inScope = record => record.at.slice(0,10)>=snapshot.scope.from && record.at.slice(0,10)<=snapshot.scope.to
+  if(item.name==='health_photo'){
+    check(a.source===snapshot.source&&snapshot.freshness==='recent')
+    const record=health.find(row=>row.id===a.recordId&&inScope(row))
+    const photo=record?.photos?.[a.index-1]
+    check(typeof photo==='string'&&photo.length<=246000&&photo.startsWith(HEALTH_PHOTO_PREFIX))
+    return {content:[{type:'text',text:JSON.stringify({kind:record.kind,at:record.at,snapshot})},
+      {type:'image',mimeType:'image/jpeg',data:photo.slice(HEALTH_PHOTO_PREFIX.length)}]}
+  }
+  const key=JSON.stringify([item.name,a.date,a.from,a.to,a.exercise,a.equipment,a.unit,a.kind])
   if(a.offset&&paging.get(key)!==snapshot.source)return {isError:true,content:[{type:'text',text:'快照已变化或未读首页，请从第一页重新查询。'}]}
-  const data=item.name==='latest_training'
-    ? {summary:db.dates.length?db.query('volume',{from:db.dates[0],to:db.dates[0]}):null,snapshot}
-    : {...db.query(item.name,a),snapshot}
+  let data
+  if(item.name==='health_records'){
+    const from=Atlas.day(a.from),to=Atlas.day(a.to)
+    check(from<=to&&from>=snapshot.scope.from&&to<=snapshot.scope.to)
+    const rows=health.filter(r=>r.kind===a.kind&&r.at.slice(0,10)>=from&&r.at.slice(0,10)<=to)
+      .sort((x,y)=>y.at.localeCompare(x.at)||x.id.localeCompare(y.id))
+    const start=a.offset||0,end=start+Math.min(a.limit??12,12)
+    data={rows:rows.slice(start,end).map(({photos,...row})=>({...row,photoCount:photos?.length||0})),
+      nextOffset:end<rows.length?end:null,snapshot}
+  } else data=item.name==='latest_training'
+      ? {summary:db.dates.length?db.query('volume',{from:db.dates[0],to:db.dates[0]}):null,snapshot}
+      : {...db.query(item.name,a),snapshot}
   if(data.nextOffset!=null){if(paging.size>=64)paging.clear();paging.set(key,snapshot.source)}
   const text=JSON.stringify(data)
   check(Buffer.byteLength(text)<=16384)

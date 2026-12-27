@@ -31,7 +31,8 @@ mkdir -p "$OUT/assets" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$DIST"
 cp "$ROOT/index.html" "$ROOT/styles.css" "$ROOT/data.js" "$ROOT/store.js" \
   "$ROOT/ui.js" "$ROOT/atlas.js" "$ROOT/interactions.js" "$ROOT/screens.js" "$ROOT/settings.js" "$ROOT/settings.css" \
    "$ROOT/review.js" "$ROOT/review.css" "$ROOT/lens.js" "$ROOT/lens.css" \
-   "$ROOT/feedback.js" "$ROOT/feedback.css" "$ROOT/share-muscles.js" "$ROOT/share.js" "$ROOT/share.css" "$ROOT/main.js" "$OUT/assets/"
+   "$ROOT/feedback.js" "$ROOT/feedback.css" "$ROOT/share-muscles.js" "$ROOT/share.js" "$ROOT/share.css" \
+   "$ROOT/health-data.js" "$ROOT/health.js" "$ROOT/health.css" "$ROOT/main.js" "$OUT/assets/"
 cp -R "$ROOT/assets" "$OUT/assets/"
 # v5.3：App 已全部指向 assets/v5.3；旧 v5.2 仅留仓库作历史对照，不随 APK 打包。
 rm -rf "$OUT/assets/assets/v5.2"

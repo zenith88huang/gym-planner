@@ -2,9 +2,13 @@
 
 一款以本机存储为主的 Android 训练年鉴。训练时单手记组，回看时按日期、动作、器械和肌群追溯记录。
 
-**v5.9.2 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.9.2/FormAtlas-v5.9.2.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.9.2/README.md)
+**v5.10.0 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.10.0/FormAtlas-v5.10.0.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.10/README.md)
 
 已安装旧版时可从「设置 → 检查更新」进入系统安装器。沿用 GymPlanner 应用 ID 和签名，可覆盖升级。训练记录和草稿使用原有的 v4 存档格式。
+
+## 日常记录
+
+在「记录 → 日常记录」保存晨重、饮食、围度与体型进展照。支持补录和更正，按类别选择电脑同步。[使用说明](docs/v5.10/README.md)
 
 ## 训练记录同步到电脑
 

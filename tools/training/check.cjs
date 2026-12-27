@@ -7,7 +7,7 @@ const now=Date.now(), day=new Date(now-60000)
 const pad=x=>String(x).padStart(2,'0')
 const date=[day.getFullYear(),pad(day.getMonth()+1),pad(day.getDate())].join('-')
 const app=path.resolve(__dirname,'../..')
-const projection=eval(['data.js','store.js'].map(f=>fs.readFileSync(path.join(app,f),'utf8')).join('\n')+'\n;projectTrainingSync')
+const projection=eval(['data.js','health-data.js','store.js'].map(f=>fs.readFileSync(path.join(app,f),'utf8')).join('\n')+'\n;projectTrainingSync')
 const data={logs:[{date,entries:[{part:'胸',name:'卧推'.repeat(50),unit:'kg',sets:[{done:true,reps:8,weight:50}]}]}],ui:{},exercises:[],draft:{secret:'PRIVATE'}}
 function file(i){
   const d=new Date(now-60000+i*1000)
@@ -69,6 +69,42 @@ try{
   assert.equal(query().structuredContent.summary.durationCapped,true)
   assert.equal(query('volume',{from:date,to:date,unit:'kg'}).structuredContent.durationMin,undefined)
   console.log('PASS: per-session minutes, missing values, order, pagination, capped and filtered totals')
+  // One synthetic, baseline JPEG pixel. The validator removes its JFIF wrapper.
+  const photo='data:image/jpeg;base64,'+fs.readFileSync(path.join(__dirname,'synthetic-pixel.txt'),'utf8').trim()
+  data.health=[
+    {id:'w',kind:'weight',at:date+'T07:00',weight:70},
+    {id:'m',kind:'measure',at:date+'T07:02',measurements:{waist:77,armR:32}},
+    {id:'e',kind:'meal',at:date+'T08:00',mealType:'meal',note:'测试餐',photos:[photo,photo]},
+    {id:'p',kind:'progress',at:date+'T08:05',pose:'side',photos:[photo]}]
+  assert(!Object.hasOwn(projection(data,{}),'health'))
+  const selective=projection(data,{meal:true,progressPhotos:true})
+  assert.deepEqual(selective.health.map(x=>x.id),['e','p'])
+  assert.deepEqual(selective.health[0].photos,[])
+  save(11,projection(data,{weight:true,measure:true,meal:true,mealPhotos:true,progressPhotos:true}));tick()
+  function records(kind) {return query('health_records',{from:date,to:date,kind}).structuredContent}
+  assert.equal(records('weight').rows[0].weight,70)
+  assert.deepEqual(records('measure').rows[0].measurements,{waist:77,armR:32})
+  assert.equal(records('meal').rows[0].photoCount,2)
+  const photos=records('progress')
+  const request={recordId:'p',index:1,source:photos.snapshot.source}
+  const image=query('health_photo',request)
+  assert.equal(image.content[1].mimeType,'image/jpeg')
+  assert(!image.content[1].data.startsWith('/9j/4AAQSkZJRg'))
+  assert(query('health_photo',{...request,recordId:'../Private'}).isError)
+  save(12,projection(data,{meal:true}));tick()
+  assert.equal(records('progress').rows.length,0)
+  assert(query('health_photo',request).isError)
+  fs.unlinkSync(file(12));tick()
+  assert(query('health_records',{from:date,to:date,kind:'progress'}).isError)
+  save(13,projection(data,{}));tick()
+  assert.equal(records('meal').rows.length,0)
+  save(14,projection(data,{progressPhotos:true}));tick()
+  assert.equal(records('progress').rows.length,1)
+  fs.unlinkSync(file(14));tick()
+  assert(!Object.hasOwn(JSON.parse(fs.readFileSync(path.join(out,'current.json'),'utf8')),'health'))
+  save(14,projection(data,{progressPhotos:true}));tick()
+  assert.equal(records('progress').rows.length,0)
+  console.log('PASS: category consent, compact image lookup, metadata stripping, revocation and stale reference')
   const status=path.join(out,'status.json'),s=JSON.parse(fs.readFileSync(status))
   fs.writeFileSync(status,JSON.stringify({...s,expiresAt:day.toISOString(),freshness:'stale'}))
   assert.equal(query().structuredContent.snapshot.freshness,'historical')

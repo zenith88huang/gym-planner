@@ -74,7 +74,11 @@ function rawWrite(json, preserveOriginal = false) {
       if (ok) {
         // D-15：native 成功落盘后同步旧 localStorage 镜像；写不了就删掉旧镜像，
         // 避免 native 偶发读空时回退到过期的 localStorage 让旧数据复活。
-        try { localStorage.setItem(LS_KEY, json); }
+        try {
+          const mirror = JSON.parse(json);
+          delete mirror.health;
+          localStorage.setItem(LS_KEY, JSON.stringify(mirror));
+        }
         catch (e) { try { localStorage.removeItem(LS_KEY); } catch (e2) {} }
       }
       return ok;
@@ -106,6 +110,7 @@ function migratePart(part, name) {
 // 统一规范：补齐旧数据缺失的字段（版本迁移入口）
 function normalizeState(s) {
   if (!s || !Array.isArray(s.exercises)) return null;
+  if (s.health !== undefined) s.health = normalizeHealth(s.health);
   if (!s.ui) s.ui = { part: PARTS[0] };
   delete s.sortMode;                       // 首字母排序已移除，只保留自定义顺序
   if (PARTS.indexOf(s.ui.part) < 0) s.ui.part = PARTS[0];
@@ -197,9 +202,20 @@ function loadState() {
 
 let state = loadState();
 let lastTrainingProjection = null;
+let validatedHealth = state.health;
 
 function saveState() {
-  const saved = !stateReadFailed && rawWrite(JSON.stringify(state));
+  let saved = false;
+  try {
+    if (state.health !== undefined && state.health !== validatedHealth) {
+      state.health = normalizeHealth(state.health);
+      validatedHealth = state.health;
+    }
+    saved = !stateReadFailed && rawWrite(JSON.stringify(state));
+  } catch (error) {
+    if (typeof toast === "function") toast(error.message);
+    return false;
+  }
   if (saved) syncTrainingHistory(false);
   if (!saved && typeof toast === "function") {
     toast(stateReadFailed ? "原存档无法读取。请在设置中恢复备份" : "写入失败，请重试");
@@ -339,7 +355,8 @@ function autoBackupName() {
 function autoBackup() {
   try {
     if (!window.AndroidBridge || typeof window.AndroidBridge.autoBackup !== "function") return false;
-    window.AndroidBridge.autoBackup(JSON.stringify(state), autoBackupName(), AUTO_BACKUP_KEEP);
+    const {health, ...training} = state;
+    window.AndroidBridge.autoBackup(JSON.stringify(training), autoBackupName(), AUTO_BACKUP_KEEP);
     return true;
   } catch (e) { return false; }
 }
@@ -355,7 +372,7 @@ function lastAutoBackupText() {
 }
 
 // Keep the transfer contract aligned with the read-only Atlas receiver.
-function projectTrainingSync(data) {
+function projectTrainingSync(data, flags) {
   const fields = (record, names) => Object.fromEntries(names
     .filter(name => Object.prototype.hasOwnProperty.call(record, name) &&
       (record[name] === null || ["string", "number", "boolean"].includes(typeof record[name])))
@@ -369,7 +386,7 @@ function projectTrainingSync(data) {
       .map(role => [role, mapping[role].filter(id => typeof id === "string")]))]];
   });
   const muscles = new Set(mappings.flatMap(([, roles]) => Object.values(roles).flat()));
-  return {
+  const snapshot = {
     format: "form-atlas-training/1",
     logs: data.logs.map(log => ({
       ...fields(log, ["date", "startAt", "openedAt"]),
@@ -395,6 +412,26 @@ function projectTrainingSync(data) {
         .filter(([id, name]) => muscles.has(id) && typeof name === "string"))
     }
   };
+  if (flags && ["weight","measure","meal","mealPhotos","progressPhotos"].some(key => flags[key] === true)) {
+    snapshot.health = (data.health || []).filter(record =>
+      record.kind === "meal" ? flags.meal === true || flags.mealPhotos === true :
+      record.kind === "progress" ? flags.progressPhotos === true : flags[record.kind] === true)
+      .map(record => {
+        if (record.kind === "progress") {
+          const {note, ...photo} = record;
+          return photo;
+        }
+        if (record.kind !== "meal") return record;
+        const {note,photos,...entry} = record;
+        return {...entry, ...(flags.meal && note ? {note} : {}), photos:flags.mealPhotos ? photos : []};
+      });
+  }
+  return snapshot;
+}
+
+function readHealthSyncFlags() {
+  try { return JSON.parse(window.AndroidBridge?.healthSyncFlags?.() || "{}"); }
+  catch (error) { return {}; }
 }
 
 function trainingSyncStatus() {
@@ -408,8 +445,14 @@ function syncTrainingHistory(force = true) {
     if (stateReadFailed) return false;
     const status = trainingSyncStatus();
     if (!status?.enabled) { lastTrainingProjection = null; return false; }
-    const json = JSON.stringify(projectTrainingSync(state));
-    if (!force && status.phase !== "error" && json === lastTrainingProjection) return true;
+    const snapshot = projectTrainingSync(state, readHealthSyncFlags());
+    let json = JSON.stringify(snapshot);
+    if (snapshot.health && new Blob([json]).size > 16 * 1024 * 1024 - 4096) {
+      delete snapshot.health;
+      json = JSON.stringify(snapshot);
+      if (typeof toast === "function") toast("日常记录超出同步容量，已仅发送训练记录");
+    }
+    if (!force && !["error","cleanup"].includes(status.phase) && json === lastTrainingProjection) return true;
     if (window.AndroidBridge.writeTrainingSync(json, force) !== true) return false;
     lastTrainingProjection = json;
     return true;
@@ -437,9 +480,11 @@ function readRestorePoint() {
 function applyImportedJSON(text) {
   try {
     const imported = readBackup(text);
+    if (imported.health === undefined && state.health !== undefined) imported.health = state.health;
     recalcPRs(imported);
     if (!rawWrite(JSON.stringify(imported), true)) return false;
     state = imported;
+    validatedHealth = state.health;
     stateReadFailed = false;
     autoBackup();
     syncTrainingHistory(false);

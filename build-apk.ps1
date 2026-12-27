@@ -34,7 +34,8 @@ try {
     New-Item -ItemType Directory -Force -Path $assetRoot, "$out/gen", "$out/classes", "$out/dex", 'dist' | Out-Null
 $webFiles = @('index.html', 'styles.css', 'data.js', 'store.js', 'ui.js', 'atlas.js', 'interactions.js', 'screens.js',
         'settings.js', 'settings.css', 'review.js', 'review.css', 'lens.js', 'lens.css',
-        'feedback.js', 'feedback.css', 'share-muscles.js', 'share.js', 'share.css', 'main.js')
+        'feedback.js', 'feedback.css', 'share-muscles.js', 'share.js', 'share.css',
+        'health-data.js', 'health.js', 'health.css', 'main.js')
     Copy-Item -LiteralPath $webFiles -Destination $assetRoot
     Copy-Item -LiteralPath 'assets' -Destination $assetRoot -Recurse
     # v5.3: all app refs now point at assets/v5.3; keep v5.2 in the repo only, not in the APK.

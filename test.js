@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const dir = __dirname;
 const src = fs.readFileSync(path.join(dir,"data.js"),"utf8") + "\n" +
+            fs.readFileSync(path.join(dir,"health-data.js"),"utf8") + "\n" +
             fs.readFileSync(path.join(dir,"store.js"),"utf8") + "\n" +
             fs.readFileSync(path.join(dir,"test-body.js"),"utf8");
 eval(src);

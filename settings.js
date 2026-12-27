@@ -63,6 +63,19 @@ if (atlasSystemTheme) {
 }
 
 function exportSettingsBackup() {
+  if (state.health?.length) {
+    openConfirmSheet({
+      title:"导出完整备份？",
+      desc:"备份包含已保存的日常记录和照片，会保存到本机。请保管好这份文件。",
+      okText:"导出",
+      onOk:writeSettingsBackup
+    });
+    return;
+  }
+  writeSettingsBackup();
+}
+
+function writeSettingsBackup() {
   const bridge = window.AndroidBridge;
   if (bridge && typeof bridge.saveBackup === "function") {
     bridge.saveBackup(JSON.stringify(state), backupFileName());
@@ -190,16 +203,21 @@ function renderSettings(root) {
       '<section class="atlas-settings-card"><h2>训练</h2>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>动作定位振动</span><input id="settingsRailHaptic" type="checkbox"></label></section>' +
       '<section class="atlas-settings-card"><h2>备份与恢复</h2><p>训练结束后自动备份，保留最近 ' + AUTO_BACKUP_KEEP + ' 份' +
-      (lastAuto ? '，上次为 ' + esc(lastAuto) : '') + '。</p>' +
+      (lastAuto ? '，上次为 ' + esc(lastAuto) : '') + '。日常记录和照片可通过完整备份导出。</p>' +
       '<button type="button" class="atlas-settings-row" id="settingsBackup">立即备份 <span aria-hidden="true">›</span></button>' +
       (restorePoint ? '<button type="button" class="atlas-settings-row" id="settingsRestorePoint">导出恢复前存档 <span aria-hidden="true">›</span></button>' : '') +
       '<button type="button" class="atlas-settings-row" id="settingsRestore">从备份恢复 <span aria-hidden="true">›</span></button></section>' +
       '<section class="atlas-settings-card"><h2>电脑同步</h2>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>自动生成训练快照</span><input id="settingsTrainingSync" type="checkbox"></label>' +
-      '<p>开启后导出全部已保存训练及相关肌群归属。训练结束、修改或删除后更新，保留最近 7 份。关闭不会清除已有副本。</p>' +
+      '<p>保存、修改或删除后更新训练快照。同步日常资料时，同步目录仅保留最新快照。</p>' +
       '<p>配对 Syncthing 后同步 Download/AtlasTraining。快照不能用于恢复存档。</p>' +
       '<p id="settingsTrainingSyncStatus" role="status"></p>' +
-      '<button type="button" class="atlas-settings-row" id="settingsTrainingSyncNow">立即生成快照 <span aria-hidden="true">›</span></button></section>' +
+      '<button type="button" class="atlas-settings-row" id="settingsTrainingSyncNow">立即生成快照 <span aria-hidden="true">›</span></button>' +
+      '<details><summary>日常记录同步</summary>' +
+      '<p>各项默认关闭。开启后配对电脑可读取。关闭后在下次同步撤回访问。请在 Syncthing 两端关闭此文件夹的版本控制。</p>' +
+      [["weight","晨重"],["measure","围度"],["meal","饮食说明"],["mealPhotos","饮食照片"],["progressPhotos","体型照片"]]
+        .map(([key,label])=>'<label class="atlas-settings-row atlas-update-toggle"><span>'+label+'</span><input type="checkbox" data-health-sync="'+key+'"></label>').join("") +
+      '</details></section>' +
       '<section class="atlas-settings-card"><h2>应用更新</h2>' +
       '<button type="button" class="atlas-settings-row" id="settingsCheckUpdate">检查更新 <span>v' + esc(currentAppVersion()) + '</span></button>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>在首页提示新版本</span><input id="settingsUpdateNotice" type="checkbox"></label></section>' +
@@ -239,17 +257,25 @@ function renderSettings(root) {
     const status = trainingSyncStatus();
     syncToggle.disabled = !status?.supported;
     syncToggle.checked = status?.enabled === true;
-    syncNow.disabled = !syncToggle.checked;
+    const retryCleanup = !syncToggle.checked && status?.phase === "cleanup" &&
+      typeof window.AndroidBridge?.retryHealthCleanup === "function";
+    syncNow.disabled = !syncToggle.checked && !retryCleanup;
+    syncNow.textContent = retryCleanup ? "重试清理" : "立即生成快照 ›";
+    const flags = readHealthSyncFlags();
+    scr.querySelectorAll("[data-health-sync]").forEach(box => {
+      box.disabled = !syncToggle.checked || typeof window.AndroidBridge?.setHealthSyncFlag !== "function";
+      box.checked = flags?.[box.dataset.healthSync] === true;
+    });
     let detail = "需要 Android 10 或更新版本的 App。";
     if (status?.supported) {
       detail = syncToggle.checked ? "等待生成快照。" : "已关闭。";
       if (syncToggle.checked && status.successAt) detail = "上次本机生成 " + status.successAt + "。";
-      if (syncToggle.checked && status.phase === "pending") detail = "正在生成快照…";
+      if (status.phase === "pending") detail = syncToggle.checked ? "正在生成快照…" : "正在清理同步副本…";
       if (syncToggle.checked && status.phase === "error") detail += " " + status.attemptAt + " 生成失败，可重试。";
-      if (syncToggle.checked && status.phase === "cleanup") detail += " 旧快照清理失败，可重试。";
+      if (status.phase === "cleanup") detail += " 旧快照清理失败，可重试。";
     }
     syncStatus.textContent = message || detail;
-    if (syncToggle.checked && status.phase === "pending") {
+    if (status?.phase === "pending") {
       syncPoll = setTimeout(() => { if (scr.isConnected) refreshSyncStatus(); }, 500);
     }
   };
@@ -262,7 +288,16 @@ function renderSettings(root) {
     else if (syncToggle.checked) syncImmediately();
     else refreshSyncStatus();
   });
-  syncNow.addEventListener("click", syncImmediately);
+  syncNow.addEventListener("click", () => {
+    if (!syncToggle.checked) {
+      window.AndroidBridge?.retryHealthCleanup?.();
+      refreshSyncStatus();
+    } else syncImmediately();
+  });
+  scr.querySelectorAll("[data-health-sync]").forEach(box => box.addEventListener("change", () => {
+    if (window.AndroidBridge?.setHealthSyncFlag?.(box.dataset.healthSync,box.checked) === true) syncImmediately();
+    else refreshSyncStatus("同步设置保存失败，请重试。");
+  }));
   refreshSyncStatus();
   scr.querySelector("#settingsCheckUpdate").addEventListener("click", checkAppUpdate);
   scr.querySelector("#settingsUpdateNotice").addEventListener("change", event => {

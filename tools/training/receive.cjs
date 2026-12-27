@@ -5,6 +5,7 @@ const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const Atlas = require('./atlas.js');
+const {normalizeHealth} = require('../../health-data.js');
 
 const pattern = /^健身计划自动备份_(\d{8}_\d{6})( \(\d+\))?\.json$/u;
 const stampPattern = /^\d{8}_\d{6}$/u;
@@ -112,11 +113,13 @@ function validatedCandidate(file, stableAt, training) {
     data = decode(bytes);
     if (training) {
       if (data.format !== 'form-atlas-training/1' ||
-          Object.keys(data).some(k=>!['format','logs','ui'].includes(k))) throw issue('invalid_backup');
-      data = {version:4, exercises:[], logs:data.logs, ui:data.ui};
+          Object.keys(data).some(k=>!['format','logs','ui','health'].includes(k))) throw issue('invalid_backup');
+      const health = Object.hasOwn(data,'health') ? normalizeHealth(data.health,true) : undefined;
+      data = {version:4, exercises:[], logs:data.logs, ui:data.ui, health};
     }
     Atlas.parse(data);
     projected = project(data);
+    if (training && data.health !== undefined) projected.health = data.health;
     Atlas.parse(projected);
   } catch {
     throw issue('invalid_backup');
@@ -165,7 +168,7 @@ function readCurrent(directory) {
   }
   const data = decode(bytes);
   Atlas.parse(data);
-  return watermark(data._atlasReceiver);
+  return {...watermark(data._atlasReceiver), hasHealth:Object.hasOwn(data,'health')};
 }
 
 function previousStatus(out) {
@@ -240,6 +243,11 @@ function scan(inbox, out, now = Date.now(), training = false) {
     observedStamp = candidate.stamp;
     if (candidate.future) throw issue('future_stamp');
     if (!candidate.stamp || (last && candidate.stamp < last.sourceStamp)) {
+      if (training && current?.hasHealth) {
+        const data = decode(readRegular(path.join(out,'current.json'),maxBytes));
+        delete data.health;
+        atomicJson(out,'current.json',data,maxBytes);
+      }
       const blocked = conflictStamp && (!last || conflictStamp >= last.sourceStamp);
       if (blocked) throw issue('same_second_conflict');
       if (!last && candidate.invalidName) throw issue('invalid_stamp');

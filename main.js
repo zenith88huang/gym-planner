@@ -9,6 +9,7 @@ const RENDERERS = {
   add:         (root, params) => renderAdd(root),
   exDetail:    (root, params) => renderExDetail(root, params),
   records:     (root, params) => renderRecords(root),
+  health:      (root, params) => renderHealth(root, params),
   startPicker: (root, params) => renderStartPicker(root, params),
   session:     (root, params) => renderSession(root, params),
   summary:     (root, params) => renderSummary(root, params),
@@ -95,10 +96,14 @@ window.__importBackupJson = function (text) {
     toast("文件格式不正确");
     return;
   }
+  const healthInfo = imported.health === undefined ? "当前日常记录会保留。" :
+    "将替换当前日常记录，备份包含 " + imported.health.length + " 条日常记录及其附件。" +
+    (Object.values(readHealthSyncFlags() || {}).some(Boolean) && trainingSyncStatus()?.enabled
+      ? "恢复后，已开启电脑同步的类别会随下次快照更新。" : "");
   openConfirmSheet({
     title: "恢复这份备份？",
     desc: "将用备份中的 " + imported.logs.length + " 场训练和 " + imported.exercises.length +
-      " 个动作替换当前数据与草稿。" + (imported.draft ? " 备份内有一份草稿。" : " 备份内没有草稿。"),
+      " 个动作替换当前数据与草稿。" + (imported.draft ? " 备份内有一份草稿。" : " 备份内没有草稿。") + healthInfo,
     okText: "恢复备份",
     onOk: () => {
       if (!applyImportedJSON(text)) {

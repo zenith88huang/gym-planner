@@ -10,6 +10,8 @@
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -37,6 +39,11 @@
         <provider
             android:name=".RecordShareProvider"
             android:authorities="com.cjy.gymplanner.recordshare"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <provider
+            android:name=".HealthCaptureProvider"
+            android:authorities="com.cjy.gymplanner.healthcapture"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

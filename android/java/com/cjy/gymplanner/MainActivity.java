@@ -18,7 +18,7 @@ import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -26,12 +26,11 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -41,13 +40,18 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
 
     private WebView webView;
     private SharedPreferences prefs;
     private RecordShareExport recordShare;
+    private HealthPhotoChooser healthPhotos;
+    private LocalState localState;
     private TrainingSync trainingSync;
+    private static final ExecutorService BACKUP_IO = Executors.newSingleThreadExecutor();
     private static final int REQ_PICK = 1001;
     private static final String RELEASE_API = "https://api.github.com/repos/zenith88huang/gym-planner/releases/latest";
     // v5.4：应用内更新会话/进度（下载线程与 JS 进度弹窗共享）。
@@ -66,7 +70,9 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         prefs = getSharedPreferences("gymplanner", Context.MODE_PRIVATE);
+        localState = new LocalState(this, prefs);
         recordShare = new RecordShareExport(this, savedInstanceState);
+        healthPhotos = new HealthPhotoChooser(this, savedInstanceState);
         trainingSync = TrainingSync.get(this);
 
         Window w = getWindow();
@@ -77,7 +83,7 @@ public class MainActivity extends Activity {
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
         s.setTextZoom(100);
         s.setSupportZoom(false);
@@ -85,8 +91,18 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         webView.setBackgroundColor(0xFF0A0E15);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setWebViewClient(new WebViewClient());
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if ("file:///android_asset/index.html".equals(uri.toString())) return false;
+                if (request.isForMainFrame() && request.hasGesture() && "https".equals(uri.getScheme())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (RuntimeException ignored) { }
+                }
+                return true;
+            }
+        });
+        webView.setWebChromeClient(healthPhotos);
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
         webView.loadUrl("file:///android_asset/index.html");
 
@@ -97,11 +113,13 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         recordShare.saveState(state);
+        healthPhotos.saveState(state);
     }
 
     @Override
     protected void onDestroy() {
         recordShare.dispose();
+        healthPhotos.dispose();
         super.onDestroy();
     }
 
@@ -149,6 +167,26 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String healthSyncFlags() {
+            return trainingSync.healthFlagsJson();
+        }
+
+        @JavascriptInterface
+        public boolean setHealthSyncFlag(String kind, boolean enabled) {
+            return trainingSync.setHealthFlag(kind, enabled);
+        }
+
+        @JavascriptInterface
+        public boolean retryHealthCleanup() {
+            return trainingSync.retryHealthCleanup();
+        }
+
+        @JavascriptInterface
+        public void releaseHealthCapture(String name) {
+            runOnUiThread(() -> healthPhotos.release(name));
+        }
+
+        @JavascriptInterface
         public String beginRecordShare(String date, int count) {
             return recordShare.begin(date, count);
         }
@@ -168,59 +206,35 @@ public class MainActivity extends Activity {
             recordShare.discard(token);
         }
 
-        // ---- 数据存储（WebView 的 file:// localStorage 不可靠，改用原生 SharedPreferences）----
+        // ---- 数据存储（原生私有 JSON，兼容旧 SharedPreferences）----
         @JavascriptInterface
         public String loadData() {
-            return prefs.getString("state", "");
+            return localState.load();
         }
 
         @JavascriptInterface
         public boolean saveData(String json) {
-            String previous = loadData();
-            if (prefs.edit().putString("state", json).commit()) return true;
-            prefs.edit().putString("state", previous).commit();
-            return false;
+            return localState.save(json);
         }
 
         @JavascriptInterface
         public boolean replaceData(String json, String original) {
-            if (!original.isEmpty() &&
-                !prefs.edit().putString("stateBeforeRestore", original).commit()) return false;
-            return saveData(json);
+            return localState.replace(json, original);
         }
 
         @JavascriptInterface
         public String loadRestorePoint() {
-            return prefs.getString("stateBeforeRestore", "");
+            return localState.restorePoint();
         }
 
         @JavascriptInterface
         public void saveBackup(final String json, final String name) {
-            runOnUiThread(new Runnable() {
-                public void run() {
-                    try {
-                        if (Build.VERSION.SDK_INT >= 29) {
-                            ContentValues cv = new ContentValues();
-                            cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                            cv.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
-                            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/");
-                            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                            OutputStream os = getContentResolver().openOutputStream(uri);
-                            os.write(json.getBytes(StandardCharsets.UTF_8));
-                            os.flush();
-                            os.close();
-                            Toast.makeText(MainActivity.this, "备份已保存到 手机存储/Download", Toast.LENGTH_LONG).show();
-                        } else {
-                            File dir = getExternalFilesDir(null);
-                            File f = new File(dir, name);
-                            FileOutputStream fos = new FileOutputStream(f);
-                            fos.write(json.getBytes(StandardCharsets.UTF_8));
-                            fos.close();
-                            Toast.makeText(MainActivity.this, "备份已保存到 " + f.getAbsolutePath(), Toast.LENGTH_LONG).show();
-                        }
-                    } catch (Exception e) {
-                        Toast.makeText(MainActivity.this, "保存失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
-                    }
+            BACKUP_IO.execute(() -> {
+                try {
+                    String location = writeBackup(json, name);
+                    showBackupMessage("备份已保存到 " + location);
+                } catch (IOException | RuntimeException error) {
+                    showBackupMessage("保存备份失败，请检查可用空间后重试");
                 }
             });
         }
@@ -437,6 +451,72 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String writeBackup(String json, String name) throws IOException {
+        if (name == null || !name.endsWith(".json") || !new File(name).getName().equals(name) ||
+                json == null || json.length() > LocalState.MAX_BYTES) throw new IOException("invalid backup");
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > LocalState.MAX_BYTES) throw new IOException("backup too large");
+        if (Build.VERSION.SDK_INT < 29) {
+            File directory = getExternalFilesDir(null);
+            if (directory == null) throw new IOException("backup directory unavailable");
+            File file = new File(directory, name);
+            try (FileOutputStream output = new FileOutputStream(file)) {
+                output.write(bytes);
+                output.getFD().sync();
+            }
+            return file.getAbsolutePath();
+        }
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/");
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) throw new IOException("backup destination unavailable");
+        boolean published = false;
+        try {
+            try (OutputStream output = getContentResolver().openOutputStream(uri)) {
+                if (output == null) throw new IOException("backup stream unavailable");
+                output.write(bytes);
+            }
+            values.clear();
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            if (getContentResolver().update(uri, values, null, null) != 1) throw new IOException("backup publish failed");
+            published = true;
+        } finally {
+            if (!published) getContentResolver().delete(uri, null, null);
+        }
+        return "手机存储/Download";
+    }
+
+    private void showBackupMessage(String message) {
+        runOnUiThread(() -> {
+            if (!isDestroyed()) Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        });
+    }
+
+    private void readBackup(Uri uri) {
+        BACKUP_IO.execute(() -> {
+            try (InputStream stream = getContentResolver().openInputStream(uri);
+                 ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                if (stream == null) throw new IOException("backup stream unavailable");
+                byte[] buffer = new byte[16384];
+                int count;
+                while ((count = stream.read(buffer)) != -1) {
+                    if (bytes.size() + count > LocalState.MAX_BYTES) throw new IOException("backup too large");
+                    bytes.write(buffer, 0, count);
+                }
+                String json = bytes.toString(StandardCharsets.UTF_8.name());
+                String js = "window.__importBackupJson && window.__importBackupJson(" + JSONObject.quote(json) + ")";
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) webView.evaluateJavascript(js, null);
+                });
+            } catch (IOException | RuntimeException error) {
+                showBackupMessage("读取备份失败，请确认文件可访问且未超过 32 MiB");
+            }
+        });
+    }
+
     // ---- 应用内更新实现：下载到 cache/update/ → ApkProvider → 系统安装器 ----
     private static class UpdateCancelledException extends Exception {}
 
@@ -642,20 +722,12 @@ public class MainActivity extends Activity {
             recordShare.saveResult(res, data);
             return;
         }
+        if (req == HealthPhotoChooser.REQUEST) {
+            healthPhotos.result(res, data);
+            return;
+        }
         if (req == REQ_PICK && res == RESULT_OK && data != null && data.getData() != null) {
-            try {
-                InputStream is = getContentResolver().openInputStream(data.getData());
-                BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = br.readLine()) != null) sb.append(line);
-                br.close();
-                is.close();
-                String js = "window.__importBackupJson && window.__importBackupJson(" + JSONObject.quote(sb.toString()) + ")";
-                webView.evaluateJavascript(js, null);
-            } catch (Exception e) {
-                Toast.makeText(this, "读取文件失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
-            }
+            readBackup(data.getData());
         }
     }
 }

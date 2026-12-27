@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -19,6 +20,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -33,6 +35,7 @@ final class TrainingSync {
     private static final Pattern SNAPSHOT = Pattern.compile(PREFIX + "[0-9]{8}_[0-9]{6}\\.json");
     private static final int KEEP = 7;
     private static final int MAX_BYTES = 16 * 1024 * 1024;
+    private static final List<String> HEALTH_FLAGS = Arrays.asList("weight", "measure", "meal", "mealPhotos", "progressPhotos");
     private static TrainingSync instance;
 
     static synchronized TrainingSync get(Context context) {
@@ -42,6 +45,8 @@ final class TrainingSync {
 
     private final Context context;
     private final File consent;
+    private final File healthManaged;
+    private final File healthPurge;
     private final SharedPreferences status;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private int generation;
@@ -49,11 +54,18 @@ final class TrainingSync {
     private boolean running;
     private String queued;
     private boolean queuedForce;
+    private boolean queuedPurge;
 
     private TrainingSync(Context context) {
         this.context = context;
         consent = new File(context.getNoBackupFilesDir(), "training-sync-enabled");
+        healthManaged = new File(context.getNoBackupFilesDir(), "health-sync-managed");
+        healthPurge = new File(context.getNoBackupFilesDir(), "health-sync-purge");
         status = context.getSharedPreferences("training-sync-status", Context.MODE_PRIVATE);
+        if (supported() && healthPurge.isFile()) {
+            queuedPurge = true;
+            scheduleDrain();
+        }
     }
 
     private boolean supported() {
@@ -68,15 +80,64 @@ final class TrainingSync {
         if (!supported()) return false;
         if (enabled() == enable) return true;
         try {
+            if (!enable) markHealthPurge();
             boolean changed = enable ? consent.createNewFile() : consent.delete();
             if (!changed) return false;
         } catch (IOException | SecurityException ignored) {
             return false;
         }
+        consentChanged();
+        return true;
+    }
+
+    synchronized String healthFlagsJson() {
+        return healthFlags().toString();
+    }
+
+    private JSONObject healthFlags() {
+        JSONObject flags = new JSONObject();
+        try {
+            for (String kind : HEALTH_FLAGS) flags.put(kind, supported() && flagFile(kind).isFile());
+        } catch (JSONException ignored) { }
+        return flags;
+    }
+
+    synchronized boolean setHealthFlag(String kind, boolean enable) {
+        if (!supported() || kind == null || !HEALTH_FLAGS.contains(kind)) return false;
+        File flag = flagFile(kind);
+        if (flag.isFile() == enable) return true;
+        try {
+            if (enable) {
+                if (!healthManaged.isFile() && !healthManaged.createNewFile()) return false;
+            } else {
+                markHealthPurge();
+            }
+            if (!(enable ? flag.createNewFile() : flag.delete())) return false;
+        } catch (IOException | SecurityException error) {
+            return false;
+        }
+        consentChanged();
+        return true;
+    }
+
+    private File flagFile(String kind) {
+        return new File(context.getNoBackupFilesDir(), "health-sync-" + kind);
+    }
+
+    private void markHealthPurge() throws IOException {
+        if (healthManaged.isFile() && !healthPurge.isFile() && !healthPurge.createNewFile()) {
+            throw new IOException("health cleanup scheduling failed");
+        }
+    }
+
+    private void consentChanged() {
         generation++;
         queued = null;
         status.edit().remove("phase").remove("attemptAt").apply();
-        return true;
+        if (healthPurge.isFile()) {
+            queuedPurge = true;
+            scheduleDrain();
+        }
     }
 
     synchronized String statusJson() {
@@ -84,8 +145,8 @@ final class TrainingSync {
             JSONObject result = new JSONObject();
             result.put("supported", supported());
             result.put("enabled", enabled());
-            result.put("phase", queued != null || activeGeneration == generation
-                    ? "pending" : status.getString("phase", ""));
+            result.put("phase", queued != null || queuedPurge || activeGeneration == generation
+                    ? "pending" : healthPurge.isFile() ? "cleanup" : status.getString("phase", ""));
             result.put("attemptAt", status.getString("attemptAt", ""));
             result.put("successAt", status.getString("successAt", ""));
             return result.toString();
@@ -98,20 +159,32 @@ final class TrainingSync {
         if (!enabled() || projected == null || projected.isEmpty()) return false;
         queued = projected;
         queuedForce = force;
+        scheduleDrain();
+        return true;
+    }
+
+    synchronized boolean retryHealthCleanup() {
+        if (!supported() || !healthPurge.isFile()) return false;
+        queuedPurge = true;
+        scheduleDrain();
+        return true;
+    }
+
+    private void scheduleDrain() {
         if (!running) {
             running = true;
             executor.execute(this::drain);
         }
-        return true;
     }
 
     private void drain() {
         while (true) {
             String snapshot;
             boolean force;
+            JSONObject flags;
             int requestGeneration;
             synchronized (this) {
-                if (queued == null || !enabled()) {
+                if (queued == null && !queuedPurge) {
                     queued = null;
                     running = false;
                     activeGeneration = -1;
@@ -120,13 +193,21 @@ final class TrainingSync {
                 snapshot = queued;
                 force = queuedForce;
                 queued = null;
+                queuedPurge = false;
+                flags = healthFlags();
                 requestGeneration = generation;
                 activeGeneration = requestGeneration;
             }
             String attemptAt = format("yyyy-MM-dd HH:mm:ss", System.currentTimeMillis());
             String phase;
             try {
-                phase = publish(snapshot, requestGeneration, force) ? "saved" : "cleanup";
+                if (!purgeRevokedSnapshots(requestGeneration)) {
+                    phase = "cleanup";
+                } else if (snapshot != null) {
+                    phase = publish(snapshot, requestGeneration, force, flags) ? "saved" : "cleanup";
+                } else {
+                    phase = "";
+                }
             } catch (Exception ignored) {
                 phase = "error";
             }
@@ -139,14 +220,30 @@ final class TrainingSync {
         }
     }
 
-    private boolean publish(String snapshot, int requestGeneration, boolean force) throws Exception {
-        byte[] bytes = snapshot.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length > MAX_BYTES) throw new IOException("snapshot too large");
-        ContentResolver resolver = context.getContentResolver();
+    private synchronized boolean purgeRevokedSnapshots(int requestGeneration) {
+        if (requestGeneration != generation) return false;
+        if (!healthPurge.isFile()) return true;
+        try {
+            ContentResolver resolver = context.getContentResolver();
+            return cleanup(resolver, ownedSnapshots(resolver), 0) && healthPurge.delete();
+        } catch (IOException | RuntimeException error) {
+            return false;
+        }
+    }
+
+    private static final class SnapshotFile {
+        final String name;
+        final Uri uri;
+
+        SnapshotFile(String name, Uri uri) {
+            this.name = name;
+            this.uri = uri;
+        }
+    }
+
+    private List<SnapshotFile> ownedSnapshots(ContentResolver resolver) throws IOException {
         Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-        List<Uri> older = new ArrayList<>();
-        String previous = status.getString("latestName", "");
-        String latest = "";
+        List<SnapshotFile> files = new ArrayList<>();
         String[] columns = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
                 MediaStore.MediaColumns.OWNER_PACKAGE_NAME};
         try (Cursor cursor = resolver.query(collection, columns, MediaStore.MediaColumns.RELATIVE_PATH + " = ?",
@@ -154,17 +251,76 @@ final class TrainingSync {
             if (cursor == null) throw new IOException("snapshot directory unavailable");
             while (cursor.moveToNext()) {
                 String name = cursor.getString(1);
-                if (name == null || !SNAPSHOT.matcher(name).matches()) continue;
-                if (context.getPackageName().equals(cursor.getString(2))) {
-                    if (name.compareTo(latest) > 0) latest = name;
-                    older.add(ContentUris.withAppendedId(collection, cursor.getLong(0)));
+                if (name != null && SNAPSHOT.matcher(name).matches() &&
+                        context.getPackageName().equals(cursor.getString(2))) {
+                    files.add(new SnapshotFile(name, ContentUris.withAppendedId(collection, cursor.getLong(0))));
                 }
             }
         }
+        return files;
+    }
+
+    private static boolean cleanup(ContentResolver resolver, List<SnapshotFile> files, int keep) {
+        boolean cleaned = true;
+        for (int i = keep; i < files.size(); i++) {
+            try {
+                Uri uri = files.get(i).uri;
+                if (resolver.delete(uri, null, null) == 0) {
+                    try (Cursor cursor = resolver.query(uri, new String[]{MediaStore.MediaColumns._ID},
+                            null, null, null)) {
+                        if (cursor == null || cursor.moveToFirst()) cleaned = false;
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                cleaned = false;
+            }
+        }
+        return cleaned;
+    }
+
+    private static boolean validHealthProjection(String snapshot, JSONObject flags) throws JSONException {
+        JSONObject root = new JSONObject(snapshot);
+        if (!root.has("health")) return true;
+        JSONArray records = root.getJSONArray("health");
+        for (int i = 0; i < records.length(); i++) {
+            JSONObject record = records.getJSONObject(i);
+            switch (record.getString("kind")) {
+                case "weight":
+                case "measure":
+                    if (!flags.optBoolean(record.getString("kind"))) return false;
+                    break;
+                case "meal":
+                    boolean meals = flags.optBoolean("meal");
+                    boolean photos = flags.optBoolean("mealPhotos");
+                    if ((!meals && !photos) || (!meals && record.has("note")) ||
+                            (!photos && record.getJSONArray("photos").length() > 0)) return false;
+                    break;
+                case "progress":
+                    if (!flags.optBoolean("progressPhotos")) return false;
+                    break;
+                default:
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean publish(String snapshot, int requestGeneration, boolean force, JSONObject flags) throws Exception {
+        if (snapshot.length() > MAX_BYTES) throw new IOException("snapshot too large");
+        byte[] bytes = snapshot.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_BYTES || !validHealthProjection(snapshot, flags)) {
+            throw new IOException("invalid or unauthorized snapshot");
+        }
+        ContentResolver resolver = context.getContentResolver();
+        Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+        List<SnapshotFile> older = ownedSnapshots(resolver);
+        int keep = healthManaged.isFile() ? 1 : KEEP;
+        String previous = status.getString("latestName", "");
+        String latest = older.isEmpty() ? "" : older.get(0).name;
         String digest = android.util.Base64.encodeToString(
                 java.security.MessageDigest.getInstance("SHA-256").digest(bytes), android.util.Base64.NO_WRAP);
         if (!force && !latest.isEmpty() && latest.equals(previous) &&
-                digest.equals(status.getString("contentDigest", ""))) return true;
+                digest.equals(status.getString("contentDigest", ""))) return cleanup(resolver, older, keep);
         String name = nextName(latest.compareTo(previous) > 0 ? latest : previous, System.currentTimeMillis());
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
@@ -200,15 +356,7 @@ final class TrainingSync {
         } finally {
             if (!published) resolver.delete(row, null, null);
         }
-        boolean cleaned = true;
-        for (int i = KEEP - 1; i < older.size(); i++) {
-            try {
-                resolver.delete(older.get(i), null, null);
-            } catch (RuntimeException ignored) {
-                cleaned = false;
-            }
-        }
-        return cleaned;
+        return cleanup(resolver, older, keep - 1);
     }
 
     static String nextName(String latest, long time) throws IOException {
