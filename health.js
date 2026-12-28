@@ -153,15 +153,111 @@ function healthImageUrl(photo, thumb = false) {
     ".jpg" + (thumb ? "?thumb=1" : "");
 }
 
+let archivePoll, archiveBusy = false;
+function archiveAvailable() {
+  return typeof window.AndroidBridge?.checkArchive === "function";
+}
+
+function autoArchivePhoto(kind) {
+  return archiveAvailable() && AndroidBridge.archiveEnabled() && trainingSyncStatus()?.enabled &&
+    readHealthSyncFlags()?.[kind+"Photos"] === true;
+}
+
+// Only the visible records/settings screen checks receipts. Never open a system sheet on a timer.
+function stopArchiveCheck() {
+  clearTimeout(archivePoll);
+  if (archiveBusy) window.AndroidBridge?.cancelArchivePreparation?.();
+  archiveBusy = false;
+}
+
+function refreshArchive() {
+  clearTimeout(archivePoll);
+  if (!archiveAvailable() || document.hidden || archiveBusy) return;
+  const screen = currentScreen();
+  const hint = screen?.querySelector("#archiveHint");
+  const toggle = screen?.querySelector("#autoArchive");
+  if (!hint && !toggle) return;
+  const enabled = AndroidBridge.archiveEnabled();
+  if (hint && (!enabled || state.draft || stateReadFailed)) { hint.hidden = true; return; }
+  if (toggle) {
+    toggle.checked = enabled;
+    const receipt = screen.querySelector("#healthReceipt");
+    if (receipt) receipt.firstChild.textContent = AndroidBridge.healthReceiptsConfigured()
+      ? "电脑回执目录已授权 " : "授权电脑回执目录 ";
+  }
+  AndroidBridge.checkArchive();
+  if (enabled) archivePoll = setTimeout(refreshArchive, 30000);
+}
+
+window.__atlasArchive = result => {
+  const screen = currentScreen();
+  const hint = screen?.querySelector("#archiveHint");
+  const status = screen?.querySelector("#archiveStatus");
+  if (!archiveAvailable() || archiveBusy || (!hint && !status)) return;
+  const enabled = AndroidBridge.archiveEnabled();
+  const count = enabled && !stateReadFailed && !result.error ? result.ready || 0 : 0;
+  const clean = screen.querySelector("[data-archive-clean]");
+  if (hint) {
+    hint.hidden = !(count && result.hint && !state.draft && !stateReadFailed);
+    hint.querySelector("span").textContent = count + " 张照片已归档，可清理相册原图";
+    hint.querySelector("[data-later]").onclick = () => {
+      hint.hidden = true;
+      AndroidBridge.snoozeArchive();
+      toast("3 天内不再提示");
+    };
+  }
+  if (status) {
+    const toggle = screen.querySelector("#autoArchive");
+    toggle.disabled = result.supported === false;
+    clean.hidden = !count;
+    clean.textContent = "清理 " + count + " 张相册原图 ›";
+    const flags = readHealthSyncFlags();
+    status.textContent = stateReadFailed || result.error ? "暂时无法检查回执，相册原图保留" :
+      toggle.disabled ? "需要 Android 11 或更高版本" :
+      !enabled ? "已关闭，保留相册原图" :
+      !trainingSyncStatus()?.enabled || !(flags?.mealPhotos || flags?.progressPhotos) ? "请先开启电脑同步和对应照片同步" :
+      !AndroidBridge.healthReceiptsConfigured() ? "请授权 AtlasReceipts 回执目录" :
+      !result.total ? "暂无待清理照片" :
+      "已确认 " + count + " 张" + (result.total > count ? "，另有 " + (result.total-count) + " 张待处理" : "");
+  }
+  clean.disabled = !count;
+  clean.onclick = () => {
+    if (!count || archiveBusy || !screen.isConnected || document.hidden || (hint && state.draft)) return;
+    archiveBusy = true;
+    clearTimeout(archivePoll);
+    clean.disabled = true;
+    clean.textContent = "核对中…";
+    if (hint) hint.querySelector("[data-later]").disabled = true;
+    AndroidBridge.startArchive(result.ticket);
+  };
+};
+
 window.__atlasHealthReceiptDirectory = result => {
   toast(result.status === "ok" ? "已授权回执目录" : "未授权回执目录，原图保留");
+  refreshArchive();
 };
 
 window.__atlasHealthMediaMove = result => {
-  const messages = {moved:"已移入系统回收站", cancelled:"已取消，原图保留",
-    waiting:"尚未确认电脑收齐，请稍后重试。原图保留", unchanged:"原图保留，请检查来源和回执"};
-  toast(messages[result.status] || "暂不支持移动这张照片，原图保留");
+  const messages = {moved:"已移入系统回收站", cancelled:"已取消，3 天内不再提示",
+    waiting:"回执已变化，请稍后重试", unchanged:"未清理，请检查原图和电脑回执"};
+  archiveBusy = false;
+  const hint = currentScreen()?.querySelector("#archiveHint");
+  if (hint) {
+    hint.hidden = true;
+    hint.querySelector("[data-archive-clean]").textContent = "清理 ›";
+    hint.querySelector("[data-later]").disabled = false;
+  }
+  toast(messages[result.status] || "暂不支持清理，相册原图保留");
+  refreshArchive();
 };
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(archivePoll);
+    if (archiveBusy) window.AndroidBridge?.cancelArchivePreparation?.();
+  } else refreshArchive();
+});
+
 
 function healthPhotoHTML(kind, limit) {
   return `<fieldset class="health-photo-field">
@@ -169,8 +265,6 @@ function healthPhotoHTML(kind, limit) {
     ${kind === "progress" ? '<p class="health-help">可以在取景时避开脸部。</p>' : ""}
     ${nativeHealthMedia() ? `<div class="health-quality">
       ${healthSelectHTML("quality","新增照片", {original:"原画质",compact:"节省空间"}, "original")}
-      <label><input name="move" type="checkbox"> 移动本次相册照片</label>
-      <p class="health-help" hidden>保存后重新打开记录，点照片下方「确认移动」。需开启对应照片同步并配置电脑回执，最后由系统确认移入回收站。</p>
     </div>` : ""}
     <div class="health-photo-actions">
       <button type="button" class="health-action" data-photo-source="camera">拍照</button>
@@ -250,42 +344,10 @@ function buildHealthEditor(scr, kind, record) {
           setError("");
           refreshPhotos();
         };
-        if (data.quality === "original" && record?.photos?.some(p => p.sha256 === data.sha256) &&
-            window.AndroidBridge?.healthMediaMovePending?.(data.sha256)) {
-          const move = el('<button type="button" class="health-action health-confirm-move">确认移动</button>');
-          move.disabled = busy;
-          move.onclick = () => {
-            if (!window.AndroidBridge.healthReceiptsConfigured()) {
-              toast("请先在设置 → 日常记录同步中授权回执目录。原图保留");
-              return;
-            }
-            window.AndroidBridge.moveHealthMedia(data.sha256);
-          };
-          const keep = el('<button type="button" class="health-action health-confirm-move">保留原图</button>');
-          keep.disabled = busy;
-          keep.onclick = () => {
-            window.AndroidBridge.forgetHealthMediaMove(data.sha256);
-            move.remove();
-            keep.remove();
-            toast("已取消移动，原图保留");
-          };
-          tile.append(move, keep);
-        }
         gallery.appendChild(tile);
       });
     }
 
-    if (nativeHealthMedia()) {
-      const move = fieldsByName.move;
-      const quality = fieldsByName.quality;
-      const help = form.querySelector(".health-quality p");
-      quality.onchange = () => {
-        move.disabled = quality.value !== "original";
-        if (move.disabled) move.checked = false;
-        help.hidden = !move.checked;
-      };
-      move.onchange = () => { help.hidden = !move.checked; };
-    }
     sources.forEach(button => {
       const input = fieldsByName[button.dataset.photoSource];
       button.onclick = () => {
@@ -306,13 +368,12 @@ function buildHealthEditor(scr, kind, record) {
             const added = result.photos.map(cleanHealthPhoto);
             if (added.some(p => typeof p === "string")) throw new Error();
             photos = photos.concat(added);
-            if (fieldsByName.move.checked && input.name === "gallery") {
+            if (input.name === "gallery" && autoArchivePhoto(kind)) {
               for (const photo of added) {
                 const token = result.moves?.[photo.sha256];
                 if (photo.quality === "original" && token) moveTokens.set(photo.sha256, token);
               }
-              toast(result.moveUnavailable ? "部分照片不支持移动，原图保留" :
-                "相册原图保留。保存后可重新打开记录确认移动");
+              if (result.moveUnavailable) toast("部分照片无法自动归档，相册原图保留");
             }
           } catch (_) { setError("未能添加照片，请检查存储空间和格式（单张最多 32 MiB、6400 万像素）"); }
           finally { refreshPhotos(); }
@@ -320,7 +381,7 @@ function buildHealthEditor(scr, kind, record) {
         window.__atlasHealthMedia = finish;
         try {
           window.AndroidBridge.pickHealthMedia(input.name, fieldsByName.quality.value, photoLimit - photos.length,
-            input.name === "gallery" && fieldsByName.move.checked && fieldsByName.quality.value === "original");
+            input.name === "gallery" && autoArchivePhoto(kind) && fieldsByName.quality.value === "original");
         } catch (_) { finish({status:"error"}); }
       };
       input.onchange = async () => {
@@ -358,7 +419,7 @@ function buildHealthEditor(scr, kind, record) {
     refreshPhotos();
   }
 
-  function commit(next, message) {
+  function commit(next, message, savedItem) {
     const previous = state.health;
     state.health = next;
     if (!saveState()) {
@@ -367,9 +428,9 @@ function buildHealthEditor(scr, kind, record) {
       haptic("error");
       return;
     }
-    if (moveTokens.size && next.some(row => row.photos === photos)) {
-      try { window.AndroidBridge.confirmHealthMediaMoves(JSON.stringify(Object.fromEntries(moveTokens))); }
-      catch (_) { message = "已保存，未能申请移动。相册原图保留"; }
+    if (moveTokens.size && savedItem && autoArchivePhoto(kind)) {
+      try { window.AndroidBridge.confirmHealthMediaMoves(JSON.stringify(Object.fromEntries(moveTokens)), kind + "/" + savedItem.id); }
+      catch (_) { message = "已保存，未能加入归档队列。相册原图保留"; }
     }
     haptic("save");
     toast(message);
@@ -395,7 +456,7 @@ function buildHealthEditor(scr, kind, record) {
     if (photos.length) item.photos = photos;
     const records = state.health || [];
     if (record && !records.some(current => current.id === record.id)) { setError("这条记录已删除"); return; }
-    commit(record ? records.map(current => current.id === record.id ? item : current) : [item, ...records], "日常记录已保存");
+    commit(record ? records.map(current => current.id === record.id ? item : current) : [item, ...records], "日常记录已保存", item);
   };
   if (remove) remove.onclick = () => openConfirmSheet({
     title: "删除这条记录？",

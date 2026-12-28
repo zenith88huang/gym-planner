@@ -30,6 +30,7 @@ function currentScreen() {
 function navigate(name, params, opts) {
   opts = opts || {};
   params = params || {};
+  stopArchiveCheck();
   stopScreenTimer();
   const old = currentScreen();
   const focusedTab = opts.tab && old?.contains(document.activeElement) &&
@@ -40,6 +41,7 @@ function navigate(name, params, opts) {
   const scr = RENDERERS[name](appRoot, params);
   if (!scr) return;
   old?.remove();
+  refreshArchive();
   scr.classList.add(opts.motion === "train" ? "train-enter" :
     opts.motion === "detail" ? "detail-enter" : opts.tab ? "tab-enter" : "enter");
   atlasEffects.mount(scr, opts.tab);
@@ -51,6 +53,7 @@ function navigate(name, params, opts) {
 }
 
 function back() {
+  stopArchiveCheck();
   stopScreenTimer();
   const stack = appRoot.__stack || [];
   stack.pop();
@@ -59,6 +62,7 @@ function back() {
   const scr = RENDERERS[prev.name](appRoot, prev.params || {});
   if (scr) {
     old?.remove();
+    refreshArchive();
     scr.classList.add("back-enter");
     atlasEffects.mount(scr);
     const list = scr.querySelector(".card-list");

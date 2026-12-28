@@ -436,18 +436,24 @@ final class TrainingSync {
     }
 
     // Verify the actual published bytes, not a cached count or a timestamp.
-    synchronized boolean confirmedMedia(String snapshotSha256, String mediaSha256) {
+    synchronized boolean photoEnabled(String kind) {
+        return enabled() && ("meal".equals(kind) || "progress".equals(kind)) &&
+                healthFlags().optBoolean(kind + "Photos");
+    }
+
+    synchronized Set<String> confirmedLinks(String snapshotSha256) {
+        Set<String> none = java.util.Collections.emptySet();
         if (!enabled() || running || healthPurge.isFile() || !"saved".equals(status.getString("phase","")) ||
-                !status.getString("contentDigest","").equals(snapshotSha256)) return false;
+                !status.getString("contentDigest","").equals(snapshotSha256)) return none;
         try {
             ContentResolver resolver = context.getContentResolver();
             SnapshotFile latest = ownedSnapshots(resolver).get(0);
-            if (!latest.name.equals(status.getString("latestName",""))) return false;
+            if (!latest.name.equals(status.getString("latestName",""))) return none;
             byte[] bytes = readIndex(resolver, latest.uri);
             String json = new String(bytes, StandardCharsets.UTF_8);
-            return digest(bytes).equals(snapshotSha256) && validHealthProjection(json, healthFlags()) &&
-                    new Index(new JSONObject(json)).media.containsKey(mediaSha256);
-        } catch (Exception e) { return false; }
+            return digest(bytes).equals(snapshotSha256) && validHealthProjection(json, healthFlags())
+                    ? new Index(new JSONObject(json)).links : none;
+        } catch (Exception e) { return none; }
     }
 
     private static void copyChecked(InputStream in, OutputStream out, int size, String expected) throws Exception {

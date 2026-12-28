@@ -139,6 +139,16 @@ html[data-motion="reduce"] .health-screen button:active { transform: none; }
   .health-record-row { gap: 6px; }
 }
 .health-quality { display: grid; gap: 6px; margin: 6px 0; }
-.health-quality > label:not(.health-field) { display:flex; align-items:center; gap:6px; min-height:40px; font-size:14px; }
-.health-quality input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent); }
-.health-confirm-move { width:100%; margin-top:4px; font-size:13px; padding:0; }
+#archiveHint[hidden], [data-archive-clean][hidden] { display: none; }
+#archiveHint {
+  display: flex; align-items: center; gap: 3px; padding: 3px 0;
+  border-bottom: 1px solid var(--glass-border);
+  font-size: 13px; line-height: 1.45; color: var(--text-dim);
+}
+#archiveHint span { flex: 1; min-width: 0; }
+#archiveHint button {
+  background: transparent; border: 0; min-height: 44px; min-width: 44px;
+  padding: 0 6px; font: inherit; color: inherit; cursor: pointer;
+}
+#archiveHint [data-archive-clean] { color: var(--accent); font-weight: 600; }
+#archiveHint button:active { background: var(--accent-soft); border-radius: 8px; }

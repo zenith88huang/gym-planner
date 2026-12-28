@@ -2,7 +2,7 @@
 
 电脑保留现有 `atlas-training` 文件夹 ID，模式为仅接收。让它接收手机修身策已经授权的备份文件和增量照片。建议把接收目录命名为 `Inbox`，查询缓存放在同一父目录下的 `Private`。这两个目录应仅对当前用户可读，且 `Private` 不加入同步。仅使用现有已配对手机和电脑。
 
-手机的「移动照片」需要单独的接收确认。若要使用，电脑创建文件夹 ID 为 `atlas-receipts` 的仅发送文件夹，目录为同级 `Receipts`，只共享给现有配对手机。手机在 Syncthing-Fork 接受该文件夹后，选「仅接收」，保存到内部存储的 `Download/AtlasReceipts`。随后从修身策的回执设置授权读取这一个目录。该目录只传输 `atlas-receipt.json`，其中记录一份完整索引的 SHA-256。
+手机的相册自动归档需要单独的接收确认。若要使用，电脑创建文件夹 ID 为 `atlas-receipts` 的仅发送文件夹，目录为同级 `Receipts`，只共享给现有配对手机。手机在 Syncthing-Fork 接受该文件夹后，选「仅接收」，保存到内部存储的 `Download/AtlasReceipts`。随后从修身策的回执设置授权读取这一个目录。该目录只传输 `atlas-receipt.json`，其中记录一份完整索引的 SHA-256。
 
 ## 手动配置
 
@@ -23,7 +23,7 @@
 
 保持两侧 Syncthing 的删除传播开启，同步文件夹不保留旧文件版本。关闭照片授权后，仍可使用其他已授权类别。接收器只使用最新可验证索引，检测到更新的索引后会拒绝回退。等待附件补齐时，查询可能暂时不可用。
 
-在电脑启动接收器并注册 MCP。两条命令中的路径改为自己的本机目录，已有 `atlas_training` 注册时继续使用相同参数，更新其脚本路径后重启 MCP 客户端。不使用移动功能时，接收器可以省略 `--receipts`。
+在电脑启动接收器并注册 MCP。两条命令中的路径改为自己的本机目录，已有 `atlas_training` 注册时继续使用相同参数，更新其脚本路径后重启 MCP 客户端。不使用相册归档时，接收器可以省略 `--receipts`。
 
 ```powershell
 $inbox = Join-Path $env:LOCALAPPDATA 'AtlasTraining\Inbox'

@@ -2,13 +2,15 @@
 
 一款以本机存储为主的 Android 训练年鉴。训练时单手记组，回看时按日期、动作、器械和肌群追溯记录。
 
-**v5.11.0 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.11.0/FormAtlas-v5.11.0.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.11/README.md)
+**v5.12.0 · Android 8.0 及以上**　[下载 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.12.0/FormAtlas-v5.12.0.apk) · [最新发布](https://github.com/zenith88huang/gym-planner/releases/latest) · [本版说明与验收](docs/v5.12/README.md)
 
 已安装旧版时可从「设置 → 检查更新」进入系统安装器。沿用 GymPlanner 应用 ID 和签名，可覆盖升级。训练记录和草稿使用原有的 v4 存档格式。
 
 ## 日常记录
 
-在「记录 → 日常记录」保存晨重、饮食、围度与体型进展照。饮食与体型照片默认使用原画质，可选节省空间。支持补录和更正，按类别选择电脑同步。[使用说明](docs/v5.11/README.md)
+在「记录 → 日常记录」保存晨重、饮食、围度与体型进展照。饮食与体型照片默认使用原画质，可选节省空间。支持补录和更正，按类别选择电脑同步。[使用说明](docs/v5.12/README.md)
+
+在「设置 → 相册原图」一次开启自动归档。符合条件的相册原画质照片在保存后自动排队，电脑确认收到后，首页会在满 10 张或最早一张已等满 7 天时显示轻提示。点「清理」直接进入 Android 系统批量回收确认。也可在设置中提前清理。无需后台常驻或新增权限。
 
 ## 训练记录同步到电脑
 
@@ -16,7 +18,7 @@ Android 10 及以上可在「设置 → 电脑同步」开启自动生成训练�
 
 v5.9.2 起，快照包含每场训练的记录时长及封顶标志。升级后打开 App，已开启同步的设备会自动补传存档中已有的时长。
 
-手机用 Syncthing-Fork 只发送 `Download/AtlasTraining`，电脑只接收。两端上线后可补传，电脑上的 Codex 通过只读接口按需查询。手机显示的生成时间仅代表本机写入。升级时请先更新[电脑接收器与同步规则](tools/training/README.md)。仅移动相册照片需要额外授权回执目录。
+手机用 Syncthing-Fork 只发送 `Download/AtlasTraining`，电脑只接收。两端上线后可补传，电脑上的 Codex 通过只读接口按需查询。手机显示的生成时间仅代表本机写入。升级时请先更新[电脑接收器与同步规则](tools/training/README.md)。仅相册归档需要额外授权回执目录。
 
 ## 本版界面
 
@@ -72,7 +74,7 @@ Bash 环境可用 `bash build-apk.sh`。产物为 `dist/FormAtlas-v<版本>.apk`
 
 ## 文档索引
 
-- [工程入口](AGENTS.md) · [v5.11 原画质与增量同步](docs/v5.11/README.md) · [v5.10 日常记录](docs/v5.10/README.md) · [v5.9.2 时长同步](docs/v5.9.2/README.md) · [v5.9.1 保存与分享修复](docs/v5.9.1/README.md) · [v5.9 变更与实测](docs/v5.9/README.md) · [v5.8 变更与实测](docs/v5.8/README.md) · [v5.7 变更与实测](docs/v5.7/README.md) · [v5.6 变更与实测](docs/v5.6/README.md) · [UI 研究、许可与筛选流程](docs/v5.6/UI研究与取舍.md)
+- [工程入口](AGENTS.md) · [v5.12 相册自动归档](docs/v5.12/README.md) · [v5.11 原画质与增量同步](docs/v5.11/README.md) · [v5.10 日常记录](docs/v5.10/README.md) · [v5.9.2 时长同步](docs/v5.9.2/README.md) · [v5.9.1 保存与分享修复](docs/v5.9.1/README.md) · [v5.9 变更与实测](docs/v5.9/README.md) · [v5.8 变更与实测](docs/v5.8/README.md) · [v5.7 变更与实测](docs/v5.7/README.md) · [v5.6 变更与实测](docs/v5.6/README.md) · [UI 研究、许可与筛选流程](docs/v5.6/UI研究与取舍.md)
 - [设计宪章](docs/v5.1/01-设计宪章.md) · [设计锚点](docs/v5.1/02-设计锚点.md) · [补充讨论](docs/v5.1/10-讨论锚点记录.md) · [验收清单](REQUIREMENTS_CHECKLIST.md)
 - 历史版本　[v5.5](docs/v5.5/README.md) · [v5.4](docs/v5.4/README.md) · [v5.3](docs/v5.3/README.md) · [v5.2](docs/v5.2/README.md) · [v5.1](docs/v5.1/README.md)
 - 早期资料　[v4 记录设计](docs/design-v4-weight-free-log.md) · [旧版图文指南](docs/guide/README.md) · [演示工程](docs/video/README.md)

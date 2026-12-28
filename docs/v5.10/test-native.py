@@ -200,15 +200,15 @@ public class Host {
     Files.write(HealthMedia.file(context,hash).toPath(),data);
     sync.request(withPhoto,false);waitFor(sync,"saved");
     String receipt=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(media.published.get(media.published.size()-1).getBytes()));
-    require(sync.confirmedMedia(receipt,hash)&&!sync.confirmedMedia("bad",hash)&&!sync.confirmedMedia(receipt,"bad"),"receipt must bind index and media");
+    require(sync.confirmedLinks(receipt).contains("meal/m/"+hash)&&!sync.confirmedLinks("bad").contains("meal/m/"+hash)&&!sync.confirmedLinks(receipt).contains("progress/m/"+hash),"receipt must bind index and media");
     require(media.mediaCount()==1&&media.published.get(media.published.size()-2).equals("media"),"shared file published first");
     sync.request(withPhoto,true);waitFor(sync,"saved");
-    require(!sync.confirmedMedia(receipt,hash),"an old receipt cannot acknowledge identical republished data");
+    require(!sync.confirmedLinks(receipt).contains("meal/m/"+hash),"an old receipt cannot acknowledge identical republished data");
     require(java.util.Collections.frequency(media.published,"media")==1,"incremental export");
     media.corrupt();sync.request(withPhoto,false);waitFor(sync,"saved");
     require(media.mediaCount()==1&&java.util.Collections.frequency(media.published,"media")==2,"corrupted replica repaired");
     sync.request(index(sync,"[]"),false);waitFor(sync,"saved");
-    require(media.mediaCount()==0&&!sync.confirmedMedia(receipt,hash)&&media.count(true)==2,"deletion forgets links and stale receipts");
+    require(media.mediaCount()==0&&!sync.confirmedLinks(receipt).contains("meal/m/"+hash)&&media.count(true)==2,"deletion forgets links and stale receipts");
     sync.request(withPhoto,false);waitFor(sync,"saved");
     media.failDeletes=1;
     require(sync.setEnabled(false),"master off schedules purge");

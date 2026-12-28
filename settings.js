@@ -219,14 +219,24 @@ function renderSettings(root) {
         .map(([key,label])=>'<label class="atlas-settings-row atlas-update-toggle"><span>'+label+'</span><input type="checkbox" data-health-sync="'+key+'"></label>').join("") +
       (typeof window.AndroidBridge?.pickHealthReceipts === "function" ?
         '<button type="button" class="atlas-settings-row" id="healthReceipt">授权电脑回执目录 <span>›</span></button>' +
-        '<p>仅移动相册照片时需要。请选配对电脑发来的 AtlasReceipts 文件夹。</p>' : '') +
+        '<p>选择配对电脑发来的 Download/AtlasReceipts 文件夹。</p>' : '') +
       '</details></section>' +
+      (archiveAvailable() ? '<section class="atlas-settings-card"><h2>相册原图</h2>' +
+        '<label class="atlas-settings-row atlas-update-toggle"><span>自动归档相册照片</span><input type="checkbox" id="autoArchive"></label>' +
+        '<p>仅处理开启后从相册选入、已启用照片同步的原画质 JPEG。电脑收齐后，满 10 张或等满 7 天时在首页提示。需经系统确认才移入回收站。</p>' +
+        '<p id="archiveStatus" role="status"></p>' +
+        '<button type="button" class="atlas-settings-row" data-archive-clean hidden>清理相册原图</button>' +
+        '<p>关闭会取消待清理任务，修身策内的照片保留。</p></section>' : '') +
       '<section class="atlas-settings-card"><h2>应用更新</h2>' +
       '<button type="button" class="atlas-settings-row" id="settingsCheckUpdate">检查更新 <span>v' + esc(currentAppVersion()) + '</span></button>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>在首页提示新版本</span><input id="settingsUpdateNotice" type="checkbox"></label></section>' +
     '</div>';
 
   scr.querySelector("#healthReceipt")?.addEventListener("click", () => window.AndroidBridge.pickHealthReceipts());
+  scr.querySelector("#autoArchive")?.addEventListener("change", event => {
+    if (!AndroidBridge.setArchiveEnabled(event.target.checked)) toast("设置未保存，请重试");
+    refreshArchive();
+  });
   const refreshSelected = () => {
     const settings = atlasSettings();
     scr.querySelectorAll("[data-mode]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mode === settings.mode)));
@@ -279,6 +289,7 @@ function renderSettings(root) {
       if (status.phase === "cleanup") detail += " 旧快照清理失败，可重试。";
     }
     syncStatus.textContent = message || detail;
+    if (scr.isConnected) refreshArchive();
     if (status?.phase === "pending") {
       syncPoll = setTimeout(() => { if (scr.isConnected) refreshSyncStatus(); }, 500);
     }

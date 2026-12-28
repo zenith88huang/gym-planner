@@ -51,9 +51,22 @@ final class LocalState {
 
     String restorePoint() { return migratedRead(RESTORE); }
 
-    boolean hasMedia(String sha) {
-        try { return HealthMedia.references(read(STATE)).containsKey(sha); }
-        catch (Exception error) { return false; }
+    Set<String> originalLinks() throws Exception {
+        Set<String> links = new HashSet<>();
+        String raw = read(STATE);
+        if (raw.isEmpty()) return links;
+        org.json.JSONArray records = new JSONObject(raw).optJSONArray("health");
+        if (records != null) for (int i=0;i<records.length();i++) {
+            JSONObject row = records.getJSONObject(i);
+            org.json.JSONArray photos = row.optJSONArray("photos");
+            if (photos == null) continue;
+            for (int j=0;j<photos.length();j++) {
+                JSONObject ref = photos.getJSONObject(j);
+                if ("original".equals(ref.optString("quality")))
+                    links.add(row.getString("kind")+"/"+row.getString("id")+"/"+ref.getString("sha256"));
+            }
+        }
+        return links;
     }
 
     private String migratedRead(String key) {

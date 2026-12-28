@@ -178,7 +178,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean setTrainingSyncEnabled(boolean enabled) {
-            return trainingSync.setEnabled(enabled);
+            boolean ok = trainingSync.setEnabled(enabled);
+            if (ok && !enabled) healthMedia.setArchive(false);
+            return ok;
         }
 
         @JavascriptInterface
@@ -193,7 +195,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean setHealthSyncFlag(String kind, boolean enabled) {
-            return trainingSync.setHealthFlag(kind, enabled);
+            boolean ok = trainingSync.setHealthFlag(kind, enabled);
+            if (ok && !enabled && ("mealPhotos".equals(kind) || "progressPhotos".equals(kind)))
+                healthMedia.cleanMoves(kind.equals("mealPhotos") ? "meal" : "progress");
+            return ok;
         }
 
         @JavascriptInterface
@@ -212,24 +217,25 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean healthMediaMovePending(String sha256) {
-            return healthMedia.pending(sha256);
-        }
+        public boolean archiveEnabled() { return healthMedia.archiveEnabled(); }
 
         @JavascriptInterface
-        public void confirmHealthMediaMoves(String moves) {
-            healthMedia.confirmMoves(moves);
-        }
+        public boolean setArchiveEnabled(boolean enabled) { return healthMedia.setArchive(enabled); }
 
         @JavascriptInterface
-        public void moveHealthMedia(String sha256) {
-            runOnUiThread(() -> healthMedia.move(sha256));
-        }
+        public void confirmHealthMediaMoves(String moves, String record) { healthMedia.confirmMoves(moves, record); }
 
         @JavascriptInterface
-        public void forgetHealthMediaMove(String sha256) {
-            healthMedia.forget(sha256);
-        }
+        public void checkArchive() { healthMedia.checkArchive(); }
+
+        @JavascriptInterface
+        public void startArchive(String ticket) { runOnUiThread(() -> healthMedia.startArchive(ticket)); }
+
+        @JavascriptInterface
+        public void cancelArchivePreparation() { healthMedia.invalidate(); }
+
+        @JavascriptInterface
+        public void snoozeArchive() { healthMedia.snooze(); }
 
         @JavascriptInterface
         public void pickHealthReceipts() {
@@ -277,7 +283,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean replaceData(String json, String original) {
             boolean saved = localState.replace(json, original);
-            if (saved) healthMedia.cleanMoves();
+            if (saved) healthMedia.setArchive(false);
             return saved;
         }
 

@@ -26,7 +26,9 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.LinkedHashMap;
@@ -36,7 +38,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Explicit photo selection and one-item, system-confirmed trash requests. */
+/** Explicit photo selection and batch, system-confirmed trash requests. */
 final class HealthMediaActions {
     static final int PICK = 1004;
     static final int RECEIPTS = 1005;
@@ -59,7 +61,22 @@ final class HealthMediaActions {
     private boolean moveRequested;
     private boolean picking;
     private boolean selectingReceipts;
-    private String moving;
+    private volatile String moving;
+    private final AtomicLong change = new AtomicLong();
+    private volatile Batch offered;
+    private boolean checking, checkAgain;
+    private boolean preparing;
+    private static final int LIMIT = 50;
+    private static final long DAY = 86400000L;
+
+    private static final class Batch {
+        final String id = UUID.randomUUID().toString();
+        final String receipt;
+        final long version;
+        final List<String> hashes = new ArrayList<>();
+        long oldest = Long.MAX_VALUE;
+        Batch(String receipt, long version) { this.receipt = receipt; this.version = version; }
+    }
 
     private static final class DeferredMove {
         final Uri uri;
@@ -106,7 +123,7 @@ final class HealthMediaActions {
         picking = true;
         this.quality = quality;
         limit = capture ? 1 : count;
-        moveRequested = move && !capture && "original".equals(quality);
+        moveRequested = move && archiveEnabled() && !capture && "original".equals(quality);
         try {
             Intent intent;
             if (capture) {
@@ -199,7 +216,7 @@ final class HealthMediaActions {
         }
     }
 
-    private boolean registerMove(Uri uri, HealthMedia.Imported imported) {
+    private boolean registerMove(Uri uri, HealthMedia.Imported imported, String record) {
         if (Build.VERSION.SDK_INT < 30 || !imported.lossless) return false;
         try {
             if (mediaUri(uri) == null) return false;
@@ -208,7 +225,7 @@ final class HealthMediaActions {
             if (candidate.isFile()) return false;
             resolver.takePersistableUriPermission(uri, READ);
             try {
-                writePrivate(candidate, new JSONObject().put("source", uri.toString()).put("sha256", imported.sourceHash).toString());
+                writePrivate(candidate, new JSONObject().put("source", uri.toString()).put("sha256", imported.sourceHash).put("record",record).put("epoch",epoch()).put("added",System.currentTimeMillis()).toString());
                 return true;
             } catch (IOException | RuntimeException error) {
                 releasePermission(uri);
@@ -232,10 +249,13 @@ final class HealthMediaActions {
         } catch (RuntimeException error) { return ""; }
     }
 
-    void confirmMoves(String json) {
-        if (json == null || json.length() > 2048) return;
+    void confirmMoves(String json, String record) {
+        if (json == null || json.length() > 2048 || record == null ||
+                !record.matches("(meal|progress)/[a-zA-Z0-9_-]{1,80}")) return;
         IO.execute(() -> {
             try {
+                if (!archiveEnabled() || !sync.photoEnabled(record.split("/")[0])) return;
+                Set<String> links = state.originalLinks();
                 JSONObject selected = new JSONObject(json);
                 if (selected.length() > 6) return;
                 Iterator<String> hashes = selected.keys();
@@ -243,10 +263,11 @@ final class HealthMediaActions {
                     String sha = hashes.next();
                     DeferredMove candidate = draftMoves.remove(selected.optString(sha));
                     if (candidate == null || !sha.equals(candidate.photo.photo.optString("sha256")) ||
-                            candidate.createdAt < System.currentTimeMillis() - 60L * 60 * 1000 || !state.hasMedia(sha)) continue;
-                    if (!registerMove(candidate.uri, candidate.photo)) reportMove(sha, "unavailable");
+                            candidate.createdAt < System.currentTimeMillis() - 60L * 60 * 1000 || !links.contains(record+"/"+sha)) continue;
+                    if (!registerMove(candidate.uri, candidate.photo, record)) reportMove(sha, "unavailable");
                 }
-            } catch (JSONException ignored) { }
+            } catch (Exception ignored) { }
+            checkArchive();
         });
     }
 
@@ -260,28 +281,66 @@ final class HealthMediaActions {
         return new File(directory, sha + ".json");
     }
 
-    boolean pending(String sha) {
-        return HealthMedia.validHash(sha) && candidate(sha).isFile() && state.hasMedia(sha);
+    private String epoch() {
+        try { return readSmall(new File(directory,"enabled")); }
+        catch (Exception e) { return ""; }
     }
 
-    void forget(String sha) {
-        if (!HealthMedia.validHash(sha)) return;
-        IO.execute(() -> clearCandidate(sha));
+    boolean archiveEnabled() { return Build.VERSION.SDK_INT >= 30 && !epoch().isEmpty(); }
+    void invalidate() { change.incrementAndGet(); offered = null; }
+
+    boolean setArchive(boolean enable) {
+        if (enable && Build.VERSION.SDK_INT < 30) return false;
+        try {
+            if (enable && !archiveEnabled()) writePrivate(new File(directory,"enabled"), UUID.randomUUID().toString());
+            if (!enable) Files.deleteIfExists(new File(directory,"enabled").toPath());
+            cleanMoves();
+            return true;
+        } catch (Exception e) { return false; }
     }
 
-    void cleanMoves() {
+    void snooze() {
+        try { writePrivate(new File(directory,"later"), Long.toString(System.currentTimeMillis()+3*DAY)); }
+        catch (Exception ignored) { }
+        invalidate();
+    }
+
+    private long later() {
+        try { return Long.parseLong(readSmall(new File(directory,"later"))); }
+        catch (Exception e) { return 0; }
+    }
+
+    private JSONObject choice(String sha) throws Exception {
+        return new JSONObject(readSmall(candidate(sha)));
+    }
+
+    private List<String> candidates() {
+        List<String> list = new ArrayList<>();
+        String[] names = directory.list();
+        if (names != null) for (String name : names)
+            if (name.matches("[0-9a-f]{64}[.]json")) list.add(name.substring(0,64));
+        return list;
+    }
+
+    void cleanMoves() { cleanMoves(""); }
+
+    void cleanMoves(String revokedKind) {
+        invalidate();
         IO.execute(() -> {
-            File[] files = directory.listFiles();
-            if (files == null) return;
-            long cutoff = System.currentTimeMillis() - 60L * 60 * 1000;
-            for (File file : files) {
-                String name = file.getName();
-                if (name.matches("[0-9a-f]{64}\\.json")) {
-                    String sha = name.substring(0, 64);
-                    // A not-yet-saved editor may still be holding this candidate.
-                    if (!pending(sha) && (file.lastModified() < cutoff || !HealthMedia.file(activity, sha).isFile())) clearCandidate(sha);
+            try {
+                List<String> files = candidates();
+                if (files.isEmpty()) return;
+                String active = epoch();
+                Set<String> links = state.originalLinks();
+                for (String sha : files) {
+                    JSONObject row;
+                    try { row = choice(sha); } catch (Exception broken) { continue; }
+                    String record = row.optString("record");
+                    if (active.isEmpty() || record.startsWith(revokedKind+"/") || !active.equals(row.optString("epoch")) ||
+                            !links.contains(record+"/"+sha) || !sync.photoEnabled(record.split("/")[0]))
+                        clearCandidate(sha);
                 }
-            }
+            } catch (Exception ignored) { /* Never infer consent from an unreadable queue. */ }
         });
     }
 
@@ -301,67 +360,150 @@ final class HealthMediaActions {
         try { resolver.releasePersistableUriPermission(uri, READ); } catch (RuntimeException ignored) { }
     }
 
-    void move(String sha) {
-        if (Build.VERSION.SDK_INT < 30 || !pending(sha) || picking || moving != null || selectingReceipts) {
-            reportMove(sha, "unavailable");
-            return;
-        }
-        moving = sha;
-        IO.execute(() -> prepareMove(sha));
+    private String receipt() {
+        try { return receiptHash(); } catch (Exception e) { return ""; }
     }
 
-    private void prepareMove(String sha) {
+    private boolean eligible(String sha, JSONObject row, String active, Set<String> local, Set<String> confirmed) {
+        String record = row.optString("record");
+        String link = record + "/" + sha;
+        return !active.isEmpty() && active.equals(row.optString("epoch")) &&
+               local.contains(link) && confirmed.contains(link) &&
+               sync.photoEnabled(record.split("/")[0]) && HealthMedia.file(activity,sha).isFile();
+    }
+
+    synchronized void checkArchive() {
+        if (moving != null) return;
+        if (checking) { checkAgain = true; return; }
+        checking = true;
+        final long version = change.get();
+        IO.execute(() -> {
+            int total = 0;
+            try {
+                String active = epoch();
+                List<String> files = active.isEmpty() ? new ArrayList<>() : candidates();
+                total = files.size();
+                String ack = total == 0 ? "" : receipt();
+                Batch batch = new Batch(ack, version);
+                if (HealthMedia.validHash(ack)) {
+                    Set<String> confirmed = sync.confirmedLinks(ack);
+                    Set<String> local = state.originalLinks();
+                    for (String sha : files) {
+                        JSONObject row;
+                        try { row = choice(sha); } catch (Exception broken) { continue; }
+                        if (eligible(sha,row,active,local,confirmed)) {
+                            batch.hashes.add(sha);
+                            batch.oldest = Math.min(batch.oldest,row.getLong("added"));
+                        }
+                    }
+                }
+                if (version != change.get() || moving != null) return;
+                offered = batch;
+                long now = System.currentTimeMillis();
+                int count = batch.hashes.size();
+                boolean hint = count > 0 && now >= later() && (count >= 10 || now-batch.oldest >= 7*DAY);
+                activity.emitHealthMedia("__atlasArchive",new JSONObject().put("ticket",batch.id)
+                        .put("ready",Math.min(count,LIMIT)).put("total",total).put("hint",hint)
+                        .put("supported",Build.VERSION.SDK_INT>=30).toString());
+            } catch (Exception e) {
+                offered = null;
+                activity.emitHealthMedia("__atlasArchive","{\"error\":true}");
+            } finally {
+                synchronized (this) {
+                    checking = false;
+                    if (checkAgain) {
+                        checkAgain = false;
+                        checkArchive();
+                    }
+                }
+            }
+        });
+    }
+
+    void startArchive(String ticket) {
+        if (moving != null || preparing || picking || selectingReceipts) return;
+        Batch batch = offered;
+        if (Build.VERSION.SDK_INT < 30 || batch == null || !batch.id.equals(ticket) ||
+                batch.version != change.get() || batch.hashes.isEmpty()) {
+            reportMove("", "waiting");
+            return;
+        }
+        preparing = true;
+        IO.execute(() -> prepareBatch(batch));
+    }
+
+    private Uri verifiedTarget(String sha, JSONObject row) throws Exception {
+        File local = HealthMedia.file(activity,sha);
+        Uri origin = Uri.parse(row.getString("source"));
+        String originalHash = row.getString("sha256");
+        Uri target = mediaUri(origin);
+        if (target == null || !sha.equals(HealthMedia.hash(local))) return null;
+        HealthMedia.describe(local,sha,"original");
+        for (Uri item : new Uri[]{origin,target}) {
+            try (InputStream input = resolver.openInputStream(item)) {
+                if (!originalHash.equals(HealthMedia.digest(input))) return null;
+            }
+        }
+        return target;
+    }
+
+    private void prepareBatch(Batch batch) {
+        Map<Uri,String> selected = new LinkedHashMap<>();
         try {
-            File local = HealthMedia.file(activity, sha);
-            JSONObject choice = new JSONObject(readSmall(candidate(sha)));
-            Uri origin = Uri.parse(choice.getString("source"));
-            String originalHash = choice.getString("sha256");
-            Uri target = mediaUri(origin);
-            if (target == null || !sha.equals(HealthMedia.hash(local))) throw new IOException("move source unavailable");
-            HealthMedia.describe(local, sha, "original");
-            try (InputStream input = resolver.openInputStream(origin)) {
-                if (!originalHash.equals(HealthMedia.digest(input))) throw new IOException("source image changed");
+            String active = epoch();
+            Set<String> local = state.originalLinks();
+            Set<String> confirmed = sync.confirmedLinks(batch.receipt);
+            for (String sha : batch.hashes.subList(0,Math.min(LIMIT,batch.hashes.size()))) {
+                if (change.get() != batch.version || confirmed.isEmpty()) break;
+                try {
+                    JSONObject row = choice(sha);
+                    if (!eligible(sha,row,active,local,confirmed)) continue;
+                    Uri target = verifiedTarget(sha,row);
+                    if (target != null) selected.put(target,sha);
+                    else clearCandidate(sha);
+                } catch (Exception invalid) {
+                    // Lost source or permission. Leave the original alone and retire only the queue item.
+                    clearCandidate(sha);
+                }
             }
-            try (InputStream input = resolver.openInputStream(target)) {
-                if (!originalHash.equals(HealthMedia.digest(input))) throw new IOException("move destination changed");
-            }
-            String receipt = "";
-            try { receipt = receiptHash(); }
-            catch (IOException | JSONException | RuntimeException ignored) { }
-            if (!HealthMedia.validHash(receipt) || !sync.confirmedMedia(receipt, sha)) {
-                finishMove(sha, "waiting");
+            if (selected.isEmpty() || !batch.receipt.equals(receipt()) || !active.equals(epoch()) ||
+                    !sync.confirmedLinks(batch.receipt).containsAll(confirmed)) selected.clear();
+        } catch (Exception | OutOfMemoryError failure) { selected.clear(); }
+        activity.runOnUiThread(() -> {
+            preparing = false;
+            if (activity.isDestroyed() || activity.isFinishing()) return;
+            if (selected.isEmpty() || batch.version != change.get() || !activity.hasWindowFocus() ||
+                    picking || selectingReceipts || !archiveEnabled()) {
+                reportMove("","unchanged");
                 return;
             }
-            activity.runOnUiThread(() -> {
-                if (activity.isDestroyed() || activity.isFinishing()) return;
-                if (!pending(sha)) {
-                    finishMove(sha, "unchanged");
-                    return;
-                }
-                try {
-                    PendingIntent confirmation = MediaStore.createTrashRequest(resolver, Collections.singletonList(target), true);
-                    activity.startIntentSenderForResult(confirmation.getIntentSender(), MOVE, null, 0, 0, 0);
-                } catch (IntentSender.SendIntentException | RuntimeException error) { finishMove(sha, "unchanged"); }
-            });
-        } catch (IOException | JSONException | RuntimeException | OutOfMemoryError error) { finishMove(sha, "unchanged"); }
+            try {
+                moving = String.join(",",selected.values());
+                invalidate();
+                PendingIntent request = MediaStore.createTrashRequest(resolver,new ArrayList<>(selected.keySet()),true);
+                activity.startIntentSenderForResult(request.getIntentSender(),MOVE,null,0,0,0);
+            } catch (IntentSender.SendIntentException | RuntimeException error) {
+                moving = null;
+                reportMove("","unavailable");
+            }
+        });
     }
 
     void moveResult(int result) {
-        String sha = moving;
-        if (sha == null) return;
-        if (result == Activity.RESULT_OK) IO.execute(() -> {
-            clearCandidate(sha);
-            finishMove(sha, "moved");
+        String batch = moving;
+        if (batch == null) return;
+        moving = null;
+        if (result != Activity.RESULT_OK) {
+            snooze();
+            reportMove("", "cancelled");
+            return;
+        }
+        IO.execute(() -> {
+            for (String sha : batch.split(",")) if (HealthMedia.validHash(sha)) clearCandidate(sha);
+            reportMove("","moved");
         });
-        else finishMove(sha, "cancelled");
     }
 
-    private void finishMove(String sha, String status) {
-        activity.runOnUiThread(() -> {
-            moving = null;
-            reportMove(sha, status);
-        });
-    }
 
     void pickReceipts() {
         if (picking || moving != null || selectingReceipts) {

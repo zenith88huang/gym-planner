@@ -1,5 +1,7 @@
 # 修身策 v5.11.0 · 原画质照片与增量同步
 
+这是历史版本说明。当前[相册归档流程](../v5.12/README.md)已改为一次设置、批量确认。
+
 [下载签名 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.11.0/FormAtlas-v5.11.0.apk) · [配置电脑接收器和只读 MCP](../../tools/training/README.md) · [日常记录基础操作](../v5.10/README.md)
 
 ## 使用

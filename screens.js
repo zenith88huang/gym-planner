@@ -428,7 +428,7 @@ function renderRecords(root) {
       '<h1 class="journal-brand">修身策' + SEAL_MARK + '</h1><span class="journal-year" id="journalYear"></span>' +
     '</div>' +
     '<div class="card-list" id="recList"><div id="homeUpdateNotice" hidden></div><section class="journal-calendar" aria-label="训练日历">' +
-      calendarControlsHTML() + '</section><button class="atlas-settings-row health-entry" id="openHealth" type="button">日常记录 <span aria-hidden="true">›</span></button><div id="recordEntries"></div></div>' +
+      calendarControlsHTML() + '</section><button class="atlas-settings-row health-entry" id="openHealth" type="button">日常记录 <span aria-hidden="true">›</span></button><div id="archiveHint" hidden><span></span><button type="button" data-later>稍后</button><button type="button" data-archive-clean>清理 ›</button></div><div id="recordEntries"></div></div>' +
     '<div class="copy-bar" id="copyBar">' +
       '<span class="cb-count" id="copyCount"></span>' +
       '<button class="mini-btn cb-cancel" id="copyCancel">取消</button>' +
