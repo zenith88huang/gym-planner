@@ -1,10 +1,6 @@
 // 日常记录是训练年鉴的独立页。编辑只在保存成功后进入正式记录。
 const HEALTH_LABELS = { weight: "晨重", meal: "饮食", measure: "围度", progress: "体型照片" };
 const HEALTH_MEAL_LABELS = { meal: "正餐", snack: "加餐", drink: "饮料", supplement: "补剂" };
-const HEALTH_POSE_LABELS = {
-  front: "正面自然", side: "侧面自然", back: "背面自然",
-  frontFlex: "正面屈肘展肌", backFlex: "背面屈肘展肌"
-};
 const HEALTH_MEASURE_LABELS = {
   chest: "胸围", waist: "腰围", armL: "左上臂", armR: "右上臂",
   thighL: "左大腿", thighR: "右大腿", calfL: "左小腿", calfR: "右小腿"
@@ -133,7 +129,7 @@ function buildHealthIndex(scr, initialKind, params) {
 }
 
 function healthSelectHTML(name, title, labels, selected) {
-  return `<label class="health-field"><span>${title}</span><select name="${name}">
+  return `<label class="health-field">${title ? `<span>${title}</span>` : ""}<select name="${name}">
     ${Object.entries(labels).map(([id, label]) => `<option value="${id}"${id === selected ? " selected" : ""}>${label}</option>`).join("")}
   </select></label>`;
 }
@@ -259,7 +255,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 
-function healthPhotoHTML(kind, limit) {
+function healthPhotoHTML(kind, limit, batch) {
   return `<fieldset class="health-photo-field">
     <legend>照片</legend>
     ${kind === "progress" ? '<p class="health-help">可以在取景时避开脸部。</p>' : ""}
@@ -268,24 +264,160 @@ function healthPhotoHTML(kind, limit) {
     </div>` : ""}
     <div class="health-photo-actions">
       <button type="button" class="health-action" data-photo-source="camera">拍照</button>
-      <button type="button" class="health-action" data-photo-source="gallery">从相册选</button>
+      <button type="button" class="health-action" data-photo-source="gallery">${batch ? "从相册多选" : "从相册选"}</button>
       <input type="file" name="camera" accept="image/*" capture="environment" hidden>
       <input type="file" name="gallery" accept="image/*"${limit > 1 ? " multiple" : ""} hidden>
     </div>
     <p class="health-photo-count health-help" aria-live="polite"></p>
-    <div class="health-photos"></div>
-    <div class="health-photo-preview" hidden><button type="button" class="health-action">收起照片</button><img alt="照片预览"></div>
+    <div class="health-photos${batch ? " health-photos-batch" : ""}"></div>
+    <div class="health-photo-preview" hidden>
+      <button type="button" class="health-action">收起照片</button>
+      <div class="health-photo-stage"><img alt="照片预览"></div>
+      <div class="health-photo-caption" hidden>
+        <div><span></span> <time></time></div>
+        <span class="health-photo-no-history" hidden>暂无同体位旧照</span>
+        <button type="button" class="health-action health-photo-compare" aria-pressed="false" hidden>按住对比</button>
+      </div>
+    </div>
   </fieldset>`;
 }
 
+let releaseHealthPhotoCompare;
+function stopHealthPhotoCompare() { releaseHealthPhotoCompare?.(); }
+
+function bindHealthPhotoPreview(preview) {
+  const stage = preview.querySelector(".health-photo-stage");
+  const image = stage.querySelector("img");
+  const caption = preview.querySelector(".health-photo-caption");
+  const label = caption.querySelector("span");
+  const time = caption.querySelector("time");
+  const noHistory = caption.querySelector(".health-photo-no-history");
+  const compare = caption.querySelector(".health-photo-compare");
+  let current, previous, reference, hold, timer, longEnough, ready;
+
+  function show(referenceVisible) {
+    compare.setAttribute("aria-pressed", String(referenceVisible));
+    image.hidden = referenceVisible;
+    if (reference) reference.hidden = !referenceVisible;
+    const item = referenceVisible ? previous : current;
+    if (!item) return;
+    label.textContent = referenceVisible ? "上次" : "本次";
+    time.dateTime = item.at;
+    time.textContent = healthTimeLabel(item.at);
+  }
+
+  function release() {
+    const id = hold?.pointerId;
+    hold = null;
+    clearTimeout(timer);
+    longEnough = false;
+    show(false);
+    releaseHealthPhotoCompare = undefined;
+    window.removeEventListener("pointerup", endPointer);
+    window.removeEventListener("pointercancel", endPointer);
+    window.removeEventListener("keyup", endKey);
+    window.removeEventListener("blur", release);
+    document.removeEventListener("visibilitychange", hide);
+    if (id !== undefined && compare.hasPointerCapture?.(id)) compare.releasePointerCapture(id);
+  }
+
+  function hide() { if (document.hidden) release(); }
+  function endPointer(event) { if (hold?.pointerId !== undefined && hold.pointerId === event.pointerId) release(); }
+  function endKey(event) {
+    if (hold?.key !== event.key || !hold) return;
+    event.preventDefault();
+    release();
+  }
+
+  function reveal() {
+    if (hold && longEnough && ready && preview.isConnected && !document.hidden) show(true);
+  }
+
+  function start(input) {
+    if (!previous || hold || compare.disabled || preview.hidden) return;
+    stopHealthPhotoCompare();
+    hold = input;
+    releaseHealthPhotoCompare = release;
+    window.addEventListener("pointerup", endPointer);
+    window.addEventListener("pointercancel", endPointer);
+    window.addEventListener("keyup", endKey);
+    window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", hide);
+    timer = setTimeout(() => { longEnough = true; reveal(); }, 160);
+  }
+
+  compare.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || event.isPrimary === false || hold) return;
+    start({ pointerId: event.pointerId });
+    try { compare.setPointerCapture?.(event.pointerId); } catch (_) {}
+  });
+  compare.addEventListener("lostpointercapture", endPointer);
+  compare.onkeydown = event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    if (!event.repeat) start({ key: event.key });
+  };
+  compare.onblur = () => { if (hold) release(); };
+
+  function close() {
+    if (hold) release();
+    preview.hidden = true;
+    image.removeAttribute("src");
+    reference?.remove();
+    current = previous = reference = null;
+    ready = false;
+  }
+  preview.querySelector("button").onclick = close;
+
+  function open(photo, record) {
+    close();
+    current = record;
+    previous = record && previousProgressPhoto(state.health || [], record);
+    preview.classList.toggle("health-photo-preview-progress", Boolean(record));
+    caption.hidden = !record;
+    noHistory.hidden = Boolean(previous);
+    compare.hidden = !previous;
+    compare.disabled = false;
+    compare.textContent = "按住对比";
+    image.alt = record ? "本次体型照片" : "照片预览";
+    image.src = healthImageUrl(photo);
+    show(false);
+    preview.hidden = false;
+    if (previous) {
+      const pending = new Image();
+      reference = pending;
+      pending.alt = "上次同体位照片";
+      pending.hidden = true;
+      stage.appendChild(pending);
+      pending.onload = async () => {
+        try { await pending.decode?.(); } catch (_) { pending.onerror(); return; }
+        if (reference !== pending) return;
+        ready = true;
+        reveal();
+      };
+      pending.onerror = () => {
+        if (reference !== pending) return;
+        if (hold) release();
+        compare.disabled = true;
+        compare.textContent = "上次照片暂不可用";
+      };
+      pending.src = healthImageUrl(previous.photos[0]);
+    }
+    preview.scrollIntoView?.({ block: "nearest" });
+  }
+  return { open, close };
+}
+
 function buildHealthEditor(scr, kind, record) {
-  const photoLimit = kind === "meal" ? 6 : kind === "progress" ? 1 : 0;
+  const batch = kind === "progress" && !record;
+  const photoLimit = kind === "meal" ? 6 : batch ? Object.keys(HEALTH_POSE_LABELS).length : kind === "progress" ? 1 : 0;
   let photos = record?.photos?.slice() || [];
+  const assignedPoses = new Map();
   const moveTokens = new Map();
   let busy = false;
   const fields = kind === "weight" ? healthNumberHTML("weight", "体重（kg）", record?.weight, true)
     : kind === "meal" ? healthSelectHTML("mealType", "类别", HEALTH_MEAL_LABELS, record?.mealType)
-      : kind === "progress" ? healthSelectHTML("pose", "体位", HEALTH_POSE_LABELS, record?.pose)
+      : kind === "progress" ? (batch ? "" : healthSelectHTML("pose", "体位", HEALTH_POSE_LABELS, record.pose))
         : `<fieldset class="health-measure"><legend>围度（cm）</legend><div>
             ${Object.entries(HEALTH_MEASURE_LABELS).map(([name, label]) => healthNumberHTML(name, label, record?.measurements?.[name])).join("")}
           </div></fieldset>`;
@@ -293,7 +425,7 @@ function buildHealthEditor(scr, kind, record) {
     <label class="health-field"><span>日期和时间</span><input type="datetime-local" name="at"
       min="1900-01-01T00:00" max="9999-12-31T23:59" value="${esc(record?.at?.slice(0, 16) || healthLocalNow())}" required></label>
     ${fields}
-    ${photoLimit ? healthPhotoHTML(kind, photoLimit) : ""}
+    ${photoLimit ? healthPhotoHTML(kind, photoLimit, batch) : ""}
     ${kind !== "progress" ? `<label class="health-field"><span>${kind === "measure" ? "测量口径／备注（选填）" : "备注（选填）"}</span>
       <textarea name="note" rows="2" maxlength="240"${kind === "measure" ? ' placeholder="如测量位置、松紧程度"' : ""}>${esc(record?.note || "")}</textarea></label>` : ""}
     <p class="health-error" role="alert" hidden></p>
@@ -313,14 +445,39 @@ function buildHealthEditor(scr, kind, record) {
   };
   if (photoLimit) {
     const gallery = form.querySelector(".health-photos");
-    const preview = form.querySelector(".health-photo-preview");
+    const preview = bindHealthPhotoPreview(form.querySelector(".health-photo-preview"));
     const photoStatus = form.querySelector(".health-photo-count");
     const sources = Array.from(form.querySelectorAll("[data-photo-source]"));
-    const closePreview = () => { preview.hidden = true; preview.querySelector("img").removeAttribute("src"); };
-    preview.querySelector("button").onclick = closePreview;
+    const reportPhotoLimit = () => setError(`还能添加 ${photoLimit - photos.length} 张照片，请重新选择`);
+
+    function updatePoseOptions() {
+      const taken = new Set(assignedPoses.values());
+      for (const select of gallery.querySelectorAll("[data-photo-pose]")) {
+        for (const option of select.options) {
+          option.disabled = taken.has(option.value) && option.value !== select.value;
+        }
+      }
+    }
+
+    function addPhotos(added) {
+      if (!batch) {
+        photos = photos.concat(added);
+        return added;
+      }
+      const keys = new Set(photos.map(photo => photo.sha256 || photo));
+      const unique = added.filter(photo => {
+        const key = photo.sha256 || photo;
+        if (keys.has(key)) return false;
+        keys.add(key);
+        return true;
+      });
+      photos = photos.concat(unique);
+      if (unique.length !== added.length) setError("相同照片只添加一次");
+      return unique;
+    }
 
     function refreshPhotos() {
-      closePreview();
+      preview.close();
       photoStatus.textContent = busy ? "正在处理照片…" : `${photos.length} / ${photoLimit} 张`;
       sources.forEach(button => { button.disabled = busy || photos.length >= photoLimit; });
       save.disabled = busy;
@@ -328,24 +485,38 @@ function buildHealthEditor(scr, kind, record) {
       gallery.replaceChildren();
       photos.forEach((data, index) => {
         const tile = el(`<div class="health-photo-tile"><button type="button" class="health-photo-thumb" aria-label="查看第 ${index + 1} 张照片"><img alt=""></button>
-          <button type="button" class="health-photo-remove" aria-label="移除第 ${index + 1} 张照片">${ICONS.x}</button></div>`);
+          <button type="button" class="health-photo-remove" aria-label="移除第 ${index + 1} 张照片">${ICONS.x}</button>
+          ${batch ? healthSelectHTML(`pose-${index}`, "", { "": "选择体位", ...HEALTH_POSE_LABELS }, assignedPoses.get(data)) : ""}</div>`);
         const image = tile.querySelector("img");
         image.src = healthImageUrl(data, true);
         image.onerror = () => { image.alt = "照片暂不可用"; };
-        tile.firstElementChild.onclick = () => {
-          preview.querySelector("img").src = healthImageUrl(data);
-          preview.hidden = false;
-          preview.scrollIntoView?.({ block: "nearest" });
+        tile.querySelector(".health-photo-thumb").onclick = () => {
+          preview.open(data, kind === "progress" && data === record?.photos?.[0] ? record : undefined);
         };
-        tile.lastElementChild.disabled = busy;
-        tile.lastElementChild.onclick = () => {
+        const discard = tile.querySelector(".health-photo-remove");
+        discard.disabled = busy;
+        discard.onclick = () => {
           photos.splice(index, 1);
+          assignedPoses.delete(data);
           if (data.sha256 && !photos.some(p => p.sha256 === data.sha256)) moveTokens.delete(data.sha256);
           setError("");
           refreshPhotos();
         };
+        if (batch) {
+          const select = tile.querySelector("select");
+          select.dataset.photoPose = "";
+          select.setAttribute("aria-label", `第 ${index + 1} 张照片的体位`);
+          select.disabled = busy;
+          select.onchange = () => {
+            if (select.value) assignedPoses.set(data, select.value);
+            else assignedPoses.delete(data);
+            setError("");
+            updatePoseOptions();
+          };
+        }
         gallery.appendChild(tile);
       });
+      if (batch) updatePoseOptions();
     }
 
     sources.forEach(button => {
@@ -363,15 +534,17 @@ function buildHealthEditor(scr, kind, record) {
           busy = false;
           try {
             if (result.status === "cancelled") return;
+            if (result.status === "limit") { reportPhotoLimit(); return; }
             if (result.status !== "ok" || !result.photos?.length ||
                 photos.length + result.photos.length > photoLimit) throw new Error();
             const added = result.photos.map(cleanHealthPhoto);
             if (added.some(p => typeof p === "string")) throw new Error();
-            photos = photos.concat(added);
+            const accepted = addPhotos(added);
             if (input.name === "gallery" && autoArchivePhoto(kind)) {
-              for (const photo of added) {
+              for (const photo of accepted) {
                 const token = result.moves?.[photo.sha256];
-                if (photo.quality === "original" && token) moveTokens.set(photo.sha256, token);
+                const ambiguous = batch && added.some(other => other !== photo && other.sha256 === photo.sha256);
+                if (photo.quality === "original" && token && !ambiguous) moveTokens.set(photo.sha256, token);
               }
               if (result.moveUnavailable) toast("部分照片无法自动归档，相册原图保留");
             }
@@ -392,7 +565,7 @@ function buildHealthEditor(scr, kind, record) {
         try {
           if (busy || !files.length) return;
           if (files.length > photoLimit - photos.length) {
-            setError(`本条记录还能添加 ${photoLimit - photos.length} 张照片，请重新选择`);
+            reportPhotoLimit();
             return;
           }
           setError("");
@@ -402,7 +575,7 @@ function buildHealthEditor(scr, kind, record) {
             processed.push(await encodeHealthPhoto(file));
             if (!scr.isConnected) return;
           }
-          photos = photos.concat(processed);
+          addPhotos(processed);
         } catch (error) {
           if (scr.isConnected) setError(error.message);
         } finally {
@@ -419,7 +592,7 @@ function buildHealthEditor(scr, kind, record) {
     refreshPhotos();
   }
 
-  function commit(next, message, savedItem) {
+  function commit(next, message, savedItems = []) {
     const previous = state.health;
     state.health = next;
     if (!saveState()) {
@@ -428,9 +601,17 @@ function buildHealthEditor(scr, kind, record) {
       haptic("error");
       return;
     }
-    if (moveTokens.size && savedItem && autoArchivePhoto(kind)) {
-      try { window.AndroidBridge.confirmHealthMediaMoves(JSON.stringify(Object.fromEntries(moveTokens)), kind + "/" + savedItem.id); }
-      catch (_) { message = "已保存，未能加入归档队列。相册原图保留"; }
+    if (moveTokens.size && autoArchivePhoto(kind)) {
+      for (const item of savedItems) {
+        const tokens = new Map();
+        for (const photo of item.photos || []) {
+          const token = moveTokens.get(photo.sha256);
+          if (token) tokens.set(photo.sha256, token);
+        }
+        if (!tokens.size) continue;
+        try { window.AndroidBridge.confirmHealthMediaMoves(JSON.stringify(Object.fromEntries(tokens)), kind + "/" + item.id); }
+        catch (_) { message = "已保存，部分照片未能加入归档队列。相册原图保留"; }
+      }
     }
     haptic("save");
     toast(message);
@@ -440,9 +621,24 @@ function buildHealthEditor(scr, kind, record) {
   form.onsubmit = event => {
     event.preventDefault();
     if (busy || !scr.isConnected || !form.reportValidity()) return;
+    const records = state.health || [];
+    if (batch) {
+      if (!photos.length) { setError("请添加照片"); return; }
+      const poses = photos.map(photo => assignedPoses.get(photo));
+      const unassigned = poses.findIndex(pose => !validHealthPose(pose));
+      if (unassigned !== -1) {
+        setError("请给每张照片选择体位");
+        form.querySelectorAll("[data-photo-pose]")[unassigned].focus();
+        return;
+      }
+      if (new Set(poses).size !== poses.length) { setError("一批照片中的体位不能重复"); return; }
+      const items = photos.map((photo, i) => ({ id: uid(), kind, at: fieldsByName.at.value, pose: poses[i], photos: [photo] }));
+      commit([...items, ...records], "照片已保存", items);
+      return;
+    }
     const item = { id: record?.id || uid(), kind, at: fieldsByName.at.value };
-    const note = (fieldsByName.note?.value ?? record?.note ?? "").trim();
-    if (note) item.note = note.slice(0, 240);
+    const note = fieldsByName.note ? fieldsByName.note.value.trim().slice(0, 240) : record?.note;
+    if (note) item.note = note;
     if (kind === "weight") item.weight = Number(fieldsByName.weight.value);
     if (kind === "meal") item.mealType = fieldsByName.mealType.value;
     if (kind === "progress") item.pose = fieldsByName.pose.value;
@@ -454,9 +650,8 @@ function buildHealthEditor(scr, kind, record) {
     if (kind === "progress" && !photos.length) { setError("请添加照片"); return; }
     if (kind === "meal" && !photos.length && !note) { setError("请添加照片或填写备注"); return; }
     if (photos.length) item.photos = photos;
-    const records = state.health || [];
     if (record && !records.some(current => current.id === record.id)) { setError("这条记录已删除"); return; }
-    commit(record ? records.map(current => current.id === record.id ? item : current) : [item, ...records], "日常记录已保存", item);
+    commit(record ? records.map(current => current.id === record.id ? item : current) : [item, ...records], "日常记录已保存", [item]);
   };
   if (remove) remove.onclick = () => openConfirmSheet({
     title: "删除这条记录？",

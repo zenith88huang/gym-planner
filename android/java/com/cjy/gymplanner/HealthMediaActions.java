@@ -115,7 +115,7 @@ final class HealthMediaActions {
 
     void pick(String source, String quality, int count, boolean move) {
         boolean capture = "camera".equals(source);
-        if (picking || selectingReceipts || moving != null || count < 1 || count > 6 ||
+        if (picking || selectingReceipts || moving != null || count < 1 || count > 7 ||
                 !(capture || "gallery".equals(source)) || !("original".equals(quality) || "compact".equals(quality))) {
             reportPick("error", new JSONArray(), false);
             return;
@@ -161,8 +161,13 @@ final class HealthMediaActions {
         Set<Uri> selected = new LinkedHashSet<>();
         if (captured == null && data != null) {
             ClipData clip = data.getClipData();
+            if (clip != null && clip.getItemCount() > limit) {
+                picking = false;
+                reportPick("limit", new JSONArray(), false);
+                return;
+            }
             if (clip == null) selected.add(data.getData());
-            else if (clip.getItemCount() <= limit) {
+            else {
                 for (int i = 0; i < clip.getItemCount(); i++) selected.add(clip.getItemAt(i).getUri());
             }
         }

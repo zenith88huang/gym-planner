@@ -121,14 +121,15 @@ async function run() {
     await date("2026-01-12T08:10");
     await page.getByText("可以在取景时避开脸部。", { exact: true }).waitFor();
     assert.equal(await page.locator('input[name="camera"]').getAttribute("capture"), "environment");
-    assert.equal(await page.locator('select[name="pose"] option').count(), 5);
-    await page.locator('select[name="pose"]').selectOption("backFlex");
     await choose("camera", [], false);
     await photoCount(0);
-    await choose("gallery", photo, false);
+    await choose("gallery", photo, true);
     await photoCount(1);
+    assert.equal(await page.locator('[data-photo-pose] option[value]:not([value=""])').count(), 7);
+    await page.locator('[data-photo-pose]').selectOption("backFlex");
     await save();
     await page.locator(".health-record-row").click();
+    assert.equal(await page.locator('select[name="pose"]').inputValue(), "backFlex");
     assert.equal((await records()).find(item => item.kind === "progress").pose, "backFlex");
     await page.evaluate(() => hideToast());
 

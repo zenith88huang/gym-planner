@@ -30,6 +30,7 @@ function currentScreen() {
 function navigate(name, params, opts) {
   opts = opts || {};
   params = params || {};
+  stopHealthPhotoCompare();
   stopArchiveCheck();
   stopScreenTimer();
   const old = currentScreen();
@@ -53,6 +54,7 @@ function navigate(name, params, opts) {
 }
 
 function back() {
+  stopHealthPhotoCompare();
   stopArchiveCheck();
   stopScreenTimer();
   const stack = appRoot.__stack || [];

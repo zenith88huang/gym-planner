@@ -98,6 +98,15 @@ html[data-atlas-mode="dark"] .health-field :is(input, textarea, select) { color-
 .health-action:active { transform: scale(.96); }
 .health-action:disabled, .health-screen .ok-btn:disabled { opacity: .55; cursor: default; }
 .health-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.health-photos-batch { grid-template-columns: minmax(0, 1fr); }
+.health-photos-batch .health-photo-tile {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+.health-photos-batch .health-photo-remove { position: static; grid-column: 3; grid-row: 1; }
+.health-photos-batch .health-field { grid-column: 2; grid-row: 1; }
 .health-photos:not(:empty), .health-photo-preview:not([hidden]) { margin-top: 8px; }
 .health-photo-tile { position: relative; }
 .health-photo-thumb {
@@ -125,6 +134,38 @@ html[data-atlas-mode="dark"] .health-field :is(input, textarea, select) { color-
   background: var(--bg-2);
 }
 .health-photo-preview img { display: block; max-width: 100%; max-height: 70vh; margin: 6px auto 0; }
+.health-photo-preview [hidden] { display: none; }
+.health-photo-preview-progress .health-photo-stage {
+  height: min(55vh, 480px);
+  margin-top: 6px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: var(--bg-2);
+  overflow: hidden;
+}
+.health-photo-preview-progress .health-photo-stage img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  object-fit: contain;
+}
+.health-photo-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 5px;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.health-photo-caption > div { display: flex; flex-wrap: wrap; gap: 2px 5px; }
+.health-photo-caption :is(span, time) { white-space: nowrap; }
+.health-photo-compare { width: auto; flex: none; touch-action: none; user-select: none; }
+.health-photo-compare:active { transform: none; }
+.health-photo-compare[aria-pressed="true"] { background: var(--accent-soft); }
 .health-form-actions { display: grid; gap: 8px; }
 .health-error, .health-delete { color: var(--danger); }
 .health-screen :is(button, input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

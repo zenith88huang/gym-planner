@@ -1193,5 +1193,102 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   cur("#settingsTrainingSync").click();
   ok(!enabled && !syncTrainingHistory() && received.length === 2,"关闭后停止输出");
 }
+{
+  const savedState = state;
+  const savedBridge = window.AndroidBridge;
+  const calls = [];
+  let writable = false;
+  const photo = index => ({ sha256: String(index).repeat(64), bytes: 128, width: 1, height: 1, quality: "original" });
+  const [oldPhoto, first, removed, last] = [0, 1, 2, 3].map(photo);
+  const earlier = {
+    id: "past-front", kind: "progress", pose: "frontLatSpread", at: "2026-01-12T08:15",
+    photos: [oldPhoto], note: "保留原备注"
+  };
+  state = { ...defaultState(), health: [earlier] };
+  window.AndroidBridge = {
+    loadData: () => "",
+    saveData: payload => { calls.push(["save", JSON.parse(payload).health]); return writable; },
+    trainingSyncStatus: () => JSON.stringify({ enabled: true }),
+    healthSyncFlags: () => JSON.stringify({ progressPhotos: true }),
+    writeTrainingSync: payload => { calls.push(["sync", JSON.parse(payload).health]); return true; },
+    checkArchive: () => {},
+    archiveEnabled: () => true,
+    pickHealthMedia: (...args) => calls.push(["pick", ...args]),
+    confirmHealthMediaMoves: (tokens, record) => calls.push(["archive", JSON.parse(tokens), record])
+  };
+  navigate("records", null, { resetStack: true });
+  cur("#openHealth").click();
+  cur('[data-kind="progress"]').click();
+  cur(".health-add").click();
+  cur('[name="at"]').value = "2026-01-12T13:45";
+  const gallery = '[data-photo-source="gallery"]';
+  const submit = '.health-form [type="submit"]';
+  cur(gallery).click();
+  cur(gallery).click();
+  ok(calls.length === 1 && calls[0].join() === "pick,gallery,original,7,true" && cur(submit).disabled,
+    "体型入口的原画质相册一次可选七张，忙时阻止重复请求与保存");
+  const finish = window.__atlasHealthMedia;
+  finish({ status: "ok", photos: [first, removed, last], moves: {
+    [first.sha256]: "first-token", [removed.sha256]: "removed-token", [last.sha256]: "last-token"
+  } });
+  finish({ status: "ok", photos: [photo(9)] });
+  const pose = "[data-photo-pose]";
+  ok(curAll(pose).length === 3 && curAll(pose).every(select => !select.value && select.options.length === 8),
+    "数量与相册一致，每张需明确分配，可使用七种体位且重复回调无效");
+  cur(submit).click();
+  ok(!cur(".health-error").hidden && cur(".health-error").textContent.includes("每张") && calls.length === 1,
+    "遗漏分配时留在表单且没有写入");
+  change(curAll(pose)[0], "frontLatSpread");
+  change(curAll(pose)[1], "side");
+  ok(curAll(pose)[2].querySelector('[value="frontLatSpread"]').disabled, "本批已分配体位从其他照片的选项中禁用");
+  cur(gallery).click();
+  window.__atlasHealthMedia({ status: "limit", photos: [] });
+  const limitRequest = calls.pop();
+  ok(limitRequest.join() === "pick,gallery,original,4,true" && !cur(submit).disabled &&
+    !cur(".health-error").hidden && cur(".health-error").textContent === "还能添加 4 张照片，请重新选择" &&
+    curAll(pose).map(select => select.value).join() === "frontLatSpread,side," && calls.length === 1,
+    "系统相册超额时提示剩余额度，保留已选照片及其分配并允许重试");
+  curAll(".health-photo-remove")[1].click();
+  ok(curAll(pose)[0].value === "frontLatSpread" && !curAll(pose)[1].querySelector('[value="side"]').disabled,
+    "移除照片释放其体位，其他照片的分配保留");
+  change(curAll(pose)[1], "backFlex");
+  change(curAll(pose)[1], "backLatSpread");
+  const previous = state.health;
+  cur(submit).click();
+  ok(state.health === previous && curAll(pose)[1].value === "backLatSpread" && calls.map(call => call[0]).join() === "pick,save",
+    "整批写失败完整回滚，保留时间与分配可重试，未同步也未加入归档");
+  writable = true;
+  cur(submit).click();
+  const [nowFront, nowBack, past] = state.health;
+  ok(calls.map(call => call[0]).join() === "pick,save,save,sync,archive,archive" && past.id === earlier.id &&
+    nowFront.at === nowBack.at && nowFront.at === "2026-01-12T13:45" &&
+    nowFront.pose === "frontLatSpread" && nowBack.pose === "backLatSpread" &&
+    nowFront.photos.length === 1 && nowBack.photos.length === 1 && calls[3][1].length === 3,
+    "仅保存已有体位，一次重试写入整批并上传，保留同日旧记录及原先的单照片结构");
+  ok(calls[4][2] === `progress/${nowFront.id}` && calls[5][2] === `progress/${nowBack.id}` &&
+    calls[4][1][first.sha256] === "first-token" && calls[5][1][last.sha256] === "last-token" &&
+    !JSON.stringify(calls.slice(1)).includes("removed-token"), "归档只绑定保存后的具体记录与各自原图摘要");
+  curAll(".health-record-row")[0].click();
+  cur(".health-photo-thumb").click();
+  ok(cur(".health-photo-caption time").dateTime === nowFront.at &&
+    cur(".health-photo-stage img:not([hidden])").src.endsWith(first.sha256 + ".jpg") &&
+    cur(".health-photo-stage img[hidden]").src.endsWith(oldPhoto.sha256 + ".jpg") && !cur(".health-photo-compare").hidden,
+    "对比准备本次与较早同体位原画质文件，默认显示本次日期和照片");
+  cur(".health-photo-compare").click();
+  ok(cur(".health-photo-compare").getAttribute("aria-pressed") === "false", "单击对比按钮不切换照片");
+  back();
+  curAll(".health-record-row")[2].click();
+  cur(".health-photo-thumb").click();
+  ok(cur(".health-photo-compare").hidden && !cur(".health-photo-no-history").hidden, "首次同体位预览显示暂无旧照");
+  change(cur('select[name="pose"]'), "frontFlex");
+  cur(submit).click();
+  const corrected = state.health.find(item => item.id === earlier.id);
+  ok(corrected.pose === "frontFlex" && corrected.note === earlier.note && corrected.photos[0].sha256 === oldPhoto.sha256,
+    "既有体型记录可直接改体位，保留原 ID、原图和备注");
+
+  state = savedState;
+  window.AndroidBridge = savedBridge;
+  navigate("records", null, { resetStack: true });
+}
 console.log("\nUI 测试结果: " + pass + " 通过, " + fail + " 失败");
 if (fail) throw new Error("ui tests failed");

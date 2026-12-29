@@ -1,6 +1,15 @@
 const HEALTH_KINDS = ["weight","measure","meal","progress"];
+const HEALTH_POSE_LABELS = {
+  front: "正面自然", side: "侧面自然", back: "背面自然",
+  frontFlex: "正面屈肘展肌", backFlex: "背面屈肘展肌",
+  frontLatSpread: "正面展背", backLatSpread: "背面展背"
+};
 const HEALTH_PHOTO_PREFIX = "data:image/jpeg;base64,";
 const HEALTH_MEASURE_KEYS = ["chest","waist","armL","armR","thighL","thighR","calfL","calfR"];
+
+function validHealthPose(pose) {
+  return typeof pose === "string" && Object.prototype.hasOwnProperty.call(HEALTH_POSE_LABELS, pose);
+}
 
 function cleanHealthPhoto(value) {
   if (value && typeof value === "object" && !Array.isArray(value)) {
@@ -75,7 +84,7 @@ function normalizeHealth(records, transfer = false) {
         if (!["meal","snack","drink","supplement"].includes(record.mealType)) throw new Error("餐食分类无效");
         entry.mealType=record.mealType;
       } else {
-        if (!["front","side","back","frontFlex","backFlex"].includes(record.pose)) throw new Error("照片分类无效");
+        if (!validHealthPose(record.pose)) throw new Error("照片分类无效");
         entry.pose=record.pose;
       }
       const photos=record.photos??[];
@@ -91,6 +100,19 @@ function normalizeHealth(records, transfer = false) {
   });
   if (bytes>8*1024*1024) throw new Error("照片超过 8 MiB，可先导出完整备份再清理");
   return result;
+}
+
+function previousProgressPhoto(records, current) {
+  let previous;
+  for (const candidate of records) {
+    if (candidate.kind !== "progress" || candidate.pose !== current.pose || candidate.id === current.id ||
+        candidate.at >= current.at || !candidate.photos?.length) continue;
+    // Several backfilled records can share one minute. Use the ID to break ties consistently.
+    if (!previous || candidate.at > previous.at || (candidate.at === previous.at && candidate.id < previous.id)) {
+      previous = candidate;
+    }
+  }
+  return previous;
 }
 
 if (typeof module!=="undefined") module.exports={HEALTH_KINDS,HEALTH_PHOTO_PREFIX,normalizeHealth};
