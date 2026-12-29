@@ -1,5 +1,7 @@
 # 修身策 v5.13.0 · 七体位和照片对比
 
+[下载签名 APK](https://github.com/zenith88huang/gym-planner/releases/download/v5.13.0/FormAtlas-v5.13.0.apk) · [GitHub 发布页](https://github.com/zenith88huang/gym-planner/releases/tag/v5.13.0)
+
 ## 批量记录
 
 在「记录 → 日常记录 → 体型照片」新建记录，从相册一次选择最多七张照片，逐张指定体位后一起保存。批次共用日期和时间。单张也可以直接记录，体位可以缺项，选错的照片可在保存前移除。保存后，点开对应记录即可更正体位、日期或时间。
@@ -16,7 +18,9 @@
 
 使用电脑接收器时，先将电脑端代码更新到 v5.13，确保接收器能识别新增体位。查询仍使用原有 `health_records` 和 `health_photo`，体型照片序号仍为 1。见 [电脑配置](../../tools/training/README.md)。
 
-APK 应用 ID 为 `com.cjy.gymplanner`，versionCode 为 `42`。
+APK 应用 ID 为 `com.cjy.gymplanner`，versionCode 为 `42`。签名与 v5.12.0 一致，APK v2 和 v3 通过验证。包内原生代码、资源和网页文件与源码提交 `422ac8d` 的验收包一致。
+
+APK SHA-256 为 `f03336f4cd89eef307ac186011838c64a10ee22e848a8307fffd526562cf27f1`。
 
 ## 验证范围
 
