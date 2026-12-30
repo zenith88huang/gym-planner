@@ -52,3 +52,11 @@ codex mcp add atlas_training -- $node $live --out $private --days 92 --training
 node tools/training/check.cjs
 node tools/training/check-media.cjs
 ```
+
+## 电脑接收器升级验收
+
+1. 核对实际运行的接收器进程、登录启动项或计划任务，以及 `codex mcp get atlas_training` 中注册的脚本和参数。确认二者使用同一版体位与快照校验，并记录当前接收状态、观测时间戳和目录文件数量。
+2. 从发版标签准备程序。保留源码相对目录时，需要 `health-data.js` 及 `tools/training` 下的 `receive.cjs`、`live.cjs`、`atlas.js` 和 `tables.js`。已有部署使用不同目录布局时，更新这五份程序及其相对导入，或者让原启动项和 MCP 指向同一份完整源码。更新前备份已安装的程序和启动配置。沿用原 `--inbox`、`--out`、`--receipts`、`--training` 和 MCP 查询范围。
+3. 先用合成数据运行上面的两项测试。媒体测试从接收器走到 MCP，覆盖八种现行体位及未区分左右的旧侧面值，同时验证共享媒体引用和回执。
+4. 停止对应接收器、切换程序并通过原启动项重启。核对 `status.json` 的 `state` 为 `ready`，`observedStamp` 等于 `sourceStamp`，`checkedAt` 持续刷新。若失败，保留状态证据，按备份恢复程序并重启。同步目录、授权、回执目录和接收缓存沿用。
+5. 从注册的 MCP 启动命令建立新连接，核验只读工具列表，并从最近快照查询中仅核对快照元数据。正式数据验收避免调用 `health_photo`。已建立的 stdio 会话可能仍运行载入旧代码的进程，重连该 MCP 后再使用。若客户端无法单独重连，可在原对话恢复 MCP 连接，或重启客户端后继续原对话。

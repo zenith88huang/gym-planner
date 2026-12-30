@@ -21,14 +21,15 @@ const stampStart = Date.now() - 60_000;
 const pad = n => String(n).padStart(2, '0');
 const day = d => [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-');
 const date = day(new Date(stampStart));
+const poses = ['side', 'sideLeft', 'sideRight', 'front', 'back', 'frontFlex', 'backFlex', 'frontLatSpread', 'backLatSpread'];
 const snapshot = {
   format:'form-atlas-training/2', publication:require('node:crypto').randomUUID(), logs:[], ui:{},
   grants:{weight:true, measure:false, meal:false, mealPhotos:true, progressPhotos:true},
   health:[
     {id:'e', kind:'meal', at:date + 'T08:00', mealType:'meal', photos:[photo, photo]},
-    {id:'p', kind:'progress', at:date + 'T08:01', pose:'side', photos:[photo]},
-    {id:'l', kind:'progress', at:date + 'T08:02', pose:'sideLeft', photos:[photo]},
-    {id:'r', kind:'progress', at:date + 'T08:03', pose:'sideRight', photos:[photo]}
+    ...poses.map((pose, index) => ({
+      id: index === 0 ? 'p' : `p${index}`, kind:'progress', at:date + `T08:${pad(index + 1)}`, pose, photos:[photo]
+    }))
   ]
 };
 function save(second, data) {
@@ -67,8 +68,7 @@ try {
   const {rows, snapshot:{source}} = records('meal').structuredContent;
   assert.equal(rows[0].photoCount, 2);
   assert(!Object.hasOwn(rows[0], 'photos'));
-  assert.deepEqual(Object.fromEntries(records('progress').structuredContent.rows.map(row => [row.id, row.pose])),
-    {p:'side', l:'sideLeft', r:'sideRight'});
+  assert.deepEqual(records('progress').structuredContent.rows.map(row => row.pose).sort(), [...poses].sort());
   assert.equal(image(source).content.find(x => x.type === 'image').data, jpeg.toString('base64'));
   const current = fs.readFileSync(path.join(out,'current.json'), 'utf8');
   assert(!current.includes(photo.sha256) && !current.includes(jpeg.toString('base64')));
