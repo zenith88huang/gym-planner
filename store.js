@@ -23,7 +23,7 @@ function uid() {
 }
 
 function defaultState() {
-  return { version: 4, exercises: [], logs: [], draft: null, ui: { part: PARTS[0] } };
+  return { version: 4, exercises: [], logs: [], templates: [], plans: [], draft: null, ui: { part: PARTS[0] } };
 }
 
 // ---------- 单位换算（只在显示/输入层用，存储保持原单位） ----------
@@ -189,6 +189,10 @@ function readBackup(text) {
       throw new Error("备份结构不正确");
     }
   }
+  data.templates ??= [];
+  data.plans ??= [];
+  if (!isObjectList(data.templates) || !isObjectList(data.plans)) throw Error("模板备份格式错误");
+  if (data.templates.length || data.plans.length || data.draft?.plan || data.logs?.some(l=>l.planSession)) validatePlanBackup(data);
   return normalizeState(data);
 }
 
@@ -317,6 +321,7 @@ function setWeight(s) {
 }
 // 含「休后次数」的总次数（旧记录的休息暂停组 10+5）
 function setTotalReps(s) {
+  if (s.afterRestIncluded === true) return setReps(s);
   let extra = 0;
   if (s.afterRestReps) extra = Number(s.afterRestReps) || 0;
   else if (s.actual && s.actual.afterRestReps) extra = Number(s.actual.afterRestReps) || 0;
@@ -392,17 +397,19 @@ function projectTrainingSync(data, flags) {
   const muscles = new Set(mappings.flatMap(([, roles]) => Object.values(roles).flat()));
   const snapshot = {
     format: "form-atlas-training/2",
-    grants: Object.fromEntries(["weight","measure","meal","mealPhotos","progressPhotos"]
+    grants: Object.fromEntries(["weight","measure","meal","mealPhotos","progressPhotos",...(flags?.plans===true?["plans"]:[])]
       .map(key => [key, flags?.[key] === true])),
+    ...(flags?.plans === true ? {plans: data.plans || []} : {}),
     logs: data.logs.map(log => ({
+      ...(flags?.plans === true && log.planSession ? {id:log.id} : {}),
       ...fields(log, ["date", "startAt", "openedAt"]),
       durationMin: Number.isInteger(log.durationMin) && log.durationMin > 0 &&
         log.durationMin <= DURATION_CAP_MIN ? log.durationMin : null,
       durationCapped: log.durationCapped === true,
       entries: log.entries.map(entry => ({
-        ...fields(entry, ["name", "part", "unit", "equipmentId", "exerciseId", "id"]),
+        ...fields(entry, ["basis","variant","mode","name", "part", "unit", "equipmentId", "exerciseId", ...(log.planSession?[]:["id"])]),
         sets: entry.sets.map(set => ({
-          ...fields(set, ["skipped", "rir", "afterRestReps"]),
+          ...fields(set, ["seconds","afterRestIncluded","skipped", "rir", "afterRestReps"]),
           done: setDone(set),
           weight: setWeight(set),
           reps: setReps(set),
@@ -551,6 +558,7 @@ function logPlateVolume(log) {
 }
 // 一个动作的总容量在界面上怎么显示：{ value, text }
 function entryVolumeDisplay(entry) {
+  if (entry.sets?.length && entry.sets.every(s=>s.seconds>0)) return {value:0,text:entry.sets.reduce((n,s)=>n+s.seconds,0)+" 秒"};
   const kg = entryVolumeKg(entry);
   const plate = entryPlateVolume(entry);
   const hasPlate = isPlateUnit(entry.unit) || (entry.sets || []).some(set => setDone(set) && isPlateUnit(set[DAY_SET_SOURCE]?.unit));
@@ -611,6 +619,7 @@ function lastEntryFor(exerciseId, name, part, date, unit) {
     if (!historyLogAllowed(log, date)) continue;
     for (const e of log.entries || []) {
       if (!(e.sets || []).some(setDone)) continue;
+      if (e.planItemId) continue;
       if (targetUnit && unitLabel(e.unit) !== unitLabel(targetUnit)) continue;
       if (matchesExercise(e, exerciseId, name, part)) return e;
     }
@@ -634,7 +643,7 @@ function equipmentOptions(entry) {
 function setRecordedEquipment(logId, entryId, equipmentId) {
   const log = findLog(logId);
   const entry = log && (log.entries || []).find(item => item.id === entryId);
-  if (!entry || (equipmentId !== null && !equipmentOptions(entry).some(item => item.id === equipmentId))) return false;
+  if (!entry || entry.planItemId || (equipmentId !== null && !equipmentOptions(entry).some(item => item.id === equipmentId))) return false;
   const previous = entry.equipmentId || null;
   entry.equipmentId = equipmentId;
   recalcPRs();                       // D1：改归属后 PR 按新的同机同单位口径重算
@@ -660,7 +669,7 @@ function equipmentHistory(entry, equipmentId) {
 
 function lastEquipmentEntry(entry, equipmentId, date) {
   const match = equipmentHistory(entry, equipmentId).find(item =>
-    unitLabel(item.entry.unit) === unitLabel(entry.unit) && historyLogAllowed(item.log, date));
+    (!item.entry.planItemId || (!item.entry.basis && !item.entry.variant && item.entry.mode === "load")) && unitLabel(item.entry.unit) === unitLabel(entry.unit) && historyLogAllowed(item.log, date));
   return match ? match.entry : null;
 }
 
@@ -785,6 +794,7 @@ function restoreSetToEntry(entry, si, set) {
 // ---------- 本次训练：激活 / 取消 / 排序（只动草稿，不动动作库） ----------
 // activeIds 记录「已激活」的动作，顺序就是双击激活的顺序，也是训练顺序
 function draftCompletedSets(draft) {
+  if (draft.plan) return draft.plan.items.flatMap(i=>i.sets).filter(planConfirmed).length;
   const active = activeIdSet(draft);
   return draft.entries.reduce((total, entry) =>
     total + ((!draft.activeIds || active[entry.id]) ? entry.sets.filter(setDone).length : 0), 0);
@@ -846,7 +856,7 @@ function entriesOfExercise(exerciseId, name) {
   return out;
 }
 function countEntriesOfExercise(exerciseId, name) {
-  return entriesOfExercise(exerciseId, name).length;
+  return entriesOfExercise(exerciseId, name).filter(e=>!e.planItemId).length;
 }
 function setExerciseUnit(exerciseId, unit, name) {
   if (UNITS.indexOf(unit) < 0) return 0;
@@ -859,7 +869,7 @@ function setExerciseUnit(exerciseId, unit, name) {
     let hit = false;
     (log.entries || []).forEach(en => {
       const same = matchesExercise(en, exerciseId, name);
-      if (same) { en.unit = unit; touched++; hit = true; }
+      if (same && !en.planItemId) { en.unit = unit; touched++; hit = true; }
     });
     if (hit) affectedLogs.push(log);
   });
@@ -1008,11 +1018,14 @@ function findLog(id) {
 
 function deleteLogs(matches) {
   const original = state.logs;
+  const oldPlans = state.plans;
   const remaining = original.filter(log => !matches(log));
   if (remaining.length === original.length) return 0;
+  state.plans = (oldPlans || []).filter(p => !p.formal || remaining.some(l => l.id === p.id));
   state.logs = JSON.parse(JSON.stringify(remaining));
   recalcPRs();
   if (!saveState()) {
+    state.plans = oldPlans;
     state.logs = original;
     return 0;
   }
@@ -1054,7 +1067,7 @@ function mergeDayEntries(dayLogs) {
       const done = (en.sets || []).filter(setDone);
       if (!done.length) return;
       const key = exerciseNameKey(en.name) || en.exerciseId || "";
-      const source = { equipmentId: en.equipmentId || null, unit: unitLabel(en.unit) };
+      const source = { equipmentId: en.equipmentId || null, unit: unitLabel(en.unit), basis:en.basis,variant:en.variant,mode:en.mode };
       if (!map.has(key)) {
         map.set(key, {
           id: key, exerciseId: en.exerciseId, name: en.name, part: en.part,
@@ -1073,10 +1086,10 @@ function mergeDayEntries(dayLogs) {
 function dayEntrySetGroups(entry) {
   const groups = [];
   entry.sets.forEach(set => {
-    const { equipmentId, unit } = set[DAY_SET_SOURCE];
+    const { equipmentId, unit, basis, variant, mode } = set[DAY_SET_SOURCE];
     let group = groups[groups.length - 1];
-    if (!group || group.equipmentId !== equipmentId || group.unit !== unit) {
-      group = { equipmentId, unit, sets: [] };
+    if (!group || group.equipmentId !== equipmentId || group.unit !== unit || group.basis!==basis || group.variant!==variant || group.mode!==mode) {
+      group = { equipmentId, unit, ...(mode?{basis,variant,mode}:{}), sets: [] };
       groups.push(group);
     }
     group.sets.push(set);
@@ -1129,21 +1142,22 @@ function exerciseVolumeGroups(exerciseId, name, limit = 8) {
       const done = (entry.sets || []).filter(setDone);
       if (!done.length) return;
       const volume = entryVolumeDisplay(entry);
-      const kind = !volume.value ? "reps" : (isPlateUnit(entry.unit) ? "plates" : "weight");
-      const equipmentId = kind === "plates" ? entry.equipmentId || null : null;
-      const key = JSON.stringify([kind, equipmentId]);
+      const kind = entry.mode==="time" ? "seconds" : !volume.value ? "reps" : (isPlateUnit(entry.unit) ? "plates" : "weight");
+      const equipmentId = kind === "plates" || entry.planItemId ? entry.equipmentId || null : null;
+      const key = JSON.stringify([kind, equipmentId,entry.basis||"",entry.variant||"",entry.planItemId?entry.unit:""]);
       if (!groups.has(key)) groups.set(key, { kind, equipmentId, best: null, series: [] });
       const group = groups.get(key);
-      const value = kind === "reps" ? done.reduce((sum, set) => sum + setTotalReps(set), 0) : volume.value;
+      const value = kind==="seconds" ? done.reduce((sum,s)=>sum+s.seconds,0) : kind === "reps" ? done.reduce((sum, set) => sum + setTotalReps(set), 0) : volume.value;
       const maxWeight = done.reduce((max, set) => Math.max(max, setWeight(set)), 0);
       const point = {
         value, volumeText: kind === "reps" ? value + " 次" : volume.text,
-        weightText: maxWeight > 0 ? fmtWeight(maxWeight) + unitLabel(entry.unit) : "自重",
+        weightText: kind==="seconds"?"计时":maxWeight > 0 ? fmtWeight(maxWeight) + unitLabel(entry.unit) : "自重",
         date: logDate(log)
       };
       if (group.series.length < limit) group.series.unshift(point);
       if (!group.best || (kind !== "reps" && value > group.best.value + 0.001)) {
         group.best = { ...point, entry, logId: log.id, setsText: done.map(set => {
+          if(set.seconds) return set.seconds+" 秒";
           const weight = setWeight(set);
           return (weight > 0 ? fmtWeight(weight) + unitLabel(entry.unit) + "×" : "") + setTotalReps(set);
         }).join(" / ") };
@@ -1163,16 +1177,16 @@ function exerciseMaxVolume(exerciseId, name) {
   const group = preferredExerciseVolumeGroup(exerciseId, exerciseVolumeGroups(exerciseId, name));
   if (!group) return null;
   const isBodyweight = group.kind === "reps";
-  return { ...group.best, isBodyweight, volumeKg: isBodyweight ? 0 : group.best.value,
+  return { ...group.best, isBodyweight, volumeKg: isBodyweight || group.kind==="seconds" ? 0 : group.best.value,
     volumeText: isBodyweight ? "自重" : group.best.volumeText,
-    volumeUnit: isBodyweight ? "自重" : (group.kind === "plates" ? "片次" : "kg") };
+    volumeUnit: group.kind==="seconds"?"秒":isBodyweight ? "自重" : (group.kind === "plates" ? "片次" : "kg") };
 }
 
 function exerciseVolumeSeries(exerciseId, name, limit) {
   const group = preferredExerciseVolumeGroup(exerciseId, exerciseVolumeGroups(exerciseId, name, limit || 8));
   if (!group) return [];
-  const volumeUnit = group.kind === "plates" ? "片次" : "kg";
-  return group.series.map(point => ({ ...point, volumeKg: point.value, volumeUnit }));
+  const volumeUnit = group.kind==="seconds"?"秒":group.kind === "plates" ? "片次" : "kg";
+  return group.series.map(point => ({ ...point, volumeKg: group.kind==="seconds"?0:point.value, volumeUnit }));
 }
 
 // ---------- 候选池排序：上一次练过的动作排前面（v4.6） ----------
@@ -1392,19 +1406,19 @@ function buildLogsText(logs) {
     const rows = mergeDayEntries(g.logs).flatMap(en => {
       const groups = dayEntrySetGroups(en);
       const hasEquipment = groups.some(group => group.equipmentId);
-      return groups.map(({ equipmentId, unit, sets }) => {
+      return groups.map(({ equipmentId, unit, sets, basis, variant }) => {
         const machine = machines.find(item => item.id === equipmentId);
         const source = hasEquipment ? "（" + (machine?.name || equipmentId || "未记录") + "）" : "";
         const weights = sets.map(set => setWeight(set));
         const uniform = weights.every(weight => weight === weights[0]);
-        const wTxt = uniform && weights[0] === 0 ? "自重" :
+        const wTxt = sets.every(s=>s.seconds)?"计时":uniform && weights[0] === 0 ? "自重" :
           (uniform ? fmtWeight(weights[0]) : weights.map(fmtWeight).join("/")) + " " + unit;
         const hasRir = sets.some(set => set.rir != null);
         return [
-          en.name + source,
+          en.name + source + [variant,basis].filter(Boolean).map(v=>" · "+v).join(""),
           String(sets.length),
           wTxt,
-          sets.map(set => setTotalReps(set)).join(" / "),
+          sets.map(set => set.seconds?set.seconds+"秒":setTotalReps(set)).join(" / "),
           hasRir ? sets.map(set => set.rir == null ? "-" : String(set.rir)).join(" / ") : ""
         ];
       });
@@ -1483,12 +1497,12 @@ function recalcPRs(target = state) {
     (log.entries || []).forEach(en => {
       // D1：PR 只比较同机 + 同单位。未标器械是单独的“空器械”类，kg/lbs 不互比。
       const identity = exerciseNameKey(en.name) || en.exerciseId || [en.part, en.name];
-      const key = JSON.stringify([identity, en.equipmentId || null, unitLabel(en.unit)]);
+      const key = JSON.stringify([identity, en.equipmentId || null, unitLabel(en.unit), en.basis || "", en.variant || "", en.mode || "load"]);
       const b = best.get(key);
       (en.sets || []).forEach(s => {
         s.pr = false;
         s.prWeight = false;
-        if (!setDone(s) || !b || b.maxKg <= 0) return;
+        if (!setDone(s) || (en.planItemId && !en.equipmentId) || !b || b.maxKg <= 0) return;
         const w = toKg(setWeight(s), en.unit);
         const reps = setTotalReps(s);
         const prWeight = w > b.maxKg + 0.001;
@@ -1498,7 +1512,7 @@ function recalcPRs(target = state) {
         if (s.pr) count++;
       });
       const done = (en.sets || []).filter(setDone);
-      if (!done.length) return;
+      if (!done.length || (en.planItemId && !en.equipmentId)) return;
       const maxima = sessionBest.get(key) || { maxKg: b?.maxKg || 0, bestSet: b?.bestSet || 0 };
       done.forEach(s => {
         const w = toKg(setWeight(s), en.unit);

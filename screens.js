@@ -303,7 +303,9 @@ function setsTableHTML(sets, unit, offset = 0) {
   // 自重动作（全部组重量为 0）不画一排 0，直接标「自重」
   const bodyweight = sets.every(s => setWeight(s) === 0);
   let wRow;
-  if (bodyweight) {
+  if (sets.every(s=>s.seconds)) {
+    wRow = "";
+  } else if (bodyweight) {
     wRow = '<tr><th>重量</th><td class="la-bw" colspan="' + sets.length + '">自重</td></tr>';
   } else {
     wRow = '<tr><th>重量<span class="la-u">' + u + '</span></th>';
@@ -311,8 +313,8 @@ function setsTableHTML(sets, unit, offset = 0) {
     wRow += '</tr>';
   }
 
-  let rRow = '<tr><th>次数</th>';
-  sets.forEach(s => { rRow += '<td>' + setTotalReps(s) + '</td>'; });
+  let rRow = '<tr><th>' + (sets.some(s=>s.seconds) ? '实做' : '次数') + '</th>';
+  sets.forEach(s => { rRow += '<td>' + (s.seconds ? Number(s.seconds)+'秒' : setTotalReps(s)) + '</td>'; });
   rRow += '</tr>';
 
   let rirRow = "";
@@ -582,6 +584,7 @@ function renderStartPicker(root, params = {}) {
       '<div style="width:38px"></div>' +
     '</div>' +
     '<div class="pick-scroll">' +
+      '<div class="plan-launch"><button id="openTemplates">训练模板 <span>选择或导入 ›</span></button><button id="planArchive">执行回顾 ›</button></div>' +
       '<div class="pick-block">' +
         '<div class="pick-label">日期</div>' +
         '<div class="date-row">' +
@@ -602,6 +605,8 @@ function renderStartPicker(root, params = {}) {
       (params.restart ? '替换草稿并开始' : '生成训练清单') + '</button></div>' +
     tabBarHTML(params.restart ? "" : "training");
 
+  scr.querySelector("#openTemplates").onclick = () => navigate("templates");
+  scr.querySelector("#planArchive").onclick = () => navigate("planHistory");
   // 默认选中用户常用的自定义组合
   let sel = {};
   CUSTOM_DEFAULT_PARTS.forEach(p => { sel[p] = true; });
@@ -683,10 +688,10 @@ function renderStartPicker(root, params = {}) {
     const previousDone = previousDraft
       ? (previousDraft.entries || []).reduce((n, en) => n + (en.sets || []).filter(setDone).length, 0)
       : 0;
-    if (previousDraft && previousDone > 0) {
+    if (previousDraft && (previousDraft.plan || previousDone > 0)) {
       openConfirmSheet({
         title: "替换当前草稿？",
-        desc: "当前草稿已有 " + previousDone + " 组已确认，重新开始会丢弃它们。",
+        desc: "当前草稿已有 " + draftCompletedSets(previousDraft) + " 组已确认，重新开始会丢弃它们。",
         okText: "替换并开始",
         danger: true,
         onOk: begin
@@ -1599,8 +1604,8 @@ function daySessionsHTML(day) {
                 localMasks.map(mask => '<span class="atlas-tint" style="--atlas-mask:url(\'' + mask + '\')" aria-hidden="true"></span>' +
                   '<span class="atlas-tint atlas-tint-soft" style="--atlas-mask:url(\'' + mask + '\')" aria-hidden="true"></span>').join("") + '</div>'
               : '<span class="fig-empty" aria-hidden="true"></span>') + '</figure>' +
-            '<div class="day-equipment-fig">' + equipmentPickHTML(entry, 'data-log="' +
-              esc(log.id) + '" data-entry="' + esc(entry.id) + '"', 'record-equipment day-equipment-pick') + '</div>' +
+            '<div class="day-equipment-fig">' + (entry.planItemId ? esc([entry.equipmentId,entry.variant,entry.basis].filter(Boolean).join(" · ") || "未标设备") : equipmentPickHTML(entry, 'data-log="' +
+              esc(log.id) + '" data-entry="' + esc(entry.id) + '"', 'record-equipment day-equipment-pick')) + '</div>' +
           '</div>' +
           setsTableHTML(done, entry.unit) +
         '</article>';
@@ -1663,6 +1668,11 @@ function renderDay(root, params) {
         ? '<div class="log-card glass day-view day-view-v52">' + daySessionsHTML(day) + '<div class="lc-foot">' + dayFootText(day) + '</div></div>'
         : '<div class="empty-hint">这一天没有训练记录</div>') +
     '</div>';
+  if (state.plans?.some(p => p.date === date)) {
+    const link = el('<button class="mini-btn">查看原计划与执行反馈 ›</button>');
+    link.onclick = () => navigate('planHistory',{date});
+    scr.querySelector('.card-list').prepend(link);
+  }
   scr.querySelector("#dayBack").addEventListener("click", () => { haptic("tap"); back(); });
   scr.querySelectorAll(".day-exercise").forEach(button =>
     button.addEventListener("click", () => navigate("exDetail", { id: button.dataset.id })));
@@ -2347,8 +2357,8 @@ function dayEntryHistoryHTML(entry, numbers) {
   const groups = dayEntrySetGroups(entry);
   const hasEquipment = groups.some(group => group.equipmentId);
   let offset = 0;
-  return groups.map(({ equipmentId, unit, sets }) => {
-    const source = hasEquipment ? equipmentHistoryArtHTML(equipmentId, numbers.get(equipmentId)) : "";
+  return groups.map(({ equipmentId, unit, sets, mode, basis, variant }) => {
+    const source = mode ? esc([equipmentId||"设备未知",variant,basis].filter(Boolean).join(" · ")) : hasEquipment ? equipmentHistoryArtHTML(equipmentId, numbers.get(equipmentId)) : "";
     const table = setsTableHTML(sets, unit, offset);
     offset += sets.length;
     return '<div class="hist-source" data-equipment-id="' + esc(equipmentId || "") + '">' + source + table + '</div>';
@@ -2369,16 +2379,16 @@ function exerciseVolumeHistoryHTML(groups, numbers) {
   }
   return groups.map(({ kind, equipmentId, best, series }) => {
     const bodyweight = kind === "reps";
-    const source = kind === "plates" ? equipmentHistoryArtHTML(equipmentId, numbers.get(equipmentId)) : "";
+    const source = best.entry.planItemId ? esc([equipmentId||"设备未知",best.entry.variant,best.entry.basis,best.entry.unit].filter(Boolean).join(" · ")) : kind === "plates" ? equipmentHistoryArtHTML(equipmentId, numbers.get(equipmentId)) : "";
     return '<div class="hist-volume-group" data-volume-kind="' + kind + '" data-equipment-id="' + esc(equipmentId || "") + '">' +
       '<div class="set-card glass">' +
-        '<div class="sd-row"><span class="sd-label">' + (bodyweight ? "最近一次（自重）" : "历史最大容量") + '</span>' +
+        '<div class="sd-row"><span class="sd-label">' + (kind==="seconds"?"最长用时":bodyweight ? "最近一次（自重）" : "历史最大容量") + '</span>' +
           '<span class="sd-value">' + (bodyweight ? "自重" : best.volumeText) + '</span></div>' +
         '<div class="sd-note">' + fmtDateShort(best.date) + '</div>' +
         '<div class="sd-sets">' + esc(best.setsText) + '</div>' +
       '</div>' +
       '<div class="chart-card glass">' +
-        '<div class="sd-row"><div class="chart-title">' + (bodyweight ? "次数趋势" : (kind === "plates" ? "片次趋势" : "容量趋势")) +
+        '<div class="sd-row"><div class="chart-title">' + (kind==="seconds"?"用时趋势":bodyweight ? "次数趋势" : (kind === "plates" ? "片次趋势" : "容量趋势")) +
           '<span class="chart-sub">最近 ' + series.length + ' 次（右侧为最近）</span></div>' + source + '</div>' +
         volumeChartSVG(series) +
       '</div>' +

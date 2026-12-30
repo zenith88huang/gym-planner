@@ -29,7 +29,7 @@ function buildRecordShareModel(logs) {
         if (weight === 0 && !isPlateUnit(unit)) group.bodyweightReps += reps;
         if (isPlateUnit(unit)) group.plateReps += setVolumeRaw(entry, set);
         else group.kg += setVolumeKg(entry, set);
-        return { number: ++groupNo, weight, reps, rir: Number.isFinite(rir) ? rir : null };
+        return { number: ++groupNo, weight, reps, ...(set.seconds?{seconds:set.seconds}:{}), rir: Number.isFinite(rir) ? rir : null };
       });
       if (!Number.isFinite(group.kg) || !Number.isFinite(group.plateReps)) throw new Error("容量数值无效");
       model.setCount += group.rows.length;
@@ -131,7 +131,7 @@ function recordShareLayout(ctx, model, theme, limit = RECORD_SHARE_LIMIT) {
     add(25, y => {
       ctx.fillStyle = theme.panel;
       ctx.fillRect(left, y, right - left, 25);
-      ["组", "重量", "次数", "RIR"].forEach((name, index) => {
+      ["组", "重量", "实做", "RIR"].forEach((name, index) => {
         recordShareText(ctx, name, columns[index], y + 12.5, { ...detail, align: index >= 2 ? "right" : "left" });
       });
     });
@@ -173,11 +173,11 @@ function recordShareLayout(ctx, model, theme, limit = RECORD_SHARE_LIMIT) {
           tableHeader();
         }
         add(29, y => {
-          const weight = row.weight === 0 && !isPlateUnit(group.unit)
+          const weight = row.seconds?"计时":row.weight === 0 && !isPlateUnit(group.unit)
             ? "自重" : fmtWeight(row.weight) + " " + group.unit;
           recordShareText(ctx, String(row.number).padStart(2, "0"), columns[0], y + 14, { ...detail, width: 42 });
           recordShareText(ctx, weight, columns[1], y + 14, { ...number, width: 115 });
-          recordShareText(ctx, fmtWeight(row.reps), columns[2], y + 14, { ...number, align: "right", width: 63 });
+          recordShareText(ctx, row.seconds?row.seconds+"秒":fmtWeight(row.reps), columns[2], y + 14, { ...number, align: "right", width: 63 });
           recordShareText(ctx, row.rir === null ? "—" : fmtWeight(row.rir), columns[3], y + 14, {
             ...number, color: row.rir === null ? theme.note : theme.ink, align: "right", width: 90
           });

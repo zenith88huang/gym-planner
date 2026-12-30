@@ -210,9 +210,11 @@ function renderSettings(root) {
       '<section class="atlas-settings-card"><h2>电脑同步</h2>' +
       '<label class="atlas-settings-row atlas-update-toggle"><span>自动生成训练快照</span><input id="settingsTrainingSync" type="checkbox"></label>' +
       '<p>保存、修改或删除后更新训练快照。最多保留七份索引，共用照片。删除或撤权时会清理相关旧索引。</p>' +
-      '<p>配对 Syncthing 后同步 Download/AtlasTraining。快照不能用于恢复存档。</p>' +
+      '<p>配对 Syncthing 后同步 Download/AtlasTraining。快照不能用于恢复存档。本地训练备份含方案和反馈，电脑同步需另行开启。</p>' +
       '<p id="settingsTrainingSyncStatus" role="status"></p>' +
       '<button type="button" class="atlas-settings-row" id="settingsTrainingSyncNow">立即生成快照 <span aria-hidden="true">›</span></button>' +
+      '<label class="atlas-settings-row atlas-update-toggle"><span>同步训练方案与执行反馈</span><input type="checkbox" data-health-sync="plans"></label>' +
+      '<p>默认关闭。开启后，配对电脑可查看已保存场次的计划、执行差异和反馈。</p>' +
       '<details><summary>日常记录同步</summary>' +
       '<p>各项默认关闭。开启后配对电脑可读取。关闭后在下次同步撤回访问。请在 Syncthing 两端关闭此文件夹的版本控制。</p>' +
       [["weight","晨重"],["measure","围度"],["meal","饮食说明"],["mealPhotos","饮食照片"],["progressPhotos","体型照片"]]

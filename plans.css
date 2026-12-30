@@ -1,0 +1,38 @@
+.plan-launch,.pn-row,.pn-fields,.pn-history {display:flex;align-items:center;gap:8px}
+.plan-launch {border-bottom:1px solid var(--glass-border);margin:0 0 16px;padding:0 0 12px}
+.plan-launch button,.pn button:not(.icon-btn) {font:inherit;font-size:14px;color:var(--accent);min-height:44px;padding:8px 10px;background:transparent;border:0;border-radius:10px;overflow-wrap:anywhere}
+.plan-launch button:first-child {flex:1;text-align:left;background:var(--accent-soft);font-weight:600}
+.plan-launch span {font-weight:400;float:right}
+.pn .topbar .title {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pn .card-list {display:block;padding:4px 20px calc(42px + env(safe-area-inset-bottom));overflow-wrap:anywhere;font-size:15px;line-height:1.55;font-variant-numeric:tabular-nums}
+.pn h2 {margin:4px 0;font-size:25px;line-height:1.3}
+.pn h3 {margin:10px 0;font-size:17px}
+.pn p,.pn small,.pn label {color:var(--text-dim);font-size:13px;line-height:1.55;margin:6px 0}
+.pn details,.pn section {border-bottom:1px solid var(--glass-border);padding:5px 0}
+.pn summary {padding:11px 0;cursor:pointer;font-size:14px;min-height:44px}
+.pn summary::marker {color:var(--accent)}
+.pn .pn-all summary,.pn .pn-kicker {color:var(--accent);font-size:13px;letter-spacing:.03em}
+.pn .pn-kicker {margin-top:18px}
+.pn .pn-index button {display:block;width:100%;text-align:left;color:var(--text)}
+.pn .pn-index .active,.pn button:active {background:var(--accent-soft)}
+.pn .pn-target {margin:16px 0 10px;padding-left:14px;border-left:2px solid var(--accent)}
+.pn .pn-target strong {display:block;font-size:18px;font-weight:550;margin:2px 0}
+.pn .pn-history {flex-wrap:wrap;justify-content:space-between;color:var(--text-dim);font-size:13px;gap:2px;border-bottom:1px solid var(--glass-border)}
+.pn .pn-history button {padding:6px}
+.pn label {display:block;flex:1;min-width:0}
+.pn input,.pn select {display:block;background:var(--glass);border:1px solid var(--glass-border);color:var(--text);font:inherit;font-size:16px;font-weight:500;border-radius:10px;width:100%;min-width:0;min-height:46px;padding:8px;margin-top:4px}
+.pn input[type=number] {font-size:21px;text-align:center}
+.pn select option {background:var(--bg-2)}
+.pn .pn-fields {margin:6px 0}
+.pn button.primary {display:block;background:var(--accent);color:var(--bg);font-weight:650;font-size:16px;padding:12px;flex:1;min-height:48px;width:100%}
+.pn .pn-row {margin:4px 0;justify-content:space-between;flex-wrap:wrap}
+.pn .pn-danger,.pn .pn-alert {color:var(--danger)}
+@media(max-width:360px){.pn .card-list {padding-inline:13px}.pn-row{gap:1px}.plan-launch button,.pn button:not(.icon-btn){padding-inline:6px}}
+.pn .pn-slots {display:flex;gap:6px;overflow:auto;margin-bottom:6px}
+.pn .pn-slots button {flex:none;min-width:44px;color:var(--text-dim)}
+.pn .pn-slots .active {background:var(--accent-soft);color:var(--accent)}
+.pn .pn-target strong {text-wrap:balance}
+.pn button.pn-danger {color:var(--danger)}
+.pn .pn-target,.pn .pn-fields {animation:pn-in .16s ease-out}
+@keyframes pn-in {from{opacity:.65;transform:translateY(3px)}}
+@media(prefers-reduced-motion:reduce){.pn .pn-target,.pn .pn-fields{animation:none}}

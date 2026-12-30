@@ -13,6 +13,7 @@ const maxBytes = 16 * 1024 * 1024;
 const mediaLimit = 32 * 1024 * 1024;
 const pixelLimit = 64000000;
 const grantsKeys = ['weight', 'measure', 'meal', 'mealPhotos', 'progressPhotos'];
+const planKey = 'plans';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const canonicalName = stamp => '健身计划自动备份_' + stamp + '.json';
 const settleMs = 2000;
@@ -99,9 +100,9 @@ function project(data) {
     logs: data.logs.map(log => ({
       ...fields(log, ['date', 'startAt', 'openedAt', 'durationMin', 'durationCapped']),
       entries: log.entries.map(entry => ({
-        ...fields(entry, ['name', 'part', 'unit', 'equipmentId', 'exerciseId', 'id']),
+        ...fields(entry, ['name', 'part', 'unit', 'equipmentId', 'exerciseId', 'id', 'basis', 'variant', 'mode']),
         sets: entry.sets.map(set => ({
-          ...fields(set, ['weight', 'reps', 'done', 'skipped', 'rir', 'afterRestReps']),
+          ...fields(set, ['weight', 'reps', 'done', 'skipped', 'rir', 'afterRestReps', 'afterRestIncluded', 'seconds']),
           ...(set.actual?.afterRestReps == null ? {} : { actual: { afterRestReps: set.actual.afterRestReps } })
         }))
       }))
@@ -110,11 +111,53 @@ function project(data) {
   };
 }
 
+function validatePlans(index) {
+  if (!Array.isArray(index.plans) || !Array.isArray(index.logs)) throw issue('invalid_backup');
+  const logs = new Map();
+  for (const log of index.logs) {
+    if (!object(log)) throw issue('invalid_backup');
+    if (log.id == null) continue;
+    if (!planId(log.id) || logs.has(log.id)) throw issue('invalid_backup');
+    logs.set(log.id, log.date);
+  }
+  const ids = new Set();
+  for (const plan of index.plans) {
+    if (!object(plan) || !planId(plan.id) || ids.has(plan.id) || typeof plan.formal !== 'boolean' ||
+        (plan.formal ? logs.get(plan.id) !== plan.date : logs.has(plan.id)) ||
+        !object(plan.template) || plan.template.format !== 'form-atlas-template/1' ||
+        !planId(plan.template.id) || !Number.isSafeInteger(plan.template.version) || plan.template.version < 1 ||
+        typeof plan.template.name !== 'string' || !plan.template.name.trim() || plan.template.name.length > 512 ||
+        !Array.isArray(plan.template.blocks) || !Array.isArray(plan.items)) throw issue('invalid_backup');
+    Atlas.day(plan.date);
+    ids.add(plan.id);
+    const blocks = new Set(), original = new Set(), actual = new Set();
+    for (const block of plan.template.blocks) {
+      if (!object(block) || !planId(block.id) || blocks.has(block.id) || !Array.isArray(block.items))
+        throw issue('invalid_backup');
+      blocks.add(block.id);
+      for (const item of block.items) {
+        if (!object(item) || !planId(item.id) || original.has(item.id) ||
+            (item.sets != null && !Array.isArray(item.sets))) throw issue('invalid_backup');
+        original.add(item.id);
+      }
+    }
+    for (const item of plan.items) {
+      if (!object(item) || !planId(item.id) || actual.has(item.id) || !Array.isArray(item.sets) ||
+          !item.sets.every(set => object(set) && planId(set.id))) throw issue('invalid_backup');
+      actual.add(item.id);
+    }
+  }
+}
+
+function planId(id) {
+  return typeof id === 'string' && id.length <= 96 && !!id.trim() && !/[\u0000-\u001f\u007f]/u.test(id);
+}
+
 function readTrainingIndex(bytes) {
   const index = decode(bytes);
   if (!object(index)) throw issue('invalid_backup');
   const v2 = index.format === 'form-atlas-training/2';
-  const keys = v2 ? ['format', 'logs', 'ui', 'health', 'grants', 'publication'] : ['format', 'logs', 'ui', 'health'];
+  const keys = v2 ? ['format', 'logs', 'ui', 'health', 'grants', 'publication', planKey] : ['format', 'logs', 'ui', 'health'];
   if ((!v2 && index.format !== 'form-atlas-training/1') ||
       Object.keys(index).some(key => !keys.includes(key))) throw issue('invalid_backup');
   const health = Object.hasOwn(index, 'health') ? normalizeHealth(index.health, true) : undefined;
@@ -127,10 +170,13 @@ function readTrainingIndex(bytes) {
     throw issue('invalid_backup');
   }
   const grants = index.grants;
-  if (!object(grants) || Object.keys(grants).length !== grantsKeys.length ||
+  if (!object(grants) || Object.keys(grants).some(key => key !== planKey && !grantsKeys.includes(key)) ||
       grantsKeys.some(key => !Object.hasOwn(grants, key) || typeof grants[key] !== 'boolean')) {
     throw issue('invalid_backup');
   }
+  if ((Object.hasOwn(grants, planKey) && typeof grants[planKey] !== 'boolean') ||
+      (grants[planKey] === true) !== Object.hasOwn(index, planKey)) throw issue('invalid_backup');
+  if (grants[planKey] === true) validatePlans(index);
   const media = new Map();
   for (const row of health || []) {
     const allowed = row.kind === 'meal' ? grants.meal || grants.mealPhotos :
@@ -226,6 +272,7 @@ function validatedCandidate(file, stableAt, training) {
     if (training) {
       const { index, health, media: refs } = readTrainingIndex(bytes);
       data = {version:4, exercises:[], logs:index.logs, ui:index.ui, health};
+      if (index.grants?.[planKey] === true) data.plans = index.plans;
       if (refs) {
         data.grants = index.grants;
         media = refs;
@@ -235,6 +282,7 @@ function validatedCandidate(file, stableAt, training) {
     }
     Atlas.parse(data);
     projected = project(data);
+    if (training && data.plans !== undefined) projected.plansAuthorized = true;
     if (training && data.health !== undefined) {
       projected.health = data.health.map(({photos, ...row}) => ({...row, photoCount: photos?.length || 0}));
     }
@@ -250,14 +298,39 @@ function validatedCandidate(file, stableAt, training) {
   };
 }
 
-function readAuthorizedHealth(inbox, meta, out) {
+function checkAuthorizedSource(inbox, meta, out) {
   if (out && observedWatermark(out) > meta.sourceStamp) throw issue('source_changed');
   const before = newestBackup(inbox, Date.now());
   if (before.stamp !== meta.sourceStamp || before.matches.length !== 1 ||
       !before.matches[0].canonical || !meta.snapshotSha256) throw issue('source_changed');
+}
+
+function readAuthorizedIndex(inbox, meta, out) {
+  checkAuthorizedSource(inbox, meta, out);
   const bytes = readRegular(path.join(inbox, canonicalName(meta.sourceStamp)), maxBytes);
   if (digest(bytes) !== meta.snapshotSha256) throw issue('source_changed');
-  return readTrainingIndex(bytes).health || [];
+  const decoded = readTrainingIndex(bytes);
+  checkAuthorizedSource(inbox, meta, out);
+  return decoded;
+}
+
+function readAuthorizedHealth(inbox, meta, out) {
+  return readAuthorizedIndex(inbox, meta, out).health || [];
+}
+
+function readAuthorizedPlans(inbox, meta, out) {
+  const {index} = readAuthorizedIndex(inbox, meta, out);
+  if (index.grants?.[planKey] !== true) throw issue('source_changed');
+  const sessions = new Map();
+  const count = new Map();
+  const dated = index.logs.map(log => ({...log, date: log.date || Atlas.localDay(log.startAt)}));
+  for (const log of dated.sort((a,b) => a.date.localeCompare(b.date) ||
+      (a.openedAt || a.startAt || 0)-(b.openedAt || b.startAt || 0))) {
+    const ordinal = (count.get(log.date) || 0) + 1;
+    count.set(log.date, ordinal);
+    if (log.id) sessions.set(log.id, ordinal);
+  }
+  return {plans:index.plans, sessions};
 }
 
 function atomicJson(directory, name, data, limit) {
@@ -298,7 +371,7 @@ function readCurrent(directory) {
   }
   const data = decode(bytes);
   Atlas.parse(data);
-  return {...watermark(data._atlasReceiver), hasHealth:Object.hasOwn(data,'health')};
+  return {...watermark(data._atlasReceiver), hasHealth:Object.hasOwn(data,'health'), hasPlans:data.plansAuthorized === true};
 }
 
 function previousStatus(out) {
@@ -417,9 +490,10 @@ function scan(inbox, out, now = Date.now(), training = false, receipts) {
     if (candidate.future) throw issue('future_stamp');
     const highStamp = training ? markObserved(out, candidate.stamp, last?.sourceStamp) : last?.sourceStamp;
     if (!candidate.stamp || (highStamp && candidate.stamp < highStamp)) {
-      if (training && current?.hasHealth) {
+      if (training && (current?.hasHealth || current?.hasPlans)) {
         const data = decode(readRegular(path.join(out,'current.json'),maxBytes));
         delete data.health;
+        delete data.plansAuthorized;
         data._atlasReceiver.healthRevoked = true;
         atomicJson(out,'current.json',data,maxBytes);
       }
@@ -620,4 +694,4 @@ function run() {
 }
 
 if (require.main === module) run();
-module.exports = { scan, readMedia, readAuthorizedHealth, readRegular };
+module.exports = { scan, readMedia, readAuthorizedHealth, readAuthorizedPlans, readRegular };

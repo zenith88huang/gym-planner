@@ -1,0 +1,48 @@
+{
+  "format": "form-atlas-template/1",
+  "id": "synthetic-session-01",
+  "version": 2,
+  "name": "合成样例 · 台架训练",
+  "purpose": "演示热身、正式与体态项目的交错执行。",
+  "cue": "先看本组的计量口径。",
+  "blocks": [
+    {
+      "id": "prep",
+      "name": "准备",
+      "budgetSec": 420,
+      "items": [
+        {
+          "id": "prep-reps", "name": "合成单侧伸展", "role": "warmup", "mode": "body",
+          "scope": "每侧、每轮", "sets": [{ "reps": [6, 8], "rest": [20, 30] }]
+        },
+        {
+          "id": "prep-hold", "name": "合成停留", "role": "posture", "mode": "time",
+          "scope": "单次停留、每侧", "sets": [{ "seconds": [15, 20] }]
+        }
+      ]
+    },
+    {
+      "id": "main", "name": "主项",
+      "items": [
+        {
+          "id": "main-warm", "name": "合成台架推举", "exerciseId": "synthetic-press", "part": "肩",
+          "role": "warmup", "mode": "load", "equipment": "甲台架", "unit": "kg", "basis": "单侧",
+          "sets": [{ "weight": 4, "reps": 8 }, { "weight": 6, "reps": 4 }]
+        },
+        {
+          "id": "main-work", "name": "合成台架推举", "exerciseId": "synthetic-press", "part": "肩",
+          "role": "work", "mode": "load", "equipment": "甲台架", "unit": "kg", "basis": "单侧",
+          "cue": "观察左右稳定性。", "tips": "使用合成图示中的握法。", "exit": "台架不可用时选择备选。",
+          "sets": [{ "weight": [8, 10], "reps": [8, 10], "rest": 75, "rir": 2 }, { "reps": [6, 8], "rir": [0, 2] }, {}]
+        },
+        {
+          "id": "alt-work", "name": "合成滑轨推举", "role": "work", "mode": "load",
+          "alternativeTo": "main-work", "condition": "甲台架被占并决定换用滑轨时",
+          "equipment": "乙滑轨", "basis": "配重栈读数", "unit": "片", "sets": []
+        },
+        { "id": "opt-mobility", "name": "合成带阻活动", "role": "posture", "mode": "body", "optional": true, "equipment": "演示弹力带" },
+        { "id": "disabled-item", "name": "尚未采纳的合成动作", "enabled": false, "role": "work", "mode": "body" }
+      ]
+    }
+  ]
+}

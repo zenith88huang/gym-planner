@@ -183,7 +183,7 @@ function reviewWeekStats(value) {
     const date = logDate(log);
     if (date < start || date > end) continue;
     for (const entry of log.entries || []) {
-      const sets = (entry.sets || []).filter(set => setDone(set) && !set.skipped && setTotalReps(set) > 0).length;
+      const sets = (entry.sets || []).filter(set => setDone(set) && !set.skipped && (setTotalReps(set) > 0 || set.seconds > 0)).length;
       if (!sets) continue;
       const mapping = reviewExerciseMapping(entry);
       // 只统计叶级本身；父级不再把子项再累加一次（避免 肩中束 11 + 三角肌 11 / 腹直肌 6 + 腹部 6）。

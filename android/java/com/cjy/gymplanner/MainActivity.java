@@ -346,6 +346,15 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void pickTemplate() {
+            runOnUiThread(() -> {
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try { startActivityForResult(pick, REQUEST_TEMPLATE); }
+                catch (RuntimeException e) { showBackupMessage("无法打开文件选择器"); }
+            });
+        }
+
+        @JavascriptInterface
         public void pickBackup() {
             runOnUiThread(new Runnable() {
                 public void run() {
@@ -567,6 +576,27 @@ public class MainActivity extends Activity {
         });
     }
 
+    private static final int REQUEST_TEMPLATE = 5150;
+    private void readTemplate(Uri uri) {
+        BACKUP_IO.execute(() -> {
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    if (out.size() + n > 262144) throw new IOException();
+                    out.write(buffer, 0, n);
+                }
+                String text = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                    .decode(java.nio.ByteBuffer.wrap(out.toByteArray())).toString();
+                String js = "window.__importTemplateJson(" + JSONObject.quote(text) + ")";
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) webView.evaluateJavascript(js, null);
+                });
+            } catch (IOException | RuntimeException e) { showBackupMessage("无法读取模板，请选择 256 KB 以内的 UTF-8 JSON"); }
+        });
+    }
+
     private void readBackup(Uri uri) {
         BACKUP_IO.execute(() -> {
             try (InputStream stream = getContentResolver().openInputStream(uri)) {
@@ -782,6 +812,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQUEST_TEMPLATE) {
+            if (res == RESULT_OK && data != null && data.getData() != null) readTemplate(data.getData());
+            return;
+        }
         if (req == RecordShareExport.REQUEST_SAVE) {
             recordShare.saveResult(res, data);
             return;

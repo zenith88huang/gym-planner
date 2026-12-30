@@ -5,13 +5,15 @@
 const appRoot = document.getElementById("app");
 
 const RENDERERS = {
+  templates: renderTemplates,
+  planHistory: renderPlanHistory,
   main:        (root, params) => renderMain(root),
   add:         (root, params) => renderAdd(root),
   exDetail:    (root, params) => renderExDetail(root, params),
   records:     (root, params) => renderRecords(root),
   health:      (root, params) => renderHealth(root, params),
   startPicker: (root, params) => renderStartPicker(root, params),
-  session:     (root, params) => renderSession(root, params),
+  session:     (root, params) => state.draft?.plan ? renderPlanSession(root) : renderSession(root, params),
   summary:     (root, params) => renderSummary(root, params),
   day:         (root, params) => renderDay(root, params),
   review:      (root, params) => renderReview(root, params),
@@ -87,6 +89,8 @@ window.__androidBack = function () {
   if (confirm) { confirm.click(); return true; }
   const update = document.querySelector('.update-sheet[data-update-open="true"] #upLater');
   if (update) { update.click(); return true; }
+  if (window.__templateBack?.()) return true;
+  if (currentScreen()?.__planBack?.()) return true;
   const stack = appRoot.__stack || [];
   if (stack.length > 1) { back(); return true; }
   return false;
@@ -109,7 +113,7 @@ window.__importBackupJson = function (text) {
   openConfirmSheet({
     title: "恢复这份备份？",
     desc: "将用备份中的 " + imported.logs.length + " 场训练和 " + imported.exercises.length +
-      " 个动作替换当前数据与草稿。" + (imported.draft ? " 备份内有一份草稿。" : " 备份内没有草稿。") + healthInfo,
+      " 个动作替换当前数据与草稿。模板版本 " + imported.templates.length + " 份，执行记录 " + imported.plans.length + " 条。" + (imported.draft ? " 备份内有一份草稿。" : " 备份内没有草稿。") + healthInfo,
     okText: "恢复备份",
     onOk: () => {
       if (!applyImportedJSON(text)) {

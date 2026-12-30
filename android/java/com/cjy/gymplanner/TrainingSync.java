@@ -46,6 +46,7 @@ final class TrainingSync {
     private static final int KEEP = 7;
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     private static final List<String> HEALTH_FLAGS = Arrays.asList("weight", "measure", "meal", "mealPhotos", "progressPhotos");
+    private static final String PLANS_FLAG = "plans";
     private static TrainingSync instance;
 
     static synchronized TrainingSync get(Context context) {
@@ -109,12 +110,13 @@ final class TrainingSync {
         JSONObject flags = new JSONObject();
         try {
             for (String kind : HEALTH_FLAGS) flags.put(kind, supported() && flagFile(kind).isFile());
+            flags.put(PLANS_FLAG, supported() && flagFile(PLANS_FLAG).isFile());
         } catch (JSONException ignored) { }
         return flags;
     }
 
     synchronized boolean setHealthFlag(String kind, boolean enable) {
-        if (!supported() || kind == null || !HEALTH_FLAGS.contains(kind)) return false;
+        if (!supported() || !(HEALTH_FLAGS.contains(kind) || PLANS_FLAG.equals(kind))) return false;
         File flag = flagFile(kind);
         if (flag.isFile() == enable) return true;
         try {
@@ -349,6 +351,11 @@ final class TrainingSync {
         if (!"form-atlas-training/2".equals(root.getString("format"))) return false;
         JSONObject grants = root.getJSONObject("grants");
         for (String key : HEALTH_FLAGS) if (grants.getBoolean(key) != flags.optBoolean(key)) return false;
+        Object planGrant = grants.opt(PLANS_FLAG);
+        boolean sharePlans = Boolean.TRUE.equals(planGrant);
+        if ((planGrant != null && !(planGrant instanceof Boolean)) ||
+                sharePlans != flags.optBoolean(PLANS_FLAG) || sharePlans != root.has(PLANS_FLAG) ||
+                (sharePlans && root.optJSONArray(PLANS_FLAG) == null)) return false;
         if (!root.has("health")) return true;
         JSONArray records = root.getJSONArray("health");
         for (int i = 0; i < records.length(); i++) {
@@ -387,6 +394,11 @@ final class TrainingSync {
                 String key = "training/" + digest(log.toString().getBytes(StandardCharsets.UTF_8));
                 int occurrence = 0;
                 while (!records.add(key + "/" + occurrence)) occurrence++;
+            }
+            JSONArray plans = root.optJSONArray(PLANS_FLAG);
+            if (plans != null) for (int i=0; i<plans.length(); i++) {
+                JSONObject plan = plans.getJSONObject(i);
+                records.add("plan/" + digest(plan.toString().getBytes(StandardCharsets.UTF_8)));
             }
             if (!root.has("health")) return;
             JSONArray recordsJson = root.getJSONArray("health");

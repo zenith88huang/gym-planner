@@ -20,6 +20,10 @@ const Atlas = (() => {
     check(typeof s==='string' && s.trim() && s.length<=512 && !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(s))
     return s.trim()
   }
+  function plannedLabel(s) {
+    check(typeof s==='string' && s.trim() && s.length<=512 && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(s))
+    return s.trim()
+  }
   function part(e){
     if(e.part==='臂'||e.part==='手臂') return /臂屈伸|下压|碎颅|窄距|过顶|后踢/.test(e.name)?'肱三':'肱二'
     return e.part==='核心'?'腹':e.part
@@ -54,10 +58,13 @@ const Atlas = (() => {
     let kg=0, bodyweightReps=0
     const plateReps=new Map()
     for(const r of rows){
+      if(r.mode==='time'||(!r.reps&&r.seconds!=null))continue
       const raw=r.weight*r.reps
       if(r.unit==='片'){
-        const k=JSON.stringify([r.exercise,r.equipment])
-        if(!plateReps.has(k))plateReps.set(k,{exercise:r.exercise,equipment:r.equipment,plateReps:0})
+        const k=JSON.stringify([r.exercise,r.equipment,r.basis,r.variant,r.mode])
+        if(!plateReps.has(k))plateReps.set(k,{exercise:r.exercise,equipment:r.equipment,
+          ...(r.basis==null?{}:{basis:r.basis}),...(r.variant==null?{}:{variant:r.variant}),
+          ...(r.mode==null?{}:{mode:r.mode}),plateReps:0})
         plateReps.get(k).plateReps+=raw
       }else if(!r.weight)bodyweightReps+=r.reps
       else kg+=raw*(r.unit==='lbs'?0.45359237:1)
@@ -88,8 +95,10 @@ const Atlas = (() => {
       sessionCounts.set(date,session)
       for(const e of entries) {
         check(object(e)&&Array.isArray(e.sets))
-        const exercise=label(e.name),unit=e.unit??'kg',id=e.equipmentId||null
+        const exercise=(e.mode ? plannedLabel : label)(e.name),unit=e.unit??'kg',id=e.equipmentId||null
         check(units.includes(unit)&&(!id||typeof id==='string'))
+        const measure=Object.fromEntries(['basis','variant','mode'].filter(k=>e[k]!=null&&e[k]!=='')
+          .map(k=>[k,plannedLabel(e[k])]))
         if(id&&!own(T.equipment,id)&&!aliases.has(id))aliases.set(id,'器械 '+(aliases.size+1))
         const equipment=id?(own(T.equipment,id)?.name||aliases.get(id)):'未标注'
         const muscle=mapping(e)
@@ -100,14 +109,16 @@ const Atlas = (() => {
           if(s.done!==true)continue
           const afterRestReps=Number(s.afterRestReps||s.actual?.afterRestReps||0)
           check(Number.isInteger(afterRestReps)&&afterRestReps>=0&&afterRestReps<=1e5)
-          const reps=s.reps+afterRestReps
+          const reps=s.reps+(s.afterRestIncluded===true?0:afterRestReps)
+          const seconds=s.seconds==null||s.seconds===0?null:s.seconds
+          check(seconds===null||(Number.isFinite(seconds)&&seconds>0&&seconds<=1e6))
           const rir=s.rir==null||s.rir===''?null:Number(s.rir)
           check(rir===null||Number.isFinite(rir))
           const set=(numbering.get(key)||0)+1
           numbering.set(key,set)
           dayCounts.set(date,(dayCounts.get(date)||0)+1)
           rows.push({date,session,exercise,set,equipment,unit,weight:s.weight,reps,afterRestReps,rir,
-            muscle,eligible:!s.skipped&&reps>0})
+            ...measure,...(seconds===null?{}:{seconds}),muscle,eligible:!s.skipped&&(reps>0||seconds!==null)})
           check(rows.length<=100000)
         }
       }
@@ -131,13 +142,13 @@ const Atlas = (() => {
       const from=day(a.date??a.from),to=day(a.date??a.to)
       check(from<=to && (Date.parse(to)-Date.parse(from))/86400000<92)
       check(!scope||(from>=scope.from&&to<=scope.to))
-      const match=a.exercise===undefined?null:label(a.exercise)
+      const match=a.exercise===undefined?null:plannedLabel(a.exercise)
       const selected=rows.filter(r=>r.date>=from&&r.date<=to&&(!match||r.exercise===match)&&
-        (!a.unit||r.unit===a.unit)&&(!a.equipment||r.equipment===a.equipment))
+        (!a.unit||r.unit===a.unit)&&(!a.equipment||r.equipment===a.equipment)&&(!a.basis||r.basis===a.basis))
       const meta={from,to,days:new Set(selected.map(r=>r.date)).size}
       if(tool==='muscle_sets')return {...meta,...muscles(selected)}
       const summary={...meta,...totals(selected)}
-      if (tool==='training_day' || (tool==='volume' && !a.exercise && !a.equipment && !a.unit)) {
+      if (tool==='training_day' || (tool==='volume' && !a.exercise && !a.equipment && !a.unit && !a.basis)) {
         const recorded = sessions.filter(s => s.date >= from && s.date <= to &&
           s.entries.some(e => e.sets.some(set => set.done === true)))
         const known = recorded.filter(s => s.durationMin !== null)
@@ -175,10 +186,10 @@ const Atlas = (() => {
         ...d.muscles.map(m=>m.muscle+' 主练 '+m.direct+' / 协同 '+m.assisted),
         '',
         ...d.rows.map(r=>'场'+r.session+' '+r.exercise+' · '+r.equipment+' #'+r.set+' '+
-          (r.weight===0&&r.unit!=='片'?'自重':r.weight+' '+r.unit)+' × '+r.reps+
+          (r.seconds==null?(r.weight===0&&r.unit!=='片'?'自重':r.weight+' '+r.unit)+' × '+r.reps:r.seconds+' 秒')+
           (r.afterRestReps?'（含休后 '+r.afterRestReps+'）':'')+(r.rir==null?'':' RIR '+r.rir))
       ])].join('\n')
   }
-  return {parse,day,text}
+  return {parse,day,localDay,text}
 })()
 if(typeof module!=='undefined')module.exports=Atlas
