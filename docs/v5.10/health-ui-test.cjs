@@ -125,7 +125,7 @@ async function run() {
     await photoCount(0);
     await choose("gallery", photo, true);
     await photoCount(1);
-    assert.equal(await page.locator('[data-photo-pose] option[value]:not([value=""])').count(), 7);
+    assert.equal(await page.locator('[data-photo-pose] option[value]:not([value=""])').count(), 8);
     await page.locator('[data-photo-pose]').selectOption("backFlex");
     await save();
     await page.locator(".health-record-row").click();

@@ -110,7 +110,8 @@ function buildHealthIndex(scr, initialKind, params) {
         .filter(([name]) => item.measurements?.[name] != null)
         .map(([name, label]) => `${label} ${item.measurements[name]}`).join(" · ");
       const summary = kind === "weight" ? `${item.weight} kg` : kind === "measure" ? `${measures} cm`
-        : kind === "meal" ? HEALTH_MEAL_LABELS[item.mealType] : HEALTH_POSE_LABELS[item.pose];
+        : kind === "meal" ? HEALTH_MEAL_LABELS[item.mealType]
+          : item.pose === "side" ? HEALTH_LEGACY_SIDE_LABEL : HEALTH_POSE_LABELS[item.pose];
       const notes = [photoCount && `${photoCount} 张照片`, item.note].filter(Boolean).join(" · ");
       const button = el(`<button type="button" class="health-record-row" aria-label="${esc(healthTimeLabel(item.at) + " " + summary + "，查看或编辑")}">
         <time datetime="${esc(item.at)}">${esc(healthTimeLabel(item.at))}</time>
@@ -417,7 +418,8 @@ function buildHealthEditor(scr, kind, record) {
   let busy = false;
   const fields = kind === "weight" ? healthNumberHTML("weight", "体重（kg）", record?.weight, true)
     : kind === "meal" ? healthSelectHTML("mealType", "类别", HEALTH_MEAL_LABELS, record?.mealType)
-      : kind === "progress" ? (batch ? "" : healthSelectHTML("pose", "体位", HEALTH_POSE_LABELS, record.pose))
+      : kind === "progress" ? (batch ? "" : healthSelectHTML("pose", "体位", record.pose === "side"
+        ? { side: HEALTH_LEGACY_SIDE_LABEL, ...HEALTH_POSE_LABELS } : HEALTH_POSE_LABELS, record.pose))
         : `<fieldset class="health-measure"><legend>围度（cm）</legend><div>
             ${Object.entries(HEALTH_MEASURE_LABELS).map(([name, label]) => healthNumberHTML(name, label, record?.measurements?.[name])).join("")}
           </div></fieldset>`;
@@ -625,7 +627,7 @@ function buildHealthEditor(scr, kind, record) {
     if (batch) {
       if (!photos.length) { setError("请添加照片"); return; }
       const poses = photos.map(photo => assignedPoses.get(photo));
-      const unassigned = poses.findIndex(pose => !validHealthPose(pose));
+      const unassigned = poses.findIndex(pose => !validHealthPose(pose, false));
       if (unassigned !== -1) {
         setError("请给每张照片选择体位");
         form.querySelectorAll("[data-photo-pose]")[unassigned].focus();

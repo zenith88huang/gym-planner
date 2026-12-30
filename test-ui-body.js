@@ -1225,31 +1225,31 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   const submit = '.health-form [type="submit"]';
   cur(gallery).click();
   cur(gallery).click();
-  ok(calls.length === 1 && calls[0].join() === "pick,gallery,original,7,true" && cur(submit).disabled,
-    "体型入口的原画质相册一次可选七张，忙时阻止重复请求与保存");
+  ok(calls.length === 1 && calls[0].join() === "pick,gallery,original,8,true" && cur(submit).disabled,
+    "体型入口的原画质相册一次可选八张，忙时阻止重复请求与保存");
   const finish = window.__atlasHealthMedia;
   finish({ status: "ok", photos: [first, removed, last], moves: {
     [first.sha256]: "first-token", [removed.sha256]: "removed-token", [last.sha256]: "last-token"
   } });
   finish({ status: "ok", photos: [photo(9)] });
   const pose = "[data-photo-pose]";
-  ok(curAll(pose).length === 3 && curAll(pose).every(select => !select.value && select.options.length === 8),
-    "数量与相册一致，每张需明确分配，可使用七种体位且重复回调无效");
+  ok(curAll(pose).length === 3 && curAll(pose).every(select => !select.value && select.options.length === 9 &&
+    !select.querySelector('[value="side"]')), "待分配照片只提供八种明确体位且重复回调无效");
   cur(submit).click();
   ok(!cur(".health-error").hidden && cur(".health-error").textContent.includes("每张") && calls.length === 1,
     "遗漏分配时留在表单且没有写入");
   change(curAll(pose)[0], "frontLatSpread");
-  change(curAll(pose)[1], "side");
+  change(curAll(pose)[1], "sideLeft");
   ok(curAll(pose)[2].querySelector('[value="frontLatSpread"]').disabled, "本批已分配体位从其他照片的选项中禁用");
   cur(gallery).click();
   window.__atlasHealthMedia({ status: "limit", photos: [] });
   const limitRequest = calls.pop();
-  ok(limitRequest.join() === "pick,gallery,original,4,true" && !cur(submit).disabled &&
-    !cur(".health-error").hidden && cur(".health-error").textContent === "还能添加 4 张照片，请重新选择" &&
-    curAll(pose).map(select => select.value).join() === "frontLatSpread,side," && calls.length === 1,
+  ok(limitRequest.join() === "pick,gallery,original,5,true" && !cur(submit).disabled &&
+    !cur(".health-error").hidden && cur(".health-error").textContent === "还能添加 5 张照片，请重新选择" &&
+    curAll(pose).map(select => select.value).join() === "frontLatSpread,sideLeft," && calls.length === 1,
     "系统相册超额时提示剩余额度，保留已选照片及其分配并允许重试");
   curAll(".health-photo-remove")[1].click();
-  ok(curAll(pose)[0].value === "frontLatSpread" && !curAll(pose)[1].querySelector('[value="side"]').disabled,
+  ok(curAll(pose)[0].value === "frontLatSpread" && !curAll(pose)[1].querySelector('[value="sideLeft"]').disabled,
     "移除照片释放其体位，其他照片的分配保留");
   change(curAll(pose)[1], "backFlex");
   change(curAll(pose)[1], "backLatSpread");
@@ -1285,6 +1285,17 @@ ok(!!cur(".review-relief .review-relief-tint-soft"), "v5.3 局部浮雕高亮应
   const corrected = state.health.find(item => item.id === earlier.id);
   ok(corrected.pose === "frontFlex" && corrected.note === earlier.note && corrected.photos[0].sha256 === oldPhoto.sha256,
     "既有体型记录可直接改体位，保留原 ID、原图和备注");
+  const legacy = { ...earlier, id: "legacy-side", pose: "side", at: "2026-01-11T08:15" };
+  state.health.push(legacy);
+  navigate("health", {kind: "progress", id: legacy.id, edit: true});
+  const legacyPose = cur('select[name="pose"]');
+  ok(legacyPose.value === "side" && legacyPose.selectedOptions[0].textContent.includes("未区分左右"), "旧侧面编辑时保留未区分左右");
+  change(legacyPose, "sideRight");
+  cur(submit).click();
+  const correctedSide = state.health.find(item => item.id === legacy.id);
+  ok(correctedSide?.pose === "sideRight" && correctedSide.at === legacy.at && correctedSide.note === legacy.note &&
+    correctedSide.photos[0].sha256 === oldPhoto.sha256,
+    "旧侧面手动更正时保留原图、时间、ID 和备注");
 
   state = savedState;
   window.AndroidBridge = savedBridge;

@@ -49,7 +49,7 @@ const tools=[
 ]
 if(training)tools.unshift(tool('latest_training','最近训练日汇总、每场时长 sessionDurations 和快照时间。durationMin 为分钟，null 未知，durationCapped 表示封顶。超过24小时仅作历史参考。',{},[]))
 if(training)tools.push(
-  tool('health_records','按类别和日期查询已授权日常记录。weight 为 kg，measure 为 cm。图片仅返回引用。空结果可能是未授权或没有记录。',{...range,...page,kind:{...name,enum:HEALTH_KINDS}},['from','to','kind']),
+  tool('health_records','按类别和日期查询已授权日常记录。weight 为 kg，measure 为 cm。体型 pose 的 sideLeft、sideRight 分别为左侧、右侧自然，旧值 side 为未区分左右。图片仅返回引用。空结果可能是未授权或没有记录。',{...range,...page,kind:{...name,enum:HEALTH_KINDS}},['from','to','kind']),
   tool('health_photo','按当前快照的记录 ID 与从 1 开始的序号，读取单张已授权图片。用户要求图片分析时才调用。',{
     recordId:name, index:{type:'integer',minimum:1,maximum:6}, source:name
   },['recordId','index','source'])

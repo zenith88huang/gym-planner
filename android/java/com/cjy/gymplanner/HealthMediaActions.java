@@ -115,7 +115,7 @@ final class HealthMediaActions {
 
     void pick(String source, String quality, int count, boolean move) {
         boolean capture = "camera".equals(source);
-        if (picking || selectingReceipts || moving != null || count < 1 || count > 7 ||
+        if (picking || selectingReceipts || moving != null || count < 1 || count > 8 ||
                 !(capture || "gallery".equals(source)) || !("original".equals(quality) || "compact".equals(quality))) {
             reportPick("error", new JSONArray(), false);
             return;

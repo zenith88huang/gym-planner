@@ -1,14 +1,16 @@
 const HEALTH_KINDS = ["weight","measure","meal","progress"];
 const HEALTH_POSE_LABELS = {
-  front: "正面自然", side: "侧面自然", back: "背面自然",
+  front: "正面自然", sideLeft: "左侧自然", sideRight: "右侧自然", back: "背面自然",
   frontFlex: "正面屈肘展肌", backFlex: "背面屈肘展肌",
   frontLatSpread: "正面展背", backLatSpread: "背面展背"
 };
+const HEALTH_LEGACY_SIDE_LABEL = "侧面自然（未区分左右）";
 const HEALTH_PHOTO_PREFIX = "data:image/jpeg;base64,";
 const HEALTH_MEASURE_KEYS = ["chest","waist","armL","armR","thighL","thighR","calfL","calfR"];
 
-function validHealthPose(pose) {
-  return typeof pose === "string" && Object.prototype.hasOwnProperty.call(HEALTH_POSE_LABELS, pose);
+function validHealthPose(pose, allowLegacy = true) {
+  return (allowLegacy && pose === "side") ||
+    (typeof pose === "string" && Object.prototype.hasOwnProperty.call(HEALTH_POSE_LABELS, pose));
 }
 
 function cleanHealthPhoto(value) {
@@ -103,6 +105,7 @@ function normalizeHealth(records, transfer = false) {
 }
 
 function previousProgressPhoto(records, current) {
+  if (current.pose === "side") return undefined;
   let previous;
   for (const candidate of records) {
     if (candidate.kind !== "progress" || candidate.pose !== current.pose || candidate.id === current.id ||

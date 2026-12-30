@@ -560,7 +560,7 @@ ok(raw.version === 4, "持久化版本错误");
 
 // 23. 应用更新：版本比较 / release 解析 / 当前版本读取
 {
-ok(APP_VERSION === "5.13.0" && APP_VERSION_CODE === 42, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
+ok(APP_VERSION === "5.14.0" && APP_VERSION_CODE === 43, "版本常量不符: " + APP_VERSION + "/" + APP_VERSION_CODE);
   ok(APP_REPO === "zenith88huang/gym-planner", "仓库常量不符");
   ok(parseVersion("v4.8.0").join(",") === "4,8,0", "parseVersion 失败: " + parseVersion("v4.8.0"));
   ok(parseVersion("4.7.1-alpha").join(",") === "4,7,1", "带后缀版本解析失败");
@@ -1014,11 +1014,11 @@ ok(APP_VERSION === "5.13.0" && APP_VERSION_CODE === 42, "版本常量不符: " +
   const { isDeepStrictEqual } = require("node:util");
   const photo = { sha256: "a".repeat(64), width: 1, height: 1, bytes: 128, quality: "original" };
   const date = "2026-01-12";
-  const records = ["front", "side", "back", "frontFlex", "backFlex", "frontLatSpread", "backLatSpread"].map((pose, i) => ({
+  const records = ["front", "side", "sideLeft", "sideRight", "back", "frontFlex", "backFlex", "frontLatSpread", "backLatSpread"].map((pose, i) => ({
     id: `progress-${i}`, kind: "progress", pose, at: date + "T11:30", photos: [photo]
   }));
   const restored = readBackup(JSON.stringify({ ...defaultState(), health: records }));
-  ok(isDeepStrictEqual(restored.health, records), "体型七种体位可随旧格式完整备份往返");
+  ok(isDeepStrictEqual(restored.health, records), "八种体位及未区分左右的旧记录可随旧格式完整备份往返");
   const projection = projectTrainingSync(restored, { progressPhotos: true });
   ok(isDeepStrictEqual(normalizeHealth(projection.health, true), restored.health), "同步接收器可识别全部体位及各自的单张原画质索引");
   let rejected = 0;
@@ -1027,7 +1027,7 @@ ok(APP_VERSION === "5.13.0" && APP_VERSION_CODE === 42, "版本常量不符: " +
   }
   ok(rejected === 3, "拒绝未知体位、错误体位类型和同一体型记录内的多张照片");
 
-  const current = records[5];
+  const current = records.find(record => record.pose === "frontLatSpread");
   const earlier = { ...current, id: "earlier", at: date + "T10:25" };
   const tied = { ...earlier, id: "aaa" };
   const newer = { ...current, id: "same-minute", at: current.at };
@@ -1040,6 +1040,16 @@ ok(APP_VERSION === "5.13.0" && APP_VERSION_CODE === 42, "版本常量不符: " +
     "同体位对比取严格早于本次的最近照片，含同日较早记录，平手与输入顺序无关");
   ok(previousProgressPhoto([newer, different, noPhoto, future, current], current) === undefined,
     "本次、同分钟、无照片、其他体位和未来记录均不可作对比");
+  const left = records.find(record => record.pose === "sideLeft");
+  const right = records.find(record => record.pose === "sideRight");
+  const legacy = records.find(record => record.pose === "side");
+  const leftOld = { ...left, id: "left-old", at: date + "T08:00" };
+  const rightOld = { ...right, id: "right-old", at: date + "T09:00" };
+  const legacyOld = { ...legacy, id: "side-old", at: date + "T10:00" };
+  ok(previousProgressPhoto([legacyOld, rightOld, leftOld], left) === leftOld &&
+    previousProgressPhoto([legacyOld, rightOld, leftOld], right) === rightOld &&
+    !previousProgressPhoto([leftOld, rightOld], { ...legacy, id: "another-legacy" }) &&
+    !previousProgressPhoto([legacyOld], legacy), "左右侧严格匹配，旧侧面须补标后才能参与对比");
 }
 console.log("\n结果: " + pass + " 通过, " + fail + " 失败");
 if (fail) throw new Error("tests failed");
