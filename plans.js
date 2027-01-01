@@ -25,6 +25,14 @@ function makePlanDraft(template) {
   const openedAt=Date.now(),date=fmtDateFull(openedAt),id=uid();
   const items=template.blocks.flatMap(b=>b.items.filter(a=>a.enabled!==false).map(a=>makePlanItem(a,b)));
   if (!items.length) throw Error("请先启用动作");
+  const received = state.deliveryReceipts?.some(r => r.id === template.id && r.version === template.version);
+  if (received) {
+    // The batch preview explicitly accepts unresolved names without load history.
+    for (const item of items) {
+      if (!item.exerciseId && !template.blocks.find(b => b.id === item.blockId)
+          .items.find(a => a.id === item.planId).exerciseId) item.local = true;
+    }
+  }
   return {id,date,openedAt,startedAt:openedAt,parts:[template.name],entries:[],activeIds:[],
     plan:{id,date,openedAt,template:planCopy(template),items,sequence:0,current:(items.find(planPending)||items[0]).id}};
 }

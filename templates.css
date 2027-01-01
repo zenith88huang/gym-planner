@@ -25,6 +25,32 @@
 .tpl-btn[aria-current=true] { border-color: var(--accent); color: var(--accent); }
 .tpl-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
 .tpl-library-tools { justify-content: flex-end; margin: 2px 0 12px; }
+.tpl-delivery-entry {
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--glass-border);
+}
+.tpl-delivery-entry .tpl-row {
+  border-bottom: 0;
+  padding: 9px 3px 7px;
+}
+.tpl-delivery-entry div.tpl-row { cursor: default; }
+.tpl-delivery-entry div.tpl-row:active { background: transparent; }
+.tpl-delivery-entry .tpl-actions { padding: 0 0 9px 3px; }
+.tpl-delivery-template { border-bottom: 1px solid var(--glass-border); }
+.tpl-delivery-template > summary {
+  min-height: 44px;
+  padding: 12px 3px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.tpl-delivery-template > summary small {
+  display: block;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+.tpl-delivery-detail { padding: 0 4px 12px; }
+.tpl-delivery-notice { flex-basis: 100%; margin: 0; }
+.tpl-delivery-notice:empty { display: none; }
 .tpl-row {
   display: grid;
   width: 100%;

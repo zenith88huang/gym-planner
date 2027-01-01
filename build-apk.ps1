@@ -35,7 +35,7 @@ try {
 $webFiles = @('index.html', 'styles.css', 'data.js', 'store.js', 'ui.js', 'atlas.js', 'interactions.js', 'screens.js',
         'settings.js', 'settings.css', 'review.js', 'review.css', 'lens.js', 'lens.css',
         'feedback.js', 'feedback.css', 'share-muscles.js', 'share.js', 'share.css',
-        'health-data.js', 'health.js', 'health.css', 'templates.js', 'templates.css', 'plans.js', 'plans.css', 'main.js')
+        'health-data.js', 'health.js', 'health.css', 'templates.js', 'delivery.js', 'templates.css', 'plans.js', 'plans.css', 'main.js')
     Copy-Item -LiteralPath $webFiles -Destination $assetRoot
     Copy-Item -LiteralPath 'assets' -Destination $assetRoot -Recurse
     # v5.3: all app refs now point at assets/v5.3; keep v5.2 in the repo only, not in the APK.

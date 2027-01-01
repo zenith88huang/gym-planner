@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     private HealthMediaActions healthMedia;
     private LocalState localState;
     private TrainingSync trainingSync;
+    private PlanFolder planFolder;
     private static final ExecutorService BACKUP_IO = Executors.newSingleThreadExecutor();
     private static final int REQ_PICK = 1001;
     private static final String RELEASE_API = "https://api.github.com/repos/zenith88huang/gym-planner/releases/latest";
@@ -77,6 +78,7 @@ public class MainActivity extends Activity {
         recordShare = new RecordShareExport(this, savedInstanceState);
         healthPhotos = new HealthPhotoChooser(this, savedInstanceState);
         trainingSync = TrainingSync.get(this);
+        planFolder = new PlanFolder(this, savedInstanceState);
         healthMedia = new HealthMediaActions(this, localState, trainingSync, savedInstanceState);
         healthMedia.cleanMoves();
 
@@ -126,6 +128,7 @@ public class MainActivity extends Activity {
         recordShare.saveState(state);
         healthPhotos.saveState(state);
         healthMedia.saveState(state);
+        planFolder.saveState(state);
     }
 
     @Override
@@ -152,6 +155,14 @@ public class MainActivity extends Activity {
             if (!isFinishing() && !isDestroyed() && webView != null) {
                 webView.evaluateJavascript("window." + callback + " && window." + callback + "(" + data + ")", null);
             }
+        });
+    }
+
+    void reportPlanFolder(String token, String status, String text) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || webView == null) return;
+            webView.evaluateJavascript("window.__planFolderResult && window.__planFolderResult(" +
+                    JSONObject.quote(token) + "," + JSONObject.quote(status) + "," + JSONObject.quote(text) + ")", null);
         });
     }
 
@@ -352,6 +363,21 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(pick, REQUEST_TEMPLATE); }
                 catch (RuntimeException e) { showBackupMessage("无法打开文件选择器"); }
             });
+        }
+
+        @JavascriptInterface
+        public void pickPlanFolder() {
+            runOnUiThread(planFolder::pick);
+        }
+
+        @JavascriptInterface
+        public void forgetPlanFolder() {
+            planFolder.forget();
+        }
+
+        @JavascriptInterface
+        public void scanPlanFolder(String token) {
+            planFolder.scan(token);
         }
 
         @JavascriptInterface
@@ -812,6 +838,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == PlanFolder.REQUEST) {
+            planFolder.result(res, data);
+            return;
+        }
         if (req == REQUEST_TEMPLATE) {
             if (res == RESULT_OK && data != null && data.getData() != null) readTemplate(data.getData());
             return;

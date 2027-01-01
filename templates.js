@@ -224,8 +224,10 @@ function templateImportExercise(item) {
 }
 
 function templatePreview(template, source, mappings) {
-  return '<header class="tpl-head"><h1>' + esc(template.name) + '</h1><span class="tpl-version">v' + template.version +
-    '</span></header>' + templatePlanText({ "目的": template.purpose, "现场提示": template.cue }) +
+  const deliveryOptions = source === "delivery" ? templateExerciseOptions("暂不匹配 · 保留原名") : null;
+  const heading = deliveryOptions || source === "delivery-reference" ? "" :
+    '<header class="tpl-head"><h1>' + esc(template.name) + '</h1><span class="tpl-version">v' + template.version + '</span></header>';
+  return heading + templatePlanText({ "目的": template.purpose, "现场提示": template.cue }) +
     template.blocks.map(block => '<section class="tpl-block"><h2>' + esc(block.name) + '</h2>' +
       templatePlanText({ "区块": block.optional ? "可选" : undefined, "合计限时": block.budgetSec ? block.budgetSec + " 秒" : undefined,
         "条件": block.condition }) + block.items.map(item => {
@@ -237,13 +239,30 @@ function templatePreview(template, source, mappings) {
           return '<li><span>第 ' + (index + 1) + ' 组 / 轮</span><span>' + esc(goals.join(" · ") || "目标未定") + '</span></li>';
         }).join("");
         const ex = source === "import" ? templateImportExercise(item) : templateKnownExercise(item);
-        const mapping = source === "import" && !ex ? '<div class="tpl-map" data-import-id="' + esc(item.id) + '">' +
+        const mapping = source === "delivery-reference" ? "" :
+          deliveryOptions ? '<div class="tpl-map" data-delivery-item="' + esc(item.id) + '">' +
+          templateSelect("delivery-map", "关联本机动作", mappings.get(item.id), deliveryOptions) + '</div>' :
+          source === "import" && !ex ? '<div class="tpl-map" data-import-id="' + esc(item.id) + '">' +
           templateSelect("map", "动作库未匹配 · 保留原名", mappings.get(item.id), templateExerciseOptions("跳过映射 · 现场再处理")) + '</div>' :
           (ex ? (ex.name !== item.name ? templatePlanText({ "本机动作": ex.name }) : "") : '<p class="tpl-muted">动作库未匹配，可在训练中映射或跳过。</p>');
         return '<div class="tpl-preview-item"><h3>' + esc(item.name) + '</h3><p class="tpl-muted">' +
           esc(templateItemMeta(item, block)) + '</p>' + templatePlanText(sections) +
           (targets ? '<ol class="tpl-target-list">' + targets + '</ol>' : "") + mapping + '</div>';
       }).join("") + '</section>').join("");
+}
+
+const DELIVERY_LABELS = { new: "新建", update: "更新", same: "内容相同", conflict: "版本冲突", older: "版本较旧" };
+let deliveryScanSequence = 0;
+
+function deliveryWritable(row) { return row.kind === "new" || row.kind === "update"; }
+
+function deliveryRowStatus(row, selected) {
+  const previous = templateVersions(row.template.id)[0];
+  const base = "v" + row.template.version + " · " + DELIVERY_LABELS[row.kind] +
+    (row.kind === "update" ? "（本机 v" + previous?.version + "）" : "");
+  if (!deliveryWritable(row)) return base;
+  const unmatched = row.matches.filter(match => !selected.get(match.item.id)).length;
+  return base + (unmatched ? " · " + unmatched + " 项待匹配" : row.matches.length ? " · 动作已匹配" : "");
 }
 
 function templateDiff(base, candidate) {
@@ -367,10 +386,13 @@ function renderTemplates(root, params = {}) {
   const scr = el('<div class="screen tpl-screen"><div class="topbar"><button type="button" class="icon-btn" id="tplBack" aria-label="返回">' +
     ICONS.back + '</button><div class="title">训练模板</div><div class="tpl-back-spacer"></div></div>' +
     '<main class="tpl-scroll card-list"></main><div class="tpl-foot"></div>' +
-    '<input id="tplFile" type="file" accept="application/json,.json" hidden></div>');
+    '<input id="tplFile" type="file" accept="application/json,.json" hidden>' +
+    '<input id="tplDeliveryFile" type="file" accept="application/json,.json" hidden></div>');
   const page = scr.querySelector("main");
   const foot = scr.querySelector(".tpl-foot");
   const file = scr.querySelector("#tplFile");
+  const deliveryFile = scr.querySelector("#tplDeliveryFile");
+  const nativeDelivery = typeof window.AndroidBridge?.scanPlanFolder === "function";
   let panel = "list";
   let selected;
   let editor;
@@ -381,9 +403,48 @@ function renderTemplates(root, params = {}) {
   let starting = false;
   let open = new Set();
   const mappings = new Map();
+  let deliveryStatus = nativeDelivery ? "idle" : "web";
+  let deliveryFolderBound = false;
+  let deliveryOperation = null;
+  let deliveryBatch = null;
+  let deliveryMappings = [];
+  let deliverySaving = false;
+  let deliveryNotice = "";
+
+  function deliveryEntry() {
+    const messages = {
+      idle: "检查接收目录", web: "打开教练发来的批次文件", searching: "正在检查…",
+      unbound: "选择手机上存放教练批次的目录", empty: "暂无待接收方案",
+      denied: "无法读取目录，请重新授权", error: "读取失败，请重试",
+      "file-error": "批次未能通过校验，文件可能未传完或已损坏",
+      invalid: "无法使用所选目录", cancelled: "已取消选择",
+      forgotten: "已取消目录授权", accepted: deliveryNotice
+    };
+    const openable = deliveryStatus === "ready";
+    const canPick = ["unbound", "denied", "invalid", "cancelled", "forgotten"].includes(deliveryStatus) || !deliveryFolderBound;
+    const pending = deliveryOperation || deliveryStatus === "searching" ? " disabled" : "";
+    const scan = templateAction("delivery-scan", "重新检查", pending);
+    const bind = templateAction("delivery-folder", "选择接收目录", pending);
+    const controls = nativeDelivery ? (canPick && deliveryStatus !== "searching" && !openable ? bind : "") +
+      (deliveryFolderBound || ["idle", "searching", "error"].includes(deliveryStatus) ? scan : "") +
+      (deliveryFolderBound ? templateAction("delivery-forget", "取消授权", pending) : "") :
+      templateAction("delivery-file", "选择批次文件", pending);
+    let status = messages[deliveryStatus];
+    if (openable) {
+      const count = deliveryBatch.rows.filter(deliveryWritable).length;
+      const blocked = deliveryBatch.rows.some(row => row.kind === "conflict" || row.kind === "older");
+      status = blocked ? "有版本问题 · 查看批次" : count + " 份待接收 · 查看批次";
+    }
+    const title = '<span><strong>教练下发</strong><small role="status">' + esc(status || "") + '</small></span>';
+    return '<section class="tpl-delivery-entry" aria-label="教练下发" aria-busy="' + Boolean(pending) + '">' +
+      (openable ? '<button type="button" class="tpl-row" data-tpl="delivery-open">' + title +
+        '<span class="tpl-row-end" aria-hidden="true">›</span></button>' : '<div class="tpl-row">' + title + '</div>') +
+      '<div class="tpl-actions">' + controls + '</div></section>';
+  }
 
   function paint(next = panel) {
     const scroll = next === panel ? page.scrollTop : 0;
+    if (panel === "list" && next !== "list") clearDeliveryOperation();
     panel = next;
     const heading = scr.querySelector(".title");
     const primary = (key, label, disabled = false) => '<button type="button" class="ok-btn" data-tpl="' + key + '"' +
@@ -404,7 +465,7 @@ function renderTemplates(root, params = {}) {
           ' 项启用</small>' + (summary ? '<small class="tpl-row-cue">' + esc(summary) + '</small>' : '') + '</span>' +
           '<span class="tpl-row-end"><span class="tpl-version">v' + template.version + '</span><span aria-hidden="true">›</span></span></button>';
       }).join("");
-      body = '<div class="tpl-actions tpl-library-tools">' + templateAction("import", "导入文件") +
+      body = deliveryEntry() + '<div class="tpl-actions tpl-library-tools">' + templateAction("import", "导入文件") +
         templateAction("history", "执行回顾") + '</div>' + (rows || '<p class="tpl-empty">还没有模板</p>');
       actions = primary("new", "新建模板");
     } else if (panel === "editor") {
@@ -423,6 +484,19 @@ function renderTemplates(root, params = {}) {
       if (empty) body += '<p class="tpl-muted">启用至少一个动作后可以开始训练。</p>';
       actions = '<div class="tpl-actions">' + templateAction("edit", latest ? "编辑模板" : "以此版本编辑") +
         templateAction("export", "导出文件") + '</div>' + primary("start", "开始训练", empty);
+    } else if (panel === "delivery") {
+      heading.textContent = "接收教练方案";
+      const rows = deliveryBatch.rows;
+      const count = rows.filter(deliveryWritable).length;
+      const blocked = rows.some(row => row.kind === "conflict" || row.kind === "older");
+      const hint = blocked ? "批次含版本冲突或较旧版本，请联系教练确认版本后重新下发。" :
+        "展开核对目标和动作。未匹配项按原名记录，不引用历史负荷，训练时可再关联。";
+      body = '<p class="tpl-callout">' + hint + '</p>' +
+        rows.map((row, index) => '<details class="tpl-delivery-template" data-delivery-row="' + index +
+          '"><summary><strong>' + esc(row.template.name) + '</strong><small>' +
+          esc(deliveryRowStatus(row, deliveryMappings[index])) + '</small></summary><div class="tpl-delivery-detail"></div></details>').join("");
+      actions = '<p class="tpl-muted tpl-delivery-notice" role="status" data-delivery-notice></p>' +
+        templateAction("cancel", "取消") + primary("delivery-confirm", "接收 " + count + " 份模板", blocked || !count);
     } else if (panel === "import") {
       heading.textContent = "导入预览";
       const exists = templateVersions(importDraft.id).length > 0;
@@ -442,8 +516,9 @@ function renderTemplates(root, params = {}) {
   }
 
   function leavePanel() {
+    if (deliverySaving) return;
     pendingImport = false;
-    if (panel === "list") { back(); return; }
+    if (panel === "list") { clearDeliveryOperation(); back(); return; }
     if (panel === "editor" && dirty) {
       openConfirmSheet({ title: "离开模板编辑？", desc: "本次编辑尚未保存。", okText: "舍弃修改", onOk: () => {
         dirty = false;
@@ -459,7 +534,142 @@ function renderTemplates(root, params = {}) {
       return;
     }
     if (panel === "save" && params.candidate) { back(); return; }
+    deliveryMappings = [];
     paint("list");
+  }
+
+  function deliveryListActive() { return currentScreen() === scr && panel === "list"; }
+
+  function clearDeliveryOperation() {
+    window.clearTimeout(deliveryOperation?.timer);
+    if (deliveryOperation && deliveryStatus === "searching") deliveryStatus = nativeDelivery ? "idle" : "web";
+    deliveryOperation = null;
+  }
+
+  function finishDeliveryCheck(operation, status) {
+    if (operation !== deliveryOperation || !deliveryListActive()) return;
+    clearDeliveryOperation();
+    deliveryStatus = status;
+    paint();
+  }
+
+  function startDeliveryCheck(kind) {
+    clearDeliveryOperation();
+    deliveryBatch = null;
+    pendingImport = false;
+    deliveryStatus = "searching";
+    const operation = { kind, token: kind === "scan" ? String(++deliveryScanSequence) : "" };
+    deliveryOperation = operation;
+    if (kind === "scan" || kind === "forget") {
+      operation.timer = window.setTimeout(() => finishDeliveryCheck(operation, "error"), 15000);
+    }
+    paint();
+    return operation;
+  }
+
+  function requestDeliveryFolder(kind) {
+    const operation = startDeliveryCheck(kind);
+    try {
+      if (kind === "scan") window.AndroidBridge.scanPlanFolder(operation.token);
+      if (kind === "pick") window.AndroidBridge.pickPlanFolder();
+      if (kind === "forget") window.AndroidBridge.forgetPlanFolder();
+    } catch (error) { finishDeliveryCheck(operation, "error"); }
+  }
+
+  async function receiveDeliveryText(operation, text) {
+    try {
+      const batch = await inspectDelivery(text);
+      if (!deliveryListActive() || operation !== deliveryOperation) return;
+      deliveryBatch = batch;
+      finishDeliveryCheck(operation, batch.rows.every(row => row.kind === "same") ? "empty" : "ready");
+    } catch (error) { finishDeliveryCheck(operation, "file-error"); }
+  }
+
+  scr.__planFolderResult = (token, status, text) => {
+    const operation = deliveryOperation;
+    if (!deliveryListActive() || !operation || token !== operation.token || operation.kind === "file") return;
+    if ((status === "bound" && operation.kind !== "pick") || (status === "forgotten" && operation.kind !== "forget")) return;
+    if (operation.kind === "scan") {
+      if (status === "ok" || status === "empty" || status === "invalid") deliveryFolderBound = true;
+      if (status === "unbound" || status === "denied") deliveryFolderBound = false;
+      if (status === "ok") { void receiveDeliveryText(operation, text); return; }
+      if (status === "invalid") { finishDeliveryCheck(operation, "file-error"); return; }
+    }
+    if (operation.kind === "pick" && status === "bound") {
+      deliveryFolderBound = true;
+      requestDeliveryFolder("scan");
+      return;
+    }
+    if (status === "forgotten") deliveryFolderBound = false;
+    const known = ["empty", "unbound", "denied", "invalid", "forgotten", "cancelled"];
+    finishDeliveryCheck(operation, known.includes(status) ? status : "error");
+  };
+
+  function pickDeliveryFile() {
+    startDeliveryCheck("file");
+    deliveryFile.click();
+  }
+
+  deliveryFile.addEventListener("cancel", () => {
+    if (deliveryOperation?.kind === "file") finishDeliveryCheck(deliveryOperation, "web");
+  });
+  deliveryFile.addEventListener("change", () => {
+    const operation = deliveryOperation;
+    const picked = deliveryFile.files?.[0];
+    deliveryFile.value = "";
+    if (!deliveryListActive() || operation?.kind !== "file") return;
+    if (!picked || picked.size > DELIVERY_LIMIT) {
+      finishDeliveryCheck(operation, picked ? "file-error" : "web");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => { void receiveDeliveryText(operation, reader.result); };
+    reader.onerror = () => finishDeliveryCheck(operation, "error");
+    reader.readAsText(picked);
+  });
+
+  function openDeliveryPreview() {
+    pendingImport = false;
+    deliveryMappings = deliveryBatch.rows.map(row => new Map(row.matches.map(match => [match.item.id, match.exerciseId])));
+    paint("delivery");
+  }
+
+  page.addEventListener("toggle", event => {
+    const details = event.target;
+    if (panel !== "delivery" || !details.open || !details.matches("[data-delivery-row]")) return;
+    const content = details.querySelector(".tpl-delivery-detail");
+    if (content.firstChild) return;
+    const index = Number(details.dataset.deliveryRow);
+    const row = deliveryBatch.rows[index];
+    const diff = row.kind === "update" ? templateDiff(templateVersions(row.template.id)[0], row.template) : "";
+    content.innerHTML = diff +
+      templatePreview(row.template, deliveryWritable(row) ? "delivery" : "delivery-reference", deliveryMappings[index]);
+  }, true);
+
+  async function confirmDeliveryPreview() {
+    if (deliverySaving) return;
+    deliverySaving = true;
+    const controls = [...scr.querySelectorAll("button:not(:disabled), select:not(:disabled)")];
+    controls.forEach(node => { node.disabled = true; });
+    const notice = foot.querySelector("[data-delivery-notice]");
+    notice.textContent = "正在保存…";
+    const matches = deliveryBatch.rows.flatMap((row, index) =>
+      row.matches.map(match => [match, match.exerciseId, deliveryMappings[index].get(match.item.id)]));
+    try {
+      matches.forEach(([match, , selected]) => { match.exerciseId = selected; });
+      const count = await acceptDelivery(deliveryBatch);
+      deliveryMappings = [];
+      deliveryBatch = null;
+      deliveryNotice = "已接收 " + count + " 份模板";
+      deliveryStatus = "accepted";
+      if (currentScreen() === scr) { toast(deliveryNotice); paint("list"); }
+    } catch (error) {
+      notice.textContent = error.message || "保存失败，请重试。";
+    } finally {
+      controls.forEach(node => { node.disabled = false; });
+      matches.forEach(([match, original]) => { match.exerciseId = original; });
+      deliverySaving = false;
+    }
   }
 
   function pickFile() {
@@ -576,6 +786,13 @@ function renderTemplates(root, params = {}) {
     const field = event.target.dataset.field;
     if (panel === "editor" && field && event.target.matches("select,input[type=checkbox]")) editField(event.target);
     if (panel === "import" && field === "map") mappings.set(event.target.closest("[data-import-id]").dataset.importId, event.target.value);
+    if (panel === "delivery" && field === "delivery-map" && !deliverySaving) {
+      const details = event.target.closest("[data-delivery-row]");
+      const index = Number(details.dataset.deliveryRow);
+      const selected = deliveryMappings[index];
+      selected.set(event.target.closest("[data-delivery-item]").dataset.deliveryItem, event.target.value);
+      details.querySelector("summary small").textContent = deliveryRowStatus(deliveryBatch.rows[index], selected);
+    }
   });
   scr.addEventListener("click", event => {
     const button = event.target.closest("button[data-tpl]");
@@ -584,6 +801,12 @@ function renderTemplates(root, params = {}) {
     switch (key) {
       case "history": navigate("planHistory"); break;
       case "import": pickFile(); break;
+      case "delivery-scan": requestDeliveryFolder("scan"); break;
+      case "delivery-folder": requestDeliveryFolder("pick"); break;
+      case "delivery-forget": requestDeliveryFolder("forget"); break;
+      case "delivery-file": pickDeliveryFile(); break;
+      case "delivery-open": openDeliveryPreview(); break;
+      case "delivery-confirm": void confirmDeliveryPreview(); break;
       case "cancel": leavePanel(); break;
       case "preview": selected = templateVersions(button.dataset.id)[0]; paint("preview"); break;
       case "revision": selected = templateVersions(selected.id).find(t => t.version === Number(button.dataset.version)); paint(); break;
@@ -638,10 +861,14 @@ function renderTemplates(root, params = {}) {
     catch (error) { toast(error.message); paint("list"); }
   } else paint();
   root.appendChild(scr);
+  if (nativeDelivery && panel === "list") window.queueMicrotask(() => {
+    if (deliveryListActive() && !deliveryOperation) requestDeliveryFolder("scan");
+  });
   return scr;
 }
 
 if (typeof window !== "undefined") {
   window.__importTemplateJson = text => document.querySelector(".tpl-screen:last-child")?.__readTemplate(text);
   window.__templateBack = () => document.querySelector(".tpl-screen:last-child")?.__templateBack() || false;
+  window.__planFolderResult = (token, status, text) => document.querySelector(".tpl-screen:last-child")?.__planFolderResult(token, status, text);
 }

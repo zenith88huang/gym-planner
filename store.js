@@ -193,6 +193,7 @@ function readBackup(text) {
   data.plans ??= [];
   if (!isObjectList(data.templates) || !isObjectList(data.plans)) throw Error("模板备份格式错误");
   if (data.templates.length || data.plans.length || data.draft?.plan || data.logs?.some(l=>l.planSession)) validatePlanBackup(data);
+  if (data.deliveryReceipts !== undefined) validateDeliveryReceipts(data);
   return normalizeState(data);
 }
 
